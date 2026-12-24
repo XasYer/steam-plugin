@@ -274,6 +274,10 @@ export const helpList = [
         desc: '主动触发推送流程'
       },
       {
+        title: '#steam清除退群用户数据',
+        desc: '清理本群已退群用户的推送记录'
+      },
+      {
         title: '#steam添加推送(黑|白)名单',
         desc: '黑名单中的群不会推送'
       },

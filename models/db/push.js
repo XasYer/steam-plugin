@@ -1,5 +1,6 @@
 import { Config } from '#components'
 import { sequelize, DataTypes, Op } from './base.js'
+import { table as familyInventoryPush } from './familyInventoryPush.js'
 
 /**
  * @typedef {Object} PushColumns
@@ -132,6 +133,28 @@ export async function delBySteamId (steamId, transaction) {
     },
     transaction
   })
+}
+
+// 只删除当前群的两类推送记录，不解绑 Steam 账号或删除历史统计。
+async function delGroupPushes (groupId, userId) {
+  const where = { groupId: String(groupId), userId }
+  return sequelize.transaction(async transaction => {
+    const personal = await table.destroy({ where, transaction })
+    const family = await familyInventoryPush.destroy({ where, transaction })
+    return personal + family
+  })
+}
+
+/** 删除退群用户在本群的所有账号和 Bot 下的推送记录 */
+export async function delByUserIdAndGroupId (userId, groupId) {
+  if (!groupId || !userId || userId == '0') return 0
+  return delGroupPushes(groupId, String(userId))
+}
+
+/** 按群成员列表清理退群用户。userId 为 0 的记录没有绑定用户，必须保留。 */
+export async function clearLeftUsers (groupId, memberIds) {
+  if (!groupId || !memberIds?.length) return 0
+  return delGroupPushes(groupId, { [Op.notIn]: ['0', ...memberIds.map(String)] })
 }
 
 /**

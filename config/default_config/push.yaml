@@ -96,6 +96,12 @@ userWishlistTime: 0 0 12 * * ?
 # 是否默认开启游玩推送和状态推送 即绑定steamId之后不需要发 #steam开启游玩推送 和 #steam开启状态推送 指令
 defaultPush: true
 
+# 是否继续推送已退群用户的动态
+pushAfterLeave: false
+
+# 仅在退群推送关闭时生效。获取群昵称失败即视为退群，自动清理该用户在本群的个人和家庭库存推送记录
+cleanAfterLeave: true
+
 # 是否随机Bot进行推送, 有多个Bot在同一群群时随机选择一个在线的Bot推送状态 (仅限TRSS)
 randomBot: false
 

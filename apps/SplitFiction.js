@@ -23,7 +23,7 @@ const rule = {
       const urlReg = /<a\s*href="(.*)">/
       const url = urlReg.exec(body)[1]
       const data = (await axios.get(url)).data
-      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id)
+      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id) || uid
       const profileCounter = [
         `总跳跃次数: ${data['ProfileCounter.TotalJumps']}`
       ]

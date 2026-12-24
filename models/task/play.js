@@ -60,9 +60,9 @@ export async function callback () {
         const iconUrl = utils.steam.getHeaderImgUrlByAppid(appid, 'apps', player.header)
         // const iconUrl = utils.steam.getHeaderImgUrlByAppid(appid, 'apps')
         for (const i of pushGroups) {
+          const nickname = await utils.bot.getPushUserName(i, player.personaname)
+          if (nickname === false) continue
           const avatar = await utils.bot.getUserAvatar(i.botId, i.userId, i.groupId)
-          // 0 就是没有人绑定
-          const nickname = i.userId == '0' ? player.personaname : await utils.bot.getUserName(i.botId, i.userId, i.groupId)
           // 先收集所有要推送的用户
           if (!userList[i.groupId]) {
             userList[i.groupId] = {}

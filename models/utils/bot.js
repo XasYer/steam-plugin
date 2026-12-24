@@ -1,5 +1,6 @@
 import { Bot, common, logger, segment } from '#lib'
 import { Config, Version } from '#components'
+import { db } from '#models'
 
 /**
  * 获得bot
@@ -19,39 +20,58 @@ export function getBot (botId) {
   }
 }
 
+// QQ 适配器常用数字 ID，其他平台的长 ID 不能转成不精确的数字。
+function toYunzaiId (id) {
+  const number = Number(id)
+  return Number.isSafeInteger(number) && String(number) === String(id) ? number : id
+}
+
 /**
  * 获取用户名
  * @param {string} botId
  * @param {string} uid
  * @param {string?} gid
+ * @returns {Promise<string|false>} 获取失败时返回 false，由调用方决定是否使用用户 ID
  */
 export async function getUserName (botId, uid, gid) {
   try {
     const bot = getBot(botId)
     if (Version.BotName === 'Karin') {
-      if (gid) {
-        const info = await bot.GetGroupMemberInfo(gid, uid)
-        return info.card || info.nick || info.uid || uid
-      } else {
-        return uid
-      }
-    } else {
-      uid = Number(uid) || uid
-      if (gid) {
-        gid = Number(gid) || gid
-        const group = bot.pickGroup(gid)
-        const member = await group.pickMember(uid)
-        const info = await member.getInfo?.() || member.info || {}
-        return info.card || info.nickname || info.user_id || uid
-      } else {
-        const user = bot.pickFriend(uid)
-        const info = await user.getInfo?.() || user.info || {}
-        return info.nickname || info.user_id || uid
-      }
+      if (!gid) return uid
+      const info = await bot.GetGroupMemberInfo(gid, uid)
+      return info?.card || info?.nick || info?.nickname || false
     }
+    uid = toYunzaiId(uid)
+    if (gid) {
+      const group = bot.pickGroup(toYunzaiId(gid))
+      const member = await group.pickMember(uid)
+      const info = member.getInfo ? await member.getInfo(true) : member.info
+      return info?.card || info?.nickname || info?.nick || false
+    }
+    const user = bot.pickFriend(uid)
+    const info = await user.getInfo?.() || user.info
+    return info?.nickname || false
   } catch {
-    return uid
+    return false
   }
+}
+
+/** 仅推送任务使用。获取不到群昵称时，按退群设置决定是否继续推送或清理记录。 */
+export async function getPushUserName ({ botId, userId, groupId, steamId }, unboundName) {
+  // 旧数据中 userId 为 0 表示尚未绑定群用户。
+  if (userId == '0') return unboundName || steamId
+  const name = await getUserName(botId, userId, groupId)
+  if (name !== false) return name
+  if (Config.push.pushAfterLeave) return userId
+  if (Config.push.cleanAfterLeave) {
+    try {
+      const count = await db.push.delByUserIdAndGroupId(userId, groupId)
+      if (count) logger.info(`获取群 ${groupId} 用户 ${userId} 的昵称失败，已清理 ${count} 条推送记录`)
+    } catch (error) {
+      logger.error(`清理群 ${groupId} 用户 ${userId} 的推送记录失败`, error)
+    }
+  }
+  return false
 }
 
 /**
@@ -68,10 +88,9 @@ export async function getUserAvatar (botId, uid, gid) {
       const avatarUrl = await bot.getAvatarUrl(uid, 100)
       return avatarUrl || ''
     } else {
-      uid = Number(uid) || uid
+      uid = toYunzaiId(uid)
       if (gid) {
-        gid = Number(gid) || gid
-        const group = bot.pickGroup(gid)
+        const group = bot.pickGroup(toYunzaiId(gid))
         const avatarUrl = (await group.pickMember(uid)).getAvatarUrl(100)
         return avatarUrl || bot.avatar
       } else {
@@ -92,18 +111,32 @@ export async function getUserAvatar (botId, uid, gid) {
    * @returns {Promise<string[]>}
    */
 export async function getGroupMemberList (botId, groupId) {
-  const result = []
   try {
     const bot = getBot(botId)
+    let ids
     if (Version.BotName === 'Karin') {
       const memberList = await bot.GetGroupMemberList(groupId)
-      result.push(...memberList.map(i => i.uid))
+      ids = memberList.map(i => i.uid)
     } else {
-      const memberMap = await bot.pickGroup(groupId).getMemberMap()
-      result.push(...memberMap.keys())
+      const group = bot.pickGroup(toYunzaiId(groupId))
+      if (group.getMemberMap) {
+        const memberMap = await group.getMemberMap(true)
+        if (!(memberMap instanceof Map)) return []
+        ids = [...memberMap.keys()]
+      } else {
+        const members = await group.getMemberList()
+        ids = members.map(i => i.user_id ?? i.uid ?? i)
+      }
     }
-  } catch { }
-  return result
+    // 成员 ID 异常时整批作废，避免用不完整的名单清理推送。
+    const valid = ids.every(id => typeof id === 'string'
+      ? id.trim() !== '' && id !== '0'
+      : Number.isSafeInteger(id) && id !== 0)
+    if (!valid) return []
+    return ids.map(String)
+  } catch {
+    return []
+  }
 }
 
 /**
@@ -143,8 +176,7 @@ export async function sendGroupMsg (botId, gid, msg) {
     if (Version.BotName === 'Karin') {
       return await Bot.sendMsg(botId, { scene: 'group', peer: gid }, msg)
     } else {
-      gid = Number(gid) || gid
-      return await bot.pickGroup(gid).sendMsg(msg)
+      return await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
     }
   } catch (error) {
     logger.error(`群消息发送失败: ${gid}`, error)

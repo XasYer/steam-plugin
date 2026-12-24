@@ -134,6 +134,8 @@ class Config {
    *  pushMode: number,
    *  time: number|string,
    *  defaultPush: boolean,
+   *  pushAfterLeave: boolean,
+   *  cleanAfterLeave: boolean,
    *  randomBot: boolean,
    *  statusFilterGroup: boolean,
    *  blackBotList: string[],

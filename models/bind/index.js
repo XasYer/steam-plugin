@@ -58,7 +58,7 @@ export async function getBindSteamIdsImg (bid, uid, gid, userBindSteamIdList = [
       ...pushInfo,
       steamId: item.steamId,
       isBind: item.isBind,
-      name: i.name || await utils.bot.getUserName(bid, uid, gid),
+      name: i.name || await utils.bot.getUserName(bid, uid, gid) || uid,
       avatar: avatar || await utils.bot.getUserAvatar(bid, uid, gid),
       index,
       type: accessToken ? 'ck' : 'reg'

@@ -26,7 +26,7 @@ const rule = {
       if (!achievementsByUser || !achievementsByUser.achievements) {
         return `没有找到${steamId}在${appid}的成就信息`
       }
-      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id)
+      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id) || uid
       const data = [
         {
           title: `${nickname}的${achievementsByGame.gameName} ${type}统计`,

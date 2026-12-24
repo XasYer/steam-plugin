@@ -116,7 +116,7 @@ const rule = {
           }
         })
         const data = [{
-          title: `${await utils.bot.getUserName(e.self_id, e.user_id, e.group_id)}购物车一共有${games.length}件商品`,
+          title: `${await utils.bot.getUserName(e.self_id, e.user_id, e.group_id) || e.user_id}购物车一共有${games.length}件商品`,
           desc: `一共 ${cart.subtotal.formatted_amount}`,
           games
         }]

@@ -161,6 +161,24 @@ const rule = {
       })
     }
   },
+  clearLeftUsers: {
+    reg: App.getReg('(?:清除|删除)退群(?:用户)?数据'),
+    cfg: {
+      group: true,
+      apiKey: false
+    },
+    fnc: async e => {
+      if (!e.isMaster) {
+        return '只有主人才能操作哦~'
+      }
+      const memberIds = await utils.bot.getGroupMemberList(e.self_id, e.group_id)
+      if (!memberIds.length) {
+        return '获取群成员列表失败，未清理任何数据，请稍后再试~'
+      }
+      const count = await db.push.clearLeftUsers(e.group_id, memberIds)
+      return count ? `已清理本群退群用户的 ${count} 条推送记录~` : '本群没有需要清理的退群用户推送记录~'
+    }
+  },
   list: {
     reg: App.getReg('(本群)?推送列表'),
     fnc: async e => {
@@ -182,7 +200,7 @@ const rule = {
       const inventory = []
       const wishlist = []
       for (const i of list) {
-        const name = i.userId == '0' ? 'N/A' : await utils.bot.getUserName(i.botId, i.userId, i.groupId)
+        const name = i.userId == '0' ? 'N/A' : await utils.bot.getUserName(i.botId, i.userId, i.groupId) || i.userId
         const info = {
           name,
           desc: i.steamId,
@@ -273,7 +291,7 @@ const rule = {
       }
       for (const i of _.sortBy(userState, sort)) {
         const userInfo = list.find(j => j.steamId == i.steamid)
-        const nickname = isAll ? i.personaname : await utils.bot.getUserName(userInfo.botId, userInfo.userId, e.group_id)
+        const nickname = isAll ? i.personaname : await utils.bot.getUserName(userInfo.botId, userInfo.userId, e.group_id) || userInfo.userId
         if (i.gameid) {
           playing.push({
             name: i.gameextrainfo,

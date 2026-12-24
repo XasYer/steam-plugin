@@ -38,7 +38,8 @@ export async function callback () {
       }
       const games = newGames.filter(i => diff.includes(i.appid))
       for (const g of pushList.filter(p => p.steamId === i.steamId)) {
-        const username = await utils.bot.getUserName(g.botId, g.userId, g.groupId)
+        const username = await utils.bot.getPushUserName(g)
+        if (username === false) continue
         if (Config.push.pushMode == 1) {
           for (const i of games) {
             const msg = [

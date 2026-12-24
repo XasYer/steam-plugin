@@ -92,7 +92,7 @@ const rule = {
         }
       })
       const data = [{
-        title: `${await utils.bot.getUserName(e.self_id, e.user_id, e.group_id)}的探索队列`,
+        title: `${await utils.bot.getUserName(e.self_id, e.user_id, e.group_id) || e.user_id}的探索队列`,
         desc: [`已跳过${skipped}个游戏`, '#steam探索队列跳过+appid', '#steam探索队列全部跳过'],
         games
       }]

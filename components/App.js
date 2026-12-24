@@ -57,6 +57,8 @@ export default class App {
     private: false,
     // 是否发送触发提示
     tips: false,
+    // 本地指令可以显式关闭 Steam API Key 检查
+    apiKey: true,
     // 是否需要appid
     appid: false,
     // 是否需要steamId
@@ -96,7 +98,7 @@ export default class App {
         ...cfg
       })
       cls.prototype[name] = async (e) => {
-        if (!Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
+        if (cfg.apiKey !== false && !Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
           await App.reply(e, '没有配置apiKey不能调用Steam Web API哦\n先到https://steamcommunity.com/dev/apikey 申请一下apiKey\n然后使用 #steam添加apiKey + 申请到的apiKey\n之后再使用吧', { at: false })
           return true
         }

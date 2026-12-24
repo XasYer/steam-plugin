@@ -339,6 +339,20 @@ export const cfgSchema = {
         def: true,
         desc: '是否默认开启推送, 绑定steamId后自动开启游玩推送和状态'
       },
+      pushAfterLeave: {
+        title: '退群推送',
+        key: '退群推送',
+        type: 'boolean',
+        def: false,
+        desc: '是否继续推送已退群用户的动态'
+      },
+      cleanAfterLeave: {
+        title: '退群清理',
+        key: '退群清理',
+        type: 'boolean',
+        def: true,
+        desc: '仅在退群推送关闭时生效。获取群昵称失败即视为退群，自动清理该用户在本群的推送记录'
+      },
       time: {
         title: '推送间隔',
         key: '推送间隔',
