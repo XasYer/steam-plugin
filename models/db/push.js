@@ -54,7 +54,11 @@ export const table = sequelize.define('push', {
     defaultValue: false
   }
 }, {
-  freezeTableName: true
+  freezeTableName: true,
+  indexes: [
+    { fields: ['groupId', 'userId', 'steamId', 'botId'] },
+    { fields: ['steamId', 'userId'] }
+  ]
 })
 
 await table.sync()

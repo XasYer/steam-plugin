@@ -53,7 +53,8 @@ const gameTable = sequelize.define('gameStats', {
     defaultValue: 0
   }
 }, {
-  freezeTableName: true
+  freezeTableName: true,
+  indexes: [{ fields: ['groupId', 'userId', 'botId', 'steamId', 'appid'] }]
 })
 
 /**
@@ -111,109 +112,57 @@ const userTable = sequelize.define('userStats', {
     defaultValue: 0
   }
 }, {
-  freezeTableName: true
+  freezeTableName: true,
+  indexes: [{ fields: ['groupId', 'userId', 'botId', 'steamId'] }]
 })
 
 await userTable.sync()
 await gameTable.sync()
 
-/**
- * 更新游玩统计
- * @param {string} userId
- * @param {string} groupId
- * @param {string} botId
- * @param {string} steamId
- * @param {number} appid 游戏id
- * @param {string} name 游戏名称 仅第一次更新时使用
- * @param {'playTotal'|'playTime'|'onlineTotal'|'onlineTime'} field 更新的字段
- * @param {number} value 增加的值 默认1
- * @returns {Promise<boolean>}
- */
-export async function set (userId, groupId, botId, steamId, appid, name, field, value = 1) {
-  value = Number(value)
-  if (!value) {
-    return false
+async function incrementStats (table, where, increments, transaction, name) {
+  const fields = {}
+  for (const [field, value] of Object.entries(increments)) {
+    fields[field] = sequelize.literal(`${field} + ${value}`)
   }
-  userId = String(userId)
-  groupId = String(groupId)
-  botId = String(botId)
-  appid = String(appid)
+  const [count] = await table.update(fields, { where, transaction })
+  if (count) return
 
-  const transaction = await sequelize.transaction()
-  try {
-    // 更新用户统计表
-    const [UserUpdateRows] = await userTable.update({
-      [field]: sequelize.literal(`${field} + ${value}`)
-    }, {
-      where: {
-        userId,
-        groupId,
-        botId,
-        steamId
-      },
-      transaction
-    })
+  const row = { ...where, ...increments }
+  if (table === gameTable) row.name = name || where.appid
+  if (row.playTime && !row.playTotal) row.playTotal = 1
+  if (row.onlineTime && !row.onlineTotal) row.onlineTotal = 1
+  await table.create(row, { transaction })
+}
 
-    if (UserUpdateRows === 0) {
-      const data = {
-        userId,
-        groupId,
-        botId,
-        steamId,
-        playTotal: 0,
-        playTime: 0,
-        onlineTotal: 0,
-        onlineTime: 0,
-        [field]: value
-      }
-      if (field === 'onlineTime') {
-        data.onlineTotal = 1
-      } else if (field === 'playTime') {
-        data.playTotal = 1
-      }
-      await userTable.create(data, { transaction })
+/** 同一用户一次轮询的上线、下线和游戏切换只更新一次用户表，游戏分别计入各自的统计。 */
+export async function record ({ userId, groupId, botId, steamId }, events) {
+  const where = { userId: String(userId), groupId: String(groupId), botId: String(botId), steamId }
+  const user = {}
+  const games = new Map()
+  for (const { field, value = 1, appid, name } of events) {
+    if (!['playTotal', 'playTime', 'onlineTotal', 'onlineTime'].includes(field)) continue
+    if (!Number.isSafeInteger(value) || value <= 0) continue
+    user[field] = (user[field] || 0) + value
+    if (field === 'playTotal' || field === 'playTime') {
+      const id = String(appid)
+      if (!games.has(id)) games.set(id, { name, increments: {} })
+      const { increments } = games.get(id)
+      increments[field] = (increments[field] || 0) + value
     }
-
-    if (['playTotal', 'playTime'].includes(field)) {
-      // 更新游戏统计表
-      const [GameUpdateRows] = await gameTable.update({
-        [field]: sequelize.literal(`${field} + ${value}`)
-      }, {
-        where: {
-          userId,
-          groupId,
-          botId,
-          steamId,
-          appid
-        },
-        transaction
-      })
-
-      if (GameUpdateRows === 0) {
-        const data = {
-          userId,
-          groupId,
-          botId,
-          steamId,
-          appid,
-          name,
-          playTotal: 0,
-          playTime: 0,
-          [field]: value
-        }
-        if (field === 'playTime') {
-          data.playTotal = 1
-        }
-        await gameTable.create(data, { transaction })
-      }
-    }
-
-    await transaction.commit()
-  } catch (error) {
-    await transaction.rollback()
-    throw error
   }
+  if (!Object.keys(user).length) return false
+
+  await sequelize.transaction(async transaction => {
+    await incrementStats(userTable, where, user, transaction)
+    for (const [appid, { name, increments }] of games) {
+      await incrementStats(gameTable, { ...where, appid }, increments, transaction, name)
+    }
+  })
   return true
+}
+
+export function set (userId, groupId, botId, steamId, appid, name, field, value = 1) {
+  return record({ userId, groupId, botId, steamId }, [{ appid, name, field, value: Number(value) }])
 }
 
 /**

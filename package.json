@@ -4,7 +4,9 @@
   "main": "index.js",
   "author": "XasYer",
   "type": "module",
-  "scripts": {},
+  "scripts": {
+    "test": "node --experimental-test-module-mocks --test"
+  },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.65",
     "art-template": "4.13.2",

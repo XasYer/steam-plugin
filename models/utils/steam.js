@@ -421,6 +421,20 @@ export function generatePrice (price, isFree = false) {
       }
 }
 
+/** 降价列表和定时推送共用商品信息，不修改接口返回的折扣数组。 */
+export function getPriceItem (appid, info) {
+  const option = info.best_purchase_option
+  const price = generatePrice(option, info.is_free)
+  const end = option?.active_discounts?.[0]?.discount_end_date
+  return {
+    appid,
+    name: info.name,
+    image: getHeaderImgUrlByAppid(appid, 'apps', info.assets?.header),
+    price,
+    desc: price.discount && end ? `结束时间: ${moment.unix(end).format('YYYY-MM-DD')}` : undefined
+  }
+}
+
 /**
  * 数字对应的语言中文
  * @param {number} elanguage

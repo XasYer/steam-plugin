@@ -1,7 +1,6 @@
 import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
 import _ from 'lodash'
-import moment from 'moment'
 
 task.startTask()
 
@@ -86,6 +85,7 @@ const rule = {
   priceChange: {
     reg: App.getReg('(?:开启|关闭|添加|删除)降价推送\\s*(\\d*)'),
     cfg: {
+      group: true,
       appid: true
     },
     fnc: async (e, { appid }) => {
@@ -97,7 +97,7 @@ const rule = {
         return g.message
       }
       if (Config.push.priceChange == 1) {
-        const token = await utils.steam.getAccessToken(e.user_id, e.user_id)
+        const token = await utils.steam.getAccessToken(e.user_id)
         if (!token.success) {
           return '需要#steam扫码登录 后才可以开启降价推送~'
         }
@@ -124,6 +124,7 @@ const rule = {
   },
   priceChangeList: {
     reg: App.getReg('(本群)?降价推送列表'),
+    cfg: { group: true },
     fnc: async e => {
       const g = utils.bot.checkGroup(e.group_id)
       if (!g.success) {
@@ -142,14 +143,7 @@ const rule = {
         if (!info) {
           continue
         }
-        const price = utils.steam.generatePrice(info.best_purchase_option, info.is_free)
-        games.push({
-          appid,
-          name: info.name,
-          image: utils.steam.getHeaderImgUrlByAppid(appid, 'apps', info.assets?.header),
-          price,
-          desc: price.discount ? `结束时间: ${moment.unix(info.best_purchase_option.active_discounts.shift().discount_end_date).format('YYYY-MM-DD')}` : undefined
-        })
+        games.push(utils.steam.getPriceItem(appid, info))
       }
       return await Render.render('inventory/index', {
         data: [
@@ -331,28 +325,7 @@ const rule = {
       if (!e.isMaster) {
         return '只有主人才能操作哦~'
       }
-      const run = []
-      if (Config.push.enable) {
-        await task.play.callback()
-        run.push('游玩推送')
-      }
-      if (Config.push.familyInventotyAdd) {
-        await task.familyInventory.callback()
-        run.push('家庭库存推送')
-      }
-      if (Config.push.userInventoryChange) {
-        await task.userInventory.callback()
-        run.push('库存推送')
-      }
-      if (Config.push.userWishlistChange) {
-        await task.userWishlist.callback()
-        run.push('愿望单推送')
-      }
-      if (Config.push.priceChange) {
-        await task.priceChange.callback()
-        run.push('降价推送')
-      }
-      return '已主动触发' + run.join('、') + '~'
+      return task.runNow()
     }
   }
 }

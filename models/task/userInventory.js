@@ -1,63 +1,61 @@
 import _ from 'lodash'
-import schedule from 'node-schedule'
 import { api, db, utils } from '#models'
-import { Config, Render } from '#components'
-import { logger, segment } from '#lib'
+import { logger, redis } from '#lib'
+import { createTask } from './scheduler.js'
+import { sendGames } from './gameUpdates.js'
+import { readMany } from './cache.js'
 
-let timer = null
+const retryKey = 'steam-plugin:user-inventory-retry:'
 
-export function startTimer () {
-  if (Config.push.userInventoryChange == 0 || !Config.push.userInventoryTime) {
-    return
-  }
-  clearInterval(timer)
-  timer?.cancel?.()
-  if (Number(Config.push.userInventoryTime)) {
-    timer = setInterval(callback, 1000 * 60 * Config.push.userInventoryTime)
-  } else {
-    timer = schedule.scheduleJob(Config.push.userInventoryTime, callback)
+export const { startTimer, callback } = createTask('库存推送', cfg => cfg.userInventoryChange && cfg.userInventoryTime, check)
+
+async function check () {
+  const subscriptions = _.groupBy(await db.push.getAll({ inventory: true }), 'steamId')
+  const steamIds = Object.keys(subscriptions)
+  const pending = await readMany(steamIds.map(id => retryKey + id))
+  for (const [index, steamId] of steamIds.entries()) {
+    try {
+      await checkUser(steamId, subscriptions[steamId], pending[index])
+    } catch (error) {
+      logger.error(`Steam ${steamId} 库存检查失败`, error.message)
+    }
   }
 }
 
-export async function callback () {
-  logger.info('开始检查Steam个人库存信息')
-  const pushList = await db.push.getAll({ inventory: true }, true)
-  for (const i of _.uniqBy(pushList, 'steamId')) {
-    try {
-      const newGames = await api.IPlayerService.GetOwnedGames(i.steamId)
-      const newGamesAppids = newGames.map(i => i.appid)
-      const oldGamesAppids = await db.userInventory.get(i.steamId)
-      // 缓存新库存信息
-      await db.userInventory.set(i.steamId, newGamesAppids)
-      if (!oldGamesAppids.length) {
-        continue
-      }
-      const diff = _.difference(newGamesAppids, oldGamesAppids)
-      if (!diff.length) {
-        continue
-      }
-      const games = newGames.filter(i => diff.includes(i.appid))
-      for (const g of pushList.filter(p => p.steamId === i.steamId)) {
-        const username = await utils.bot.getPushUserName(g)
-        if (username === false) continue
-        if (Config.push.pushMode == 1) {
-          for (const i of games) {
-            const msg = [
-              segment.image(i.image),
-              `[Steam] ${username}的库存新增: ${i.name}`
-            ]
-            await utils.bot.sendGroupMsg(g.botId, g.groupId, msg)
-          }
-        } else {
-          const img = await Render.render('inventory/index', {
-            data: [{
-              title: `${username}的库存新增`,
-              games
-            }]
-          })
-          await utils.bot.sendGroupMsg(g.botId, g.groupId, img)
-        }
-      }
-    } catch { }
+async function checkUser (steamId, targets, pending) {
+  const games = await api.IPlayerService.GetOwnedGames(steamId)
+  // 库存设为私密也会返回空列表，不覆盖已有快照。
+  if (!games.length) return
+  const previous = await db.userInventory.get(steamId)
+  const ids = games.map(game => game.appid)
+  if (!previous?.length) {
+    await db.userInventory.set(steamId, ids)
+    return
   }
+  const owned = new Set(previous)
+  const additions = games.filter(game => !owned.has(game.appid))
+  const changed = additions.length || previous.length !== ids.length
+  if (!changed && !pending) return
+
+  // 快照由同一 Steam 账号共享，只有部分群失败时才单独保存待补发的游戏 ID。
+  const missed = pending ? JSON.parse(pending) : {}
+  const byId = pending ? _.keyBy(games, 'appid') : {}
+  const retry = {}
+  for (const target of targets) {
+    const backlog = (missed[target.id] || []).map(id => byId[id]).filter(Boolean)
+    const items = _.unionBy(backlog, additions, 'appid').map(({ appid, name }) => ({
+      appid,
+      name,
+      image: utils.steam.getHeaderImgUrlByAppid(appid)
+    }))
+    if (items.length && !await sendGames(target, '库存新增', items)) {
+      retry[target.id] = items.map(item => item.appid)
+    }
+  }
+
+  const failed = Object.keys(retry).length
+  if (failed === targets.length) return
+  if (failed) await redis.set(retryKey + steamId, JSON.stringify(retry))
+  else if (pending) await redis.del(retryKey + steamId)
+  if (changed) await db.userInventory.set(steamId, ids)
 }

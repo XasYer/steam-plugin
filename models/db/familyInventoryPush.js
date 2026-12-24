@@ -33,7 +33,8 @@ export const table = sequelize.define('familyInventoryPush', {
     allowNull: false
   }
 }, {
-  freezeTableName: true
+  freezeTableName: true,
+  indexes: [{ fields: ['groupId', 'userId', 'steamId', 'botId'] }]
 })
 
 await table.sync()

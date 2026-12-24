@@ -56,12 +56,33 @@ export async function getUserName (botId, uid, gid) {
   }
 }
 
+/** Bot 离线和群成员查询失败需要分开处理，离线时不能清理订阅。 */
+export async function isBotOnline (botId, groupId) {
+  try {
+    let bot = getBot(botId)
+    if (Version.BotName === 'Trss-Yunzai' && Config.push.randomBot) {
+      const group = bot.pickGroup(toYunzaiId(groupId))
+      if (!group) return false
+      bot = group.bot || bot
+    }
+    if (!bot || bot.online === false || bot.stat?.online === false) return false
+    if (Version.BotName !== 'Karin' && typeof bot.pickGroup !== 'function') return false
+    if (bot.ws?.readyState != null && bot.ws.readyState !== 1) return false
+    if (typeof bot.isOnline === 'function') return (await bot.isOnline()) !== false
+    return bot.isOnline !== false
+  } catch {
+    return false
+  }
+}
+
 /** 仅推送任务使用。获取不到群昵称时，按退群设置决定是否继续推送或清理记录。 */
 export async function getPushUserName ({ botId, userId, groupId, steamId }, unboundName) {
+  if (!await isBotOnline(botId, groupId)) return false
   // 旧数据中 userId 为 0 表示尚未绑定群用户。
   if (userId == '0') return unboundName || steamId
   const name = await getUserName(botId, userId, groupId)
   if (name !== false) return name
+  if (!await isBotOnline(botId, groupId)) return false
   if (Config.push.pushAfterLeave) return userId
   if (Config.push.cleanAfterLeave) {
     try {

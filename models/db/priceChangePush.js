@@ -33,7 +33,8 @@ export const table = sequelize.define('priceChangePush', {
     defaultValue: 0
   }
 }, {
-  freezeTableName: true
+  freezeTableName: true,
+  indexes: [{ fields: ['groupId', 'botId', 'appid'] }]
 })
 
 await table.sync()
@@ -91,23 +92,20 @@ export async function del (appid, botId, groupId, transaction) {
 }
 
 /**
- * 更新最后推送时间
- * @param {string[]} appids
+ * 仅更新本次成功推送或已结束折扣的订阅
+ * @param {number[]} ids 订阅行 ID
  * @param {number} lastTime
  * @returns {Promise<number>}
  */
-export async function updateLastTime (appids, lastTime) {
-  if (!Array.isArray(appids)) appids = [appids]
-  if (!appids.length) {
+export async function updateLastTime (ids, lastTime) {
+  if (!ids.length) {
     return 0
   }
   return await table.update({
     lastTime
   }, {
     where: {
-      appid: {
-        [Op.in]: appids.map(String)
-      }
+      id: { [Op.in]: ids }
     }
   }).then(result => result?.[0])
 }

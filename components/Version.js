@@ -17,14 +17,11 @@ const pluginPackage = JSON.parse(fs.readFileSync(join(pluginPath, 'package.json'
 const pluginVersion = pluginPackage.version
 
 /**
- * @type {'Karin'|'Miao-Yunzai'|'Trss-Yunzai'|'Yunzai-Next'}
+ * @type {'Karin'|'Miao-Yunzai'|'Trss-Yunzai'}
  */
 const BotName = (() => {
   if (/^karin/i.test(pluginName)) {
     return 'Karin'
-  } else if (BotPackage.dependencies.react) {
-    fs.rmSync(pluginPath, { recursive: true })
-    return 'Yunzai-Next'
   } else if (Array.isArray(global.Bot?.uin)) {
     return 'Trss-Yunzai'
   } else if (BotPackage.dependencies.sequelize) {

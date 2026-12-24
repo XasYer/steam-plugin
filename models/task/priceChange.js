@@ -1,88 +1,49 @@
 import _ from 'lodash'
-import moment from 'moment'
-import schedule from 'node-schedule'
 import { api, db, utils } from '#models'
 import { Config, Render } from '#components'
 import { logger } from '#lib'
+import { createTask } from './scheduler.js'
 
-let timer = null
+export const { startTimer, callback } = createTask('降价推送', cfg => cfg.priceChange && cfg.priceChangeTime, check)
 
-export function startTimer () {
-  if (Config.push.priceChange == 0 || !Config.push.priceChangeTime) {
-    return
-  }
-  clearInterval(timer)
-  timer?.cancel?.()
-  if (Number(Config.push.priceChangeTime)) {
-    timer = setInterval(callback, 1000 * 60 * Config.push.priceChangeTime)
-  } else {
-    timer = schedule.scheduleJob(Config.push.priceChangeTime, callback)
-  }
-}
+async function check () {
+  const subscriptions = _.groupBy(await db.priceChangePush.getAll(), 'appid')
+  const appids = Object.keys(subscriptions)
+  if (!appids.length) return
 
-export async function callback () {
-  logger.info('开始检查Steam游戏价格变化')
-  const list = await db.priceChangePush.getAll()
-  const appids = _.uniq(_.map(list, 'appid'))
-  if (!appids.length) {
-    return
-  }
-  const now = moment().unix()
-  const updateLastTimeAppids = []
-  const deleteLastTimeAppids = []
-  const group = {}
   const infoList = await api.IStoreBrowseService.GetItems(appids, { include_assets: true })
-  for (const appid in infoList) {
+  const expired = []
+  const groups = new Map()
+  for (const appid of appids) {
     const info = infoList[appid]
-    const price = utils.steam.generatePrice(info.best_purchase_option, info.is_free)
-    list.filter(i => i.appid == appid).forEach(({ groupId, lastTime, botId }) => {
-      // 有最后一次推送的时间但是没有打折那就是打折时间过了
-      if (lastTime && !price.discount) {
-        deleteLastTimeAppids.push(appid)
-        return
+    if (!info || (!info.best_purchase_option && !info.is_free)) continue
+    const item = utils.steam.getPriceItem(appid, info)
+    for (const { id, botId, groupId, lastTime } of subscriptions[appid]) {
+      if (!item.price.discount) {
+        if (lastTime) expired.push(id)
+        continue
       }
-      // 有最后一次推送时间并且还在打折 看看需不需要每次都推送
-      if (lastTime && price.discount && Config.push.priceChangeType == 1) {
-        return
-      }
-      // 没有最后一次推送时间并且也没有打折
-      if (!lastTime && !price.discount) {
-        return
-      }
-      // 只剩没有最后一次推送时间并且正在打折 直接推送
-      if (!group[botId]) {
-        group[botId] = {}
-      }
-      if (!group[botId][groupId]) {
-        group[botId][groupId] = []
-      }
-      const unix = info.best_purchase_option.active_discounts.shift().discount_end_date
-      group[botId][groupId].push({
-        appid,
-        name: info.name,
-        price,
-        desc: `结束时间: ${moment.unix(unix).format('YYYY-MM-DD')}`,
-        image: utils.steam.getHeaderImgUrlByAppid(appid, 'apps', info.assets?.header)
-      })
-      if (updateLastTimeAppids.indexOf(appid) == -1) {
-        updateLastTimeAppids.push(appid)
-      }
-    })
+      if (lastTime && Config.push.priceChangeType == 1) continue
+      const key = JSON.stringify([botId, groupId])
+      if (!groups.has(key)) groups.set(key, { botId, groupId, games: [], ids: [] })
+      const group = groups.get(key)
+      group.games.push({ ...item })
+      group.ids.push(id)
+    }
   }
-  db.priceChangePush.updateLastTime(updateLastTimeAppids, now).catch(e => {})
-  db.priceChangePush.updateLastTime(deleteLastTimeAppids, 0).catch(e => {})
-  for (const botId in group) {
-    const botList = group[botId]
-    for (const groupId in botList) {
-      const games = botList[groupId]
-      const data = [{
-        title: 'Steam降价推送',
-        games
-      }]
+  if (expired.length) await db.priceChangePush.updateLastTime(expired, 0)
+
+  for (const { botId, groupId, games, ids } of groups.values()) {
+    try {
+      if (!await utils.bot.isBotOnline(botId, groupId)) continue
       const img = await Render.render('inventory/index', {
-        data
+        data: [{ title: 'Steam降价推送', games }]
       })
-      await utils.bot.sendGroupMsg(botId, groupId, img)
+      if (!img || typeof img === 'string') throw new Error('降价图片生成失败')
+      const sent = await utils.bot.sendGroupMsg(botId, groupId, img)
+      if (sent !== false) await db.priceChangePush.updateLastTime(ids, Math.floor(Date.now() / 1000))
+    } catch (error) {
+      logger.error(`群 ${groupId} 降价推送失败`, error.message)
     }
   }
 }
