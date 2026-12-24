@@ -218,72 +218,33 @@ export const cfgSchema = {
     }
   },
   gif: {
-    title: '渲染GIF',
+    title: '状态名片 GIF',
     cfg: {
-      gifMode: {
-        title: '渲染gif模式',
-        key: 'gif模式',
-        type: 'number',
-        def: 1,
-        min: 1,
-        max: 2,
-        input: (n) => {
-          if (n >= 1 && n <= 3) {
-            return n * 1
-          } else {
-            return 1
-          }
-        },
-        component: 'RadioGroup',
-        options: [
-          { label: '截图合成', value: 1 },
-          { label: '视频合成', value: 2 },
-          { label: 'canvas合成', value: 3 }
-        ],
-        desc: '1: 多张截图合成一张gif 2: 视频转换gif 3: canvas多次截图(不会使用下面的配置)'
+      infoGif: {
+        title: '状态名片动图',
+        key: '状态gif',
+        type: 'boolean',
+        def: false,
+        desc: '开启后使用 Canvas 和系统 FFmpeg 合成 GIF，关闭或合成失败时发送静态名片'
       },
       frameRate: {
-        title: 'gif帧率',
+        title: 'GIF 帧率',
         key: 'gif帧率',
         type: 'number',
-        def: 24,
+        def: 20,
         min: 1,
-        input: (n) => Math.max(1, n * 1 || 24),
-        desc: 'gif的帧率'
-      },
-      frameCount: {
-        title: '截图数量',
-        key: 'gif数量',
-        type: 'number',
-        def: 30,
-        min: 1,
-        input: (n) => Math.max(1, n * 1 || 30),
-        desc: '多少张图片合成一张gif, 图片越多渲染时间越长'
-      },
-      frameSleep: {
-        title: '每张截图间隔',
-        key: 'gif间隔',
-        type: 'number',
-        def: 50,
-        min: 1,
-        input: (n) => Math.max(1, n * 1 || 50),
-        desc: '每张截图间隔多少毫秒'
+        max: 50,
+        input: (n) => Math.min(50, Math.max(1, Math.round(Number(n) || 20))),
+        desc: '每秒显示的帧数，范围为 1 到 50'
       },
       videoLimit: {
-        title: '录制视频的长度',
+        title: 'GIF 时长',
         key: 'gif长度',
         type: 'number',
         def: 3,
         min: 1,
         input: (n) => Math.max(1, n * 1 || 3),
-        desc: '视频合成模式下, 视频的长度, 单位秒'
-      },
-      infoGif: {
-        title: 'steam状态发送gif',
-        key: '状态gif',
-        type: 'boolean',
-        def: false,
-        desc: '是否将#steam状态发送为gif图片,谨慎开启! 会短时间内截图多次, 可能导致服务器压力过大'
+        desc: '状态名片动图的时长，单位为秒'
       }
     }
   },

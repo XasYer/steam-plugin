@@ -109,7 +109,7 @@ const rule = {
                   : `<img src="${await utils.bot.getUserAvatar(e.self_id, uid, e.group_id)}"`
               )
               .replace(/srcset="[\s\S]+?"/, ''),
-            background: utils.steam.getStaticUrl(bg.mini_profile_background.image_large)
+            background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large)
           })
         }
         mode = 2
@@ -123,25 +123,29 @@ const rule = {
         return `${info.personaname}个人资料未公开`
       }
       if (mode == 2) {
-        const color = info.gameid ? '#90ba3c' : info.personastate === 0 ? '#898989' : '#57cbde'
-        const bg = await api.IPlayerService.GetProfileItemsEquipped(steamId)
-        const avatar = utils.steam.getStaticUrl(bg.animated_avatar.image_small) || info.avatarfull
+        const [bg, level] = await Promise.all([
+          api.IPlayerService.GetProfileItemsEquipped(steamId).catch(() => ({})),
+          api.IPlayerService.GetSteamLevel(steamId).catch(() => null)
+        ])
+        const avatar = utils.steam.getStaticUrl(bg.animated_avatar?.image_small) || info.avatarfull
+        const created = info.timecreated && moment.unix(info.timecreated)
         const options = {
-          background: utils.steam.getStaticUrl(bg.mini_profile_background.image_large),
-          frame: utils.steam.getStaticUrl(bg.avatar_frame.image_small),
+          steamId: info.steamid,
+          level,
+          background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large || bg.mini_profile_background?.image_small),
+          frame: utils.steam.getStaticUrl(bg.avatar_frame?.image_small),
           avatar: Config.other.steamAvatar ? avatar : await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
+          staticAvatar: Config.other.steamAvatar ? info.avatarfull : '',
           name: info.personaname,
           status: utils.steam.getPersonaState(info.personastate),
           gameId: info.gameid,
           gameName: info.gameextrainfo,
           friendCode: utils.steam.getFriendCode(info.steamid),
-          createTime: moment.unix(info.timecreated).format('YYYY-MM-DD HH:mm:ss'),
+          createTime: created ? created.format('YYYY-MM-DD HH:mm:ss') : '',
+          years: created ? moment().diff(created, 'years') : 0,
           lastTime: (info.lastlogoff && info.personastate === 0) ? moment.unix(info.lastlogoff).format('YYYY-MM-DD HH:mm:ss') : '',
           country: info.loccountrycode ? getLoccountryCode(info.loccountrycode) : '',
-          color,
-          scale: 1.2,
-          tempName: steamId,
-          backgroundWebm: utils.steam.getStaticUrl(bg.mini_profile_background.movie_webm),
+          backgroundWebm: utils.steam.getStaticUrl(bg.mini_profile_background?.movie_webm),
           toGif: Config.gif.infoGif
         }
 

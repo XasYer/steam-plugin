@@ -1,26 +1,8 @@
-# 渲染gif图片 !谨慎开启! 会短时间内截图多次, 可能导致服务器压力过大
-# 由puppeteer截图多张图片通过ffmpeg生成gif
-# 需要有全局安装ffmpeg
-
-# 转换成gif的模式
-# 1: 使用puppeteer多次截图
-# 2: 使用puppeteer-screen-recorder录制视频
-# 3: 使用canvas多次生成图片 不会使用下面的配置项
-gifMode: 1
-
-# 帧率
-frameRate: 20
-
-# 截图的数量 由多少张图片合成一张gif
-frameCount: 30
-# 每张截图之间的延迟 单位毫秒
-frameSleep: 50
-
-# 视频长度 单位秒
-videoLimit: 3
-
-# steam状态 迷你背景图 头像框 头像
+# 开启后使用 Canvas 和系统 FFmpeg 合成状态名片，关闭或合成失败时发送静态图
 infoGif: false
 
-# 仅用于更新注释捏
-gifDoc: 1
+# GIF 帧率（1 到 50）
+frameRate: 20
+
+# GIF 时长（秒）
+videoLimit: 3

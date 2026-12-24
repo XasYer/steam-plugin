@@ -1,91 +1,72 @@
-import fs from 'fs'
-import { canvas } from '#models'
-import { execSync } from 'child_process'
-import { logger, puppeteer, segment } from '#lib'
-import { Config, Render, Version } from '#components'
+import { execFile } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { Config } from '#components'
 
-/**
- * 渲染gif 需要传入tempName参数 用于存放临时文件 建议使用唯一id 比如steamId
- * @param {{
- *   tempPath: string,
- *   [key: string]: any
- * }} data
- */
-export async function render (data) {
-  const tempPath = data.tempPath
-  if (fs.existsSync(tempPath)) {
-    fs.rmSync(tempPath, { force: true, recursive: true })
+const execute = promisify(execFile)
+
+// 每次请求独占目录，只落盘原素材，不写中间帧。
+async function withTempDir (render) {
+  const dir = await mkdtemp(join(tmpdir(), 'steam-status-'))
+  try {
+    return await render(dir)
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
   }
-  fs.mkdirSync(tempPath, { recursive: true })
-  if (Config.gif.gifMode == 3) {
-    return await canvas.info.render(data)
-  } else {
-    if (Version.BotName === 'Karin') {
-      throw new Error('暂不支持karin使用puppeteer渲染gif')
-    }
+}
 
-    const tplPath = Render.tplFile('info/index', data, tempPath)
-    if (!puppeteer.browser) {
-      await puppeteer.browserInit()
-    }
-    const page = await puppeteer.browser.newPage()
-    const output = `${tempPath}/output.gif`
-    const fps = Math.abs(Config.gif.frameRate || 20)
-    try {
-      await page.goto(`file://${tplPath}`)
-
-      const body = await page.$('#container') || await page.$('body')
-
-      if (Config.gif.gifMode == 2) {
-        const { PuppeteerScreenRecorder } = await import('puppeteer-screen-recorder')
-        const boundingBox = await body.boundingBox()
-
-        page.setViewport({
-          width: Math.round(boundingBox.width),
-          height: Math.round(boundingBox.height)
-        })
-
-        const recorder = new PuppeteerScreenRecorder(page, {
-          fps,
-          followNewTab: false
-        })
-
-        const input = `${tempPath}/output.mp4`
-
-        await recorder.start(input)
-        const sleep = Math.abs(Config.gif.videoLimit || 3)
-        await new Promise(resolve => setTimeout(resolve, sleep * 1000))
-
-        await recorder.stop()
-        execSync(`ffmpeg -i ${input} "${output}" -loglevel quiet`)
-      } else {
-        const sleep = Math.abs(Config.gif.frameSleep || 50)
-        const count = Math.abs(Config.gif.frameCount || 30)
-
-        const task = []
-        for (let i = 1; i < count; i++) {
-          await new Promise(resolve => setTimeout(resolve, sleep))
-          task.push(
-            body.screenshot({
-              path: `${tempPath}/${i}.jpeg`,
-              type: 'jpeg'
-            })
-          )
-        }
-        await Promise.all(task)
-
-        execSync(`ffmpeg -framerate ${fps} -i "${tempPath}/%d.jpeg" "${output}" -loglevel quiet`)
-      }
-      page.close().catch((err) => logger.error(err))
-    } catch (error) {
-      page.close().catch((err) => logger.error(err))
-      // 仅用于关闭页面
-      throw error
-    }
-    setTimeout(() => {
-      fs.rmSync(tempPath, { force: true, recursive: true })
-    }, 1000 * 60 * 5) // 5分钟后删除
-    const base64 = fs.readFileSync(output, { encoding: 'base64' })
-    return segment.image(`base64://${base64}`)
+async function encodeGif (cwd, inputs, filters, frames) {
+  const graph = [
+    ...filters,
+    '[card]split[frames][base]',
+    '[base]palettegen[palette]',
+    '[frames][palette]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle[out]'
+  ].join(';')
+  const { stdout } = await execute('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-filter_complex_threads', '2',
+    ...inputs, '-filter_complex', graph, '-map', '[out]', '-frames:v', String(frames),
+    '-an', '-loop', '0', '-f', 'gif', 'pipe:1'
+  ], { cwd, windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' })
+  if (stdout.toString('ascii', 0, 3) !== 'GIF' || stdout.at(-1) !== 0x3b) {
+    throw new Error('GIF 数据不完整')
   }
+  return stdout
+}
+
+// 使用统一的时间轴，GIF、APNG 和 WebM 各自按原始时间戳循环。
+export async function compose (positions, { layer, video, avatar, frame }) {
+  const { width, height, background, avatar: a, frame: f } = positions
+  const fps = Math.max(1, Math.min(50, Math.round(Number(Config.gif.frameRate) || 20)))
+  const duration = Math.max(1, Number(Config.gif.videoLimit) || 3)
+  const tracks = [
+    { name: 'background.webm', buffer: video, ...background },
+    { name: 'card.png', buffer: layer, x: 0, y: 0, width, height },
+    { name: 'avatar', buffer: avatar, x: a.x, y: a.y, width: a.size, height: a.size },
+    { name: 'frame', buffer: frame, x: f.x, y: f.y, width: f.size, height: f.size }
+  ].filter(t => t.buffer)
+
+  return withTempDir(async dir => {
+    const inputs = []
+    const filters = [`color=0x${background.color}:s=${width}x${height}:r=${fps}:d=${duration},format=rgb24[v0]`]
+    for (const [i, t] of tracks.entries()) {
+      await writeFile(join(dir, t.name), t.buffer)
+      if (t.buffer === video || animated(t.buffer)) inputs.push('-stream_loop', '-1')
+      inputs.push('-t', String(duration + 1 / fps), '-i', t.name)
+      filters.push(
+        `[${i}:v]setpts=PTS-STARTPTS,scale=${t.width}:${t.height},format=rgba[src${i}]`,
+        `[v${i}][src${i}]overlay=${t.x}:${t.y}:format=rgb[v${i + 1}]`
+      )
+    }
+    const frames = Math.round(fps * duration)
+    filters.push(`[v${tracks.length}]fps=${fps},trim=end_frame=${frames}[card]`)
+    return encodeGif(dir, inputs, filters, frames)
+  })
+}
+
+export function animated (buffer) {
+  if (!buffer) return false
+  return buffer.toString('ascii', 0, 3) === 'GIF' ||
+    (buffer.toString('ascii', 1, 4) === 'PNG' && buffer.includes('acTL'))
 }

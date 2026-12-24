@@ -1,219 +1,76 @@
-import fs from 'fs'
 import axios from 'axios'
+import { logger, segment } from '#lib'
+import { Config, Version } from '#components'
 import { utils } from '#models'
-import { segment } from '#lib'
-import { Version } from '#components'
-import { basename, join } from 'path'
-import { execSync } from 'child_process'
-import { loadImage, createCanvas, shortenText, toImage } from './canvas.js'
+import { canvasPKG, loadImage } from './canvas.js'
+import { drawCard } from './profile.js'
+import { animated, compose } from '../info/gif.js'
 
-/**
- * 使用canvas合成GIF
- * @param {{
- *   avatar: string,
- *   background: string,
- *   backgroundWebm?: string,
- *   frame?: string,
- *   name: string,
- *   status: string,
- *   color: string,
- *   gameId?: string,
- *   gameName?: string,
- *   friendCode: string,
- *   createTime?: string,
- *   lastTime?: string,
- *   country?: string
- *   tempPath: string,
- *   toGif: boolean
- * }} data
- */
-export async function render (data) {
-  const { ctx, canvas } = createCanvas(640, 570)
+function drawBackground (layer, image, rect) {
+  const ctx = layer.getContext('2d')
+  ctx.save()
+  ctx.globalCompositeOperation = 'destination-over'
+  const scale = Math.max(rect.width / image.width, rect.height / image.height)
+  const w = rect.width / scale
+  const h = rect.height / scale
+  ctx.drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, rect.x, rect.y, rect.width, rect.height)
+  ctx.fillStyle = '#' + rect.color
+  ctx.fillRect(0, 0, layer.width, layer.height)
+  ctx.restore()
+}
 
-  const name = shortenText(ctx, data.name, 300)
-  const status = shortenText(ctx, data.status, 300)
-  const gameAvatar = data.gameId ? await loadImage(utils.steam.getHeaderImgUrlByAppid(data.gameId)) : null
-  const gameName = shortenText(ctx, data.gameName, 300)
-  const friendCode = shortenText(ctx, `好友代码: ${data.friendCode}`, 580)
-  const createTime = shortenText(ctx, `注册时间: ${data.createTime}`, 580)
-  const lastTime = shortenText(ctx, data.lastTime ? `最后在线: ${data.lastTime}` : '', 580)
-  const country = shortenText(ctx, data.country ? `账号地区: ${data.country}` : '', 580)
-  const copyright = `Created By ${Version.BotName} v${Version.BotVersion} & ${Version.pluginName} v${Version.pluginVersion}`
-
-  // 背景默认灰色
-  ctx.fillStyle = '#2e3239'
-  ctx.fillRect(0, 0, 640, 570)
-
-  ctx.fillStyle = data.color
-  ctx.strokeStyle = '#000000'
-  ctx.lineWidth = 1.5
-
-  const draw = async (avatarPath, framePath, backgroundPath) => {
-    const avatar = await loadImage(avatarPath)
-    const frame = framePath && await loadImage(framePath)
-    const background = backgroundPath && await loadImage(backgroundPath)
-    // 背景
-    if (background) {
-      ctx.drawImage(background, 0, 0, 640, 570)
-    }
-    // 大头像
-    ctx.drawImage(avatar, 40, 40, 164, 164)
-
-    ctx.font = '30px Bold'
-
-    // 名字
-    ctx.fillText(name, 220, 110)
-    ctx.strokeText(name, 220, 110)
-
-    ctx.font = '24px Bold'
-
-    // 在线状态
-    ctx.fillText(status, 220, 150)
-    ctx.strokeText(status, 220, 150)
-
-    // 头像框
-    if (frame) {
-      ctx.drawImage(frame, 20, 20, 200, 200)
-    }
-
-    let y = 250
-
-    // 正在玩
-    if (gameAvatar) {
-      ctx.drawImage(gameAvatar, 40, 220, 164, 77)
-      ctx.fillText('游戏中', 220, y)
-      ctx.strokeText('游戏中', 220, y)
-      y += 30
-      ctx.fillText(gameName, 220, y)
-      ctx.strokeText(gameName, 220, y)
-      y += 50
-    } else {
-      y -= 10
-    }
-
-    // 好友代码
-    ctx.fillText(friendCode, 40, y)
-    ctx.strokeText(friendCode, 40, y)
-    y += 40
-
-    // 注册时间
-    ctx.fillText(createTime, 40, y)
-    ctx.strokeText(createTime, 40, y)
-    y += 40
-
-    // 最后在线
-    if (lastTime) {
-      ctx.fillText(lastTime, 40, y)
-      ctx.strokeText(lastTime, 40, y)
-      y += 40
-    }
-    if (country) {
-      ctx.fillText(country, 40, y)
-      ctx.strokeText(country, 40, y)
-    }
-
-    ctx.save()
-    ctx.font = '20px MiSans'
-    ctx.textAlign = 'center'
-    ctx.fillText(copyright, canvas.width / 2, canvas.height - 20)
-    ctx.restore()
-  }
-
-  if (data.toGif) {
-    fs.mkdirSync(join(data.tempPath, 'input'))
-    fs.mkdirSync(join(data.tempPath, 'output'))
-    const saveKeys = ['avatar', 'frame', 'backgroundWebm']
-    // 先保存头像 头像框 背景图
-    const tempPaths = await Promise.all(saveKeys.map(async key => {
-      if (data[key]) {
-        return await axios.get(data[key], { responseType: 'arraybuffer' }).then(res => {
-          const ext = res.headers['content-type'].split('/').pop()
-          const path = join(data.tempPath, `${key}.${ext}`)
-          fs.writeFileSync(path, res.data)
-          return path
-        }).catch(() => '')
-      }
-      return ''
-    }))
-    const avatarGif = tempPaths[0].endsWith('gif')
-
-    // 拆成图片
-    for (const i of tempPaths) {
-      if (!i) continue
-      const [name] = basename(i).split('.')
-      let cmd = ''
-      if (name === 'avatar') {
-        if (avatarGif) {
-          cmd = `ffmpeg -i ${i} -vf "fps=7" "${join(data.tempPath, 'input', 'avatar%d.png')}"`
-        }
-      } else if (name === 'frame') {
-        cmd = `ffmpeg -i ${i} -vf "fps=20" "${join(data.tempPath, 'input', 'frame%d.png')}"`
-      } else if (name === 'backgroundWebm') {
-        cmd = `ffmpeg -i ${i} -vf "fps=7" "${join(data.tempPath, 'input', 'backgroundWebm%d.png')}"`
-      }
-      if (cmd) {
-        cmd += ' -loglevel quiet'
-        try {
-          execSync(cmd)
-        } catch {
-          continue
-        }
-      }
-    }
-
-    // 收集图片
-    const images = {
-      avatar: [],
-      frame: [],
-      backgroundWebm: []
-    }
-    fs.readdirSync(join(data.tempPath, 'input')).sort((a, b) => {
-      const num1 = a.match(/\d+/)?.[0]
-      const num2 = b.match(/\d+/)?.[0]
-      return parseInt(num1) - parseInt(num2)
-    }).forEach(file => {
-      for (const key of saveKeys) {
-        if (file.startsWith(key)) {
-          images[key].push(join(data.tempPath, 'input', file))
-          break
-        }
-      }
+async function download (url) {
+  if (!url) return null
+  if (Buffer.isBuffer(url)) return url
+  try {
+    const { data } = await axios.get(url, {
+      responseType: 'arraybuffer',
+      timeout: 12000,
+      maxContentLength: 16 * 1024 * 1024
     })
-
-    // 根据最大长度补齐
-    const length = Math.max(...saveKeys.map(i => images[i].length))
-    for (const key of saveKeys) {
-      if (!images[key].length) continue
-      while (images[key].length < length) {
-        images[key].push(...images[key])
-      }
-    }
-
-    // 根据最大长度循环渲染
-    for (let i = 0; i < length; i++) {
-      const avatarPath = avatarGif ? images.avatar.shift() : tempPaths[0]
-      const framePath = images.frame.shift()
-      const backgroundPath = images.backgroundWebm.shift()
-
-      await draw(avatarPath, framePath, backgroundPath)
-
-      const buffer = canvas.toBuffer('image/jpeg')
-      fs.writeFileSync(join(data.tempPath, 'output', `output${i}.jpeg`), buffer)
-    }
-
-    const input = join(data.tempPath, 'output', 'output%d.jpeg')
-    const output = join(data.tempPath, 'output.gif')
-    // 渲染完成后合成gif
-    execSync(`ffmpeg -framerate 10 -i "${input}" "${output}" -loglevel quiet`)
-    // 看看时间
-    toImage(canvas)
-    setTimeout(() => {
-      fs.rmSync(data.tempPath, { recursive: true })
-    }, 1000 * 60 * 5)
-    const base64 = fs.readFileSync(output, { encoding: 'base64' })
-    return segment.image(`base64://${base64}`)
-  } else {
-    await draw(data.avatar, data.frame, data.background)
-    return toImage(canvas)
+    return data
+  } catch (err) {
+    logger.debug('[Steam 状态] 素材获取失败', err.code)
+    return null
   }
+}
+
+function image (buffer) {
+  return segment.image(Version.BotName === 'Karin' ? `base64://${buffer.toString('base64')}` : buffer)
+}
+
+export async function render (data) {
+  if (!canvasPKG) return Config.tips.makeImageFailedTips
+  const [cover, background, video, avatar, frame] = await Promise.all([
+    data.gameId && loadImage(utils.steam.getHeaderImgUrlByAppid(data.gameId)),
+    download(data.background),
+    data.toGif && download(data.backgroundWebm),
+    download(data.avatar),
+    download(data.frame)
+  ])
+  const bg = background && await loadImage(background)
+  const { layer, positions } = drawCard(data, cover, bg, !!video)
+  // 动态背景由 FFmpeg 叠加，静态背景直接绘入名片。
+  if (bg && !video) drawBackground(layer, bg, positions.background)
+
+  if (data.toGif && (video || animated(avatar) || animated(frame))) {
+    try {
+      const gif = await compose(positions, { layer: await layer.encode('png'), video, avatar, frame })
+      return image(gif)
+    } catch (err) {
+      logger.warn(`[Steam 状态] GIF 生成失败，回退静态图 (${err.code || err.message})`)
+    }
+  }
+
+  // 只有视频且没有静态预览时，需要补绘默认背景。所有素材复用本次下载结果。
+  const still = video && !bg ? drawCard(data, cover).layer : layer
+  if (video && bg) drawBackground(still, bg, positions.background)
+  const [photo, border] = await Promise.all([avatar && loadImage(avatar), frame && loadImage(frame)])
+  const head = photo || (data.staticAvatar !== data.avatar && data.staticAvatar && await loadImage(data.staticAvatar))
+  const ctx = still.getContext('2d')
+  const a = positions.avatar
+  const f = positions.frame
+  if (head) ctx.drawImage(head, a.x, a.y, a.size, a.size)
+  if (border) ctx.drawImage(border, f.x, f.y, f.size, f.size)
+  return image(await still.encode('jpeg', 92))
 }

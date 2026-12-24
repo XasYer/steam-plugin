@@ -1,9 +1,7 @@
-import fs from 'fs'
 import _ from 'lodash'
 import { join } from 'path'
-import { logger, puppeteer } from '#lib'
-import template from 'art-template'
-import { canvas, info, utils } from '#models'
+import { puppeteer } from '#lib'
+import { canvas, utils } from '#models'
 import { Version, Config } from '#components'
 
 function scale (pct = 1) {
@@ -15,6 +13,8 @@ function scale (pct = 1) {
 const Render = {
   async render (path, params) {
     path = path.replace(/.html$/, '')
+    if (path === 'info/index') return canvas.info.render(params)
+
     const layoutPath = join(Version.pluginPath, 'resources', 'common', 'layout')
     const data = {
       tplFile: `${Version.pluginPath}/resources/${path}.html`,
@@ -76,30 +76,9 @@ const Render = {
       } else {
         return this.simpleRender(path, params)
       }
-    } else if (path === 'info/index') {
-      if (data.toGif) {
-        data.tempPath = join(Version.pluginPath, 'temp', String(data.tempName || Date.now())).replace(/\\/g, '/')
-        try {
-          return await info.gif.render(data)
-        } catch (error) {
-          if (fs.existsSync(data.tempPath)) {
-            fs.rmdirSync(data.tempPath, { recursive: true })
-          }
-          data.toGif = false
-          logger.error(error)
-          // throw error
-        }
-      }
-      if (Config.other.renderType == 2) {
-        return await canvas.info.render(data)
-      }
     }
     const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
-    if (img) {
-      return img
-    } else {
-      return Config.tips.makeImageFailedTips
-    }
+    return img || Config.tips.makeImageFailedTips
   },
   async simpleRender (path, params) {
     path = path.replace(/.html$/, '')
@@ -114,18 +93,7 @@ const Render = {
       ...params
     }
     const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
-    if (img) {
-      return img
-    } else {
-      return Config.tips.makeImageFailedTips
-    }
-  },
-  tplFile (path, params, tempPath) {
-    const name = path.split('/').pop()
-    const tplPath = join(tempPath, name + '.html')
-    const tmp = template.render(fs.readFileSync(params.tplFile, 'utf-8'), params)
-    fs.writeFileSync(tplPath, tmp)
-    return tplPath.replace(/\\/g, '/')
+    return img || Config.tips.makeImageFailedTips
   }
 }
 

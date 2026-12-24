@@ -172,14 +172,11 @@ class Config {
   }
 
   /**
-   * 获取测试配置
+   * 获取状态名片 GIF 配置
    * @returns {{
-   *   gifMode: number,
-   *   frameCount: number,
-   *   frameSleep: number,
-   *   frameRate: number,
-   *   videoLimit: number,
    *   infoGif: boolean,
+   *   frameRate: number,
+   *   videoLimit: number
    * }}
    */
   get gif () {
