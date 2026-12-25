@@ -69,3 +69,17 @@ export async function setState (subscription, state) {
     where: { groupId, kind, target, revision }
   })
 }
+
+/** 校验订阅是否仍存在且未被重建覆盖。 */
+export async function isCurrent (subscription) {
+  const row = await table.findOne({
+    where: {
+      groupId: String(subscription.groupId),
+      kind: subscription.kind,
+      target: String(subscription.target)
+    },
+    attributes: ['revision'],
+    raw: true
+  })
+  return row?.revision === subscription.revision
+}

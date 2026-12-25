@@ -9,7 +9,11 @@ export async function buildLibraryReport (e, steamId, uid) {
   if (!games.length) return Config.tips.inventoryEmptyTips
 
   const stats = summarizeLibrary(games)
-  const items = await api.IStoreBrowseService.GetItems(games.map(game => game.appid), { include_tag_count: 5 })
+  const [items, username, token] = await Promise.all([
+    api.IStoreBrowseService.GetItems(games.map(game => game.appid), { include_tag_count: 5 }),
+    utils.bot.getUserName(e.self_id, uid, e.group_id).then(name => name || uid),
+    String(uid) === String(e.user_id) ? utils.steam.getAccessToken(uid, steamId) : null
+  ])
   const valuation = summarizePrices(games.map(game => items[game.appid]))
 
   const tagWeights = new Map()
@@ -19,10 +23,8 @@ export async function buildLibraryReport (e, steamId, uid) {
     }
   }
   const tagIds = [...tagWeights.keys()].sort((a, b) => tagWeights.get(b) - tagWeights.get(a)).slice(0, 5)
-  const tagNames = tagIds.length ? await api.IStoreService.GetLocalizedNameForTags(tagIds).catch(() => []) : []
-  const username = await utils.bot.getUserName(e.self_id, uid, e.group_id) || uid
+  const tagNamesPromise = tagIds.length ? api.IStoreService.GetLocalizedNameForTags(tagIds).catch(() => []) : Promise.resolve([])
 
-  const token = String(uid) === String(e.user_id) ? await utils.steam.getAccessToken(uid, steamId) : null
   let achievementValue = '暂无数据'
   let achievementSub = '本人扫码可查全库'
   if (token?.accessToken) {
@@ -56,6 +58,7 @@ export async function buildLibraryReport (e, steamId, uid) {
     achievementValue = `${completed} 款`
     achievementSub = `公开成就前 ${checked} 款`
   }
+  const tagNames = await tagNamesPromise
 
   const unplayedPct = (stats.unplayed / stats.total * 100).toFixed(1)
   const priceText = (valuation.cents / 100).toFixed(2)

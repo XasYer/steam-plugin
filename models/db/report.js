@@ -75,6 +75,30 @@ export async function getSnapshots (groupId, startDay) {
   }).then(rows => rows.map(row => row.get({ plain: true })))
 }
 
+/** 仅查询快照元数据，避免反序列化整段周期的所有游戏库 JSON。 */
+export async function getSnapshotMeta (groupId, startDay) {
+  return snapshots.findAll({
+    where: {
+      groupId: String(groupId),
+      day: { [Op.gte]: startDay }
+    },
+    attributes: ['groupId', 'steamId', 'userId', 'day', 'capturedAt'],
+    order: [['capturedAt', 'ASC']],
+    raw: true
+  })
+}
+
+/** 按选定基线精准读取所需快照的完整游戏列表。 */
+export async function getSnapshotsByKeys (groupId, keys) {
+  if (!keys.length) return []
+  return snapshots.findAll({
+    where: {
+      groupId: String(groupId),
+      [Op.or]: keys.map(({ steamId, day }) => ({ steamId: String(steamId), day }))
+    }
+  }).then(rows => rows.map(row => row.get({ plain: true })))
+}
+
 export async function saveCoPlay ({ groupId, day, appid, name, peak }) {
   await sequelize.query(
     `INSERT INTO communityCoPlay (groupId, day, appid, name, peak)

@@ -13,6 +13,20 @@ const redis429Key = `${redisKey}:429key:`
 // key使用次数前缀
 const redisUseKey = `${redisKey}:useKey:`
 
+let cachedProxy = ''
+let cachedAgents = {}
+
+/** 按代理地址缓存复用 Agent，避免每次请求重复创建实例。 */
+export function getProxyAgents () {
+  const proxy = Config.steam.proxy || ''
+  if (proxy === cachedProxy) return cachedAgents
+  cachedProxy = proxy
+  cachedAgents = proxy
+    ? { httpAgent: new HttpProxyAgent(proxy), httpsAgent: new HttpsProxyAgent(proxy) }
+    : {}
+  return cachedAgents
+}
+
 /**
  * 通用请求方法
  * @param {string} url
@@ -54,8 +68,7 @@ export default async function request (url, options = {}, retry = { count: 0, ke
   return await axios.request({
     url,
     baseURL,
-    httpAgent: Config.steam.proxy ? new HttpProxyAgent(Config.steam.proxy) : undefined,
-    httpsAgent: Config.steam.proxy ? new HttpsProxyAgent(Config.steam.proxy) : undefined,
+    ...getProxyAgents(),
     ...options,
     params: {
       key: key || undefined,

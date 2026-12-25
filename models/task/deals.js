@@ -6,20 +6,11 @@ import { sendCard } from './pushCards.js'
 
 export const { startTimer, stopTimer, callback } = createTask('优惠推送', cfg => cfg.communityDealTime, check)
 
-async function isActiveSubscription (subscription) {
-  const current = await db.subscription.list({
-    groupId: subscription.groupId,
-    kind: subscription.kind,
-    target: subscription.target
-  })
-  return current[0]?.revision === subscription.revision
-}
-
 async function sendMessage (subscription, message) {
   if (!message || message === Config.tips.makeImageFailedTips) return false
   if (!group.checkPushAllowed(subscription.botId, subscription.groupId)) return false
   if (!await utils.bot.isBotOnline(subscription.botId, subscription.groupId)) return false
-  if (!await isActiveSubscription(subscription)) return false
+  if (!await db.subscription.isCurrent(subscription)) return false
   const result = await utils.bot.sendGroupMsg(subscription.botId, subscription.groupId, message)
   return result !== false && result != null
 }
@@ -27,7 +18,7 @@ async function sendMessage (subscription, message) {
 async function sendSaleAlert (subscription, price, reason, source) {
   if (!group.checkPushAllowed(subscription.botId, subscription.groupId)) return false
   if (!await utils.bot.isBotOnline(subscription.botId, subscription.groupId)) return false
-  if (!await isActiveSubscription(subscription)) return false
+  if (!await db.subscription.isCurrent(subscription)) return false
 
   if (price.discount > 0) {
     return sendCard(subscription, {
