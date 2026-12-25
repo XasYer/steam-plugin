@@ -152,26 +152,18 @@ const rule = {
       if (!appid) return '没有找到这个游戏哦~'
       const members = await group.getGroupMembers(e.self_id, e.group_id)
       const infoPromise = api.store.appdetails(appid).catch(() => ({}))
-      const rows = []
-      for (const batch of _.chunk(members, 4)) {
-        const results = await Promise.allSettled(
-          batch.map(async member => ({
-            member,
-            achievements: await api.ISteamUserStats.GetPlayerAchievements(appid, member.steamId)
-          }))
-        )
-        for (const item of results) {
-          if (item.status !== 'fulfilled' || !item.value.achievements?.length) continue
-          const { member, achievements } = item.value
-          const unlocked = achievements.filter(a => a.achieved === 1).length
-          rows.push({
-            member,
-            unlocked,
-            total: achievements.length,
-            ratio: unlocked / achievements.length
-          })
+      const fetched = await utils.request.mapConcurrent(members, utils.request.getApiConcurrency(), async member => {
+        const achievements = await api.ISteamUserStats.GetPlayerAchievements(appid, member.steamId).catch(() => null)
+        if (!achievements?.length) return null
+        const unlocked = achievements.filter(a => a.achieved === 1).length
+        return {
+          member,
+          unlocked,
+          total: achievements.length,
+          ratio: unlocked / achievements.length
         }
-      }
+      })
+      const rows = fetched.filter(Boolean)
       if (!rows.length) {
         return '暂时没有查到本群成员这款游戏的公开成就数据~'
       }

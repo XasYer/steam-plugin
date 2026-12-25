@@ -37,21 +37,20 @@ async function steamGiveaways () {
   const candidates = (featured.specials?.items || []).filter(
     item => item.type === 0 && item.discount_percent === 100 && item.original_price > 0 && item.final_price === 0
   )
+  const details = await utils.request.mapConcurrent(candidates, 4, async item => ({
+    item,
+    info: await api.store.appdetails(item.id).catch(() => null)
+  }))
   const entries = []
-  for (const batch of _.chunk(candidates, 4)) {
-    const details = await Promise.all(
-      batch.map(async item => ({ item, info: await api.store.appdetails(item.id).catch(() => null) }))
-    )
-    for (const { item, info } of details) {
-      if (info?.type !== 'game' || info.price_overview?.final !== 0 || info.price_overview?.initial <= 0) continue
-      entries.push({
-        id: `steam:${item.id}`,
-        name: info.name,
-        end: item.discount_expiration ? moment.unix(item.discount_expiration).format('YYYY-MM-DD HH:mm') : '截止时间待确认',
-        link: `https://store.steampowered.com/app/${item.id}/`,
-        source: 'Steam 商店'
-      })
-    }
+  for (const { item, info } of details) {
+    if (info?.type !== 'game' || info.price_overview?.final !== 0 || info.price_overview?.initial <= 0) continue
+    entries.push({
+      id: `steam:${item.id}`,
+      name: info.name,
+      end: item.discount_expiration ? moment.unix(item.discount_expiration).format('YYYY-MM-DD HH:mm') : '截止时间待确认',
+      link: `https://store.steampowered.com/app/${item.id}/`,
+      source: 'Steam 商店'
+    })
   }
   return entries
 }
@@ -153,14 +152,16 @@ export async function sharedWishlist (botId, groupId) {
   const members = await group.getGroupMembers(botId, groupId)
   const counts = new Map()
   let readable = 0
-  for (const batch of _.chunk(members, 4)) {
-    const results = await Promise.allSettled(batch.map(member => api.IWishlistService.GetWishlist(member.steamId)))
-    for (const result of results) {
-      if (result.status !== 'fulfilled') continue
-      readable++
-      for (const id of new Set(result.value.map(item => String(item.appid)))) {
-        counts.set(id, (counts.get(id) || 0) + 1)
-      }
+  const lists = await utils.request.mapConcurrent(
+    members,
+    utils.request.getApiConcurrency(),
+    member => api.IWishlistService.GetWishlist(member.steamId).catch(() => null)
+  )
+  for (const wishlist of lists) {
+    if (!wishlist) continue
+    readable++
+    for (const id of new Set(wishlist.map(item => String(item.appid)))) {
+      counts.set(id, (counts.get(id) || 0) + 1)
     }
   }
   const common = [...counts.entries()].filter(([, count]) => count >= 2).sort((a, b) => b[1] - a[1])

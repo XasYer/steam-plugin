@@ -133,31 +133,23 @@ export async function buildGroupReport (botId, groupId, days, captured) {
     db.report.getCoPlay(groupId, start.format('YYYY-MM-DD'))
   ])
 
-  // 并发分批拉取玩家近期成就，再批量查询去重后的全球完成率。
-  const recentUnlocks = []
-  for (const batch of _.chunk(achievementJobs, 4)) {
-    const results = await Promise.all(
-      batch.map(async job => {
-        const achievements = await api.ISteamUserStats.GetPlayerAchievements(job.game.appid, job.member.steamId).catch(() => [])
-        const recent = achievements.filter(
-          item => item.achieved === 1 && item.unlocktime > job.since && item.unlocktime <= now.unix()
-        )
-        return { job, recent }
-      })
+  // 按可用 API Key 数量并发拉取玩家近期成就，再批量查询去重后的全球完成率。
+  const concurrency = utils.request.getApiConcurrency()
+  const unlockResults = await utils.request.mapConcurrent(achievementJobs, concurrency, async job => {
+    const achievements = await api.ISteamUserStats.GetPlayerAchievements(job.game.appid, job.member.steamId).catch(() => [])
+    const recent = achievements.filter(
+      item => item.achieved === 1 && item.unlocktime > job.since && item.unlocktime <= now.unix()
     )
-    for (const { job, recent } of results) {
-      if (recent.length) recentUnlocks.push({ job, recent })
-    }
-  }
+    return recent.length ? { job, recent } : null
+  })
+  const recentUnlocks = unlockResults.filter(Boolean)
 
-  const globalCache = new Map()
   const uniqueAppids = _.uniq(recentUnlocks.map(entry => entry.job.game.appid))
-  for (const batch of _.chunk(uniqueAppids, 4)) {
-    const results = await Promise.all(
-      batch.map(async appid => [appid, await api.ISteamUserStats.GetGlobalAchievementPercentagesForApp(appid).catch(() => [])])
-    )
-    for (const [appid, list] of results) globalCache.set(appid, list)
-  }
+  const globalEntries = await utils.request.mapConcurrent(uniqueAppids, concurrency, async appid => [
+    appid,
+    await api.ISteamUserStats.GetGlobalAchievementPercentagesForApp(appid).catch(() => [])
+  ])
+  const globalCache = new Map(globalEntries)
 
   const rare = []
   for (const { job, recent } of recentUnlocks) {

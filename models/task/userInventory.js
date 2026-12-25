@@ -13,13 +13,13 @@ async function check () {
   const subscriptions = _.groupBy(await db.push.getAll({ inventory: true }), 'steamId')
   const steamIds = Object.keys(subscriptions)
   const pending = await readMany(steamIds.map(id => retryKey + id))
-  for (const [index, steamId] of steamIds.entries()) {
+  await utils.request.mapConcurrent(steamIds, utils.request.getApiConcurrency({ min: 2, perKey: 2, max: 12 }), async (steamId, index) => {
     try {
       await checkUser(steamId, subscriptions[steamId], pending[index])
     } catch (error) {
       logger.error(`Steam ${steamId} 库存检查失败`, error.message)
     }
-  }
+  })
 }
 
 async function checkUser (steamId, targets, pending) {

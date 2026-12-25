@@ -45,15 +45,15 @@ export async function buildLibraryReport (e, steamId, uid) {
     const candidates = stats.top.filter(game => game.has_community_visible_stats).slice(0, 30)
     let checked = 0
     let completed = 0
-    for (const batch of _.chunk(candidates, 4)) {
-      const results = await Promise.all(
-        batch.map(game => api.ISteamUserStats.GetPlayerAchievements(game.appid, steamId).catch(() => []))
-      )
-      for (const list of results) {
-        if (!list.length) continue
-        checked++
-        if (list.every(item => item.achieved === 1)) completed++
-      }
+    const lists = await utils.request.mapConcurrent(
+      candidates,
+      utils.request.getApiConcurrency(),
+      game => api.ISteamUserStats.GetPlayerAchievements(game.appid, steamId).catch(() => [])
+    )
+    for (const list of lists) {
+      if (!list.length) continue
+      checked++
+      if (list.every(item => item.achieved === 1)) completed++
     }
     achievementValue = `${completed} 款`
     achievementSub = `公开成就前 ${checked} 款`
