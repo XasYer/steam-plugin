@@ -28,20 +28,45 @@ export function getSteamId (id) {
 /**
  * 支持 64 位 SteamID、好友码、/profiles/<id> 及 /id/<vanity> 个人主页链接解析
  * @param {string} input
+ * @returns {Promise<{ steamId: string|false, reason?: 'empty'|'invalid_id'|'vanity_not_found'|'vanity_error'|'unsupported' }>}
+ */
+export async function resolveSteamIdDetail (input) {
+  const text = String(input || '').trim()
+  if (!text) return { steamId: false, reason: 'empty' }
+  if (/^\d+$/.test(text)) {
+    const steamId = getSteamId(text)
+    return steamId ? { steamId } : { steamId: false, reason: 'invalid_id' }
+  }
+  const profileMatch = text.match(/steamcommunity\.com\/profiles\/(\d+)/i)
+  if (profileMatch) {
+    const steamId = getSteamId(profileMatch[1])
+    return steamId ? { steamId } : { steamId: false, reason: 'invalid_id' }
+  }
+  const vanityMatch = text.match(/steamcommunity\.com\/id\/([^/?#\s]+)/i)
+  if (vanityMatch) {
+    let vanity = vanityMatch[1]
+    try {
+      vanity = decodeURIComponent(vanity)
+    } catch { /* 保留原始段 */ }
+    try {
+      const resolved = await api.ISteamUser.ResolveVanityURL(vanity)
+      const steamId = resolved ? getSteamId(resolved) : false
+      return steamId ? { steamId } : { steamId: false, reason: 'vanity_not_found', vanity }
+    } catch {
+      return { steamId: false, reason: 'vanity_error', vanity }
+    }
+  }
+  return { steamId: false, reason: 'unsupported' }
+}
+
+/**
+ * 支持 64 位 SteamID、好友码、/profiles/<id> 及 /id/<vanity> 个人主页链接解析
+ * @param {string} input
  * @returns {Promise<string|false>}
  */
 export async function resolveSteamIdInput (input) {
-  const text = String(input || '').trim()
-  if (!text) return false
-  if (/^\d+$/.test(text)) return getSteamId(text)
-  const profileMatch = text.match(/steamcommunity\.com\/profiles\/(\d+)/i)
-  if (profileMatch) return getSteamId(profileMatch[1])
-  const vanityMatch = text.match(/steamcommunity\.com\/id\/([^/?#]+)/i)
-  if (vanityMatch) {
-    const resolved = await api.ISteamUser.ResolveVanityURL(decodeURIComponent(vanityMatch[1])).catch(() => null)
-    return resolved ? getSteamId(resolved) : false
-  }
-  return false
+  const { steamId } = await resolveSteamIdDetail(input)
+  return steamId
 }
 
 /**
