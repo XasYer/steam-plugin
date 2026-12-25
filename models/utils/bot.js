@@ -155,7 +155,8 @@ export async function getGroupMemberList (botId, groupId) {
       : Number.isSafeInteger(id) && id !== 0)
     if (!valid) return []
     return ids.map(String)
-  } catch {
+  } catch (error) {
+    logger.warn('获取群成员列表失败', botId, groupId, error.status || error.code || error.message)
     return []
   }
 }

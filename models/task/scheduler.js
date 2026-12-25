@@ -27,11 +27,16 @@ export function createTask (name, getTime, run) {
     }
   }
 
+  function stopTimer () {
+    cancel?.()
+    cancel = undefined
+    scheduledTime = undefined
+  }
+
   function startTimer () {
     const time = getTime(Config.push)
     if (cancel && time === scheduledTime) return
-    cancel?.()
-    cancel = undefined
+    stopTimer()
     if (!time || Number(time) === 0) return
     try {
       const minutes = Number(time)
@@ -51,5 +56,5 @@ export function createTask (name, getTime, run) {
     }
   }
 
-  return { startTimer, callback }
+  return { startTimer, stopTimer, callback }
 }
