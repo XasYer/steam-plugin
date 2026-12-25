@@ -1,8 +1,6 @@
 import { App, Config, Render } from '#components'
 import { api, utils } from '#models'
 import axios from 'axios'
-import { HttpProxyAgent } from 'http-proxy-agent'
-import { HttpsProxyAgent } from 'https-proxy-agent'
 import moment from 'moment'
 
 const appInfo = {
@@ -172,8 +170,7 @@ const rule = {
       const baseURL = api.store.getBaseURL()
       const yearHtml = await axios.get('charts/bestofyear/bestof' + year, {
         baseURL,
-        httpAgent: Config.steam.proxy ? new HttpProxyAgent(Config.steam.proxy) : undefined,
-        httpsAgent: Config.steam.proxy ? new HttpsProxyAgent(Config.steam.proxy) : undefined,
+        ...utils.request.getProxyAgents(),
         timeout: Config.steam.timeout * 1000
       }).then(res => res.data)
       const announcementGid = /ANNOUNCEMENT_GID&quot;:&quot;(\d+)/.exec(yearHtml)?.[1]

@@ -26,7 +26,7 @@ export async function captureGroup (botId, groupId) {
   const readable = await group.getMemberLibraries(members)
   const now = moment()
   const day = now.format('YYYY-MM-DD')
-  const existing = await db.report.getSnapshots(groupId, day)
+  const existing = await db.report.getSnapshotMeta(groupId, day)
   const known = new Set(existing.filter(row => row.day === day).map(row => row.steamId))
   for (const member of readable) {
     if (known.has(String(member.steamId))) continue
@@ -51,37 +51,48 @@ export async function buildGroupReport (botId, groupId, days, captured) {
   if (!readable.length) return '暂时无法读取本群群友的公开游戏库哦~'
 
   const start = now.clone().subtract(days, 'days')
-  const snapshots = await db.report.getSnapshots(groupId, start.clone().subtract(1, 'day').format('YYYY-MM-DD'))
-  const userRows = []
+  // 先只查元数据选出每人唯一的基线快照，再精准读取对应基线的游戏列表，避免加载整段周期的所有快照 JSON。
+  const metaList = await db.report.getSnapshotMeta(groupId, start.clone().subtract(1, 'day').format('YYYY-MM-DD'))
+  const selectedBaselines = new Map()
+  for (const member of readable) {
+    const memberMeta = metaList.filter(
+      row => row.steamId === String(member.steamId) && row.userId === String(member.userId) && Number(row.capturedAt) < now.unix()
+    )
+    const before = memberMeta.filter(row => Number(row.capturedAt) <= start.unix()).at(-1) || memberMeta[0]
+    if (before) selectedBaselines.set(String(member.steamId), before)
+  }
+
+  const period = days === 7 ? '周' : '月'
+  if (!selectedBaselines.size) {
+    return `群${period}报已建立首批库存快照~ 已读取 ${readable.length}/${members.length} 位群友，下次有效快照即可统计新增游玩数据`
+  }
+
+  const baselineRows = await db.report.getSnapshotsByKeys(
+    groupId,
+    [...selectedBaselines.values()].map(({ steamId, day }) => ({ steamId, day }))
+  )
+  const baselineByKey = new Map(baselineRows.map(row => [`${row.steamId}:${row.day}`, row]))
+
+  const userDeltaEntries = []
   const gameTotals = new Map()
   const added = new Map()
-  const rare = []
+  const achievementJobs = []
   let compared = 0
   let partial = 0
   let totalMinutes = 0
-  let achievementQueries = 0
-  const globalCache = new Map()
 
   for (const member of readable) {
-    const memberSnapshots = snapshots.filter(
-      row => row.steamId === String(member.steamId) && row.userId === String(member.userId) && Number(row.capturedAt) < now.unix()
-    )
-    const before = memberSnapshots.filter(row => Number(row.capturedAt) <= start.unix()).at(-1) || memberSnapshots[0]
+    const meta = selectedBaselines.get(String(member.steamId))
+    if (!meta) continue
+    const before = baselineByKey.get(`${meta.steamId}:${meta.day}`)
     if (!before) continue
     compared++
     if (Math.abs(Number(before.capturedAt) - start.unix()) > 3600) partial++
 
     const delta = compareSnapshots(before.games, member.games)
     totalMinutes += delta.minutes
-    const name = await utils.bot.getUserName(botId, member.userId, groupId) || member.userId
-    if (delta.minutes) {
-      userRows.push({
-        name,
-        minutes: delta.minutes,
-        image: await utils.bot.getUserAvatar(botId, member.userId, groupId),
-        isAvatar: true
-      })
-    }
+    if (delta.minutes) userDeltaEntries.push({ member, minutes: delta.minutes })
+
     for (const game of delta.gains) {
       const row = gameTotals.get(game.appid) || { appid: game.appid, name: game.name, minutes: 0 }
       row.minutes += game.minutes
@@ -95,40 +106,84 @@ export async function buildGroupReport (botId, groupId, days, captured) {
     }
     // 仅查本期实际玩过的前 5 款游戏并限制总量，控制大群的成就请求开销。
     for (const game of _.orderBy(delta.gains, 'minutes', 'desc').slice(0, 5)) {
-      if (achievementQueries >= 50) break
-      achievementQueries++
-      const achievements = await api.ISteamUserStats.GetPlayerAchievements(game.appid, member.steamId).catch(() => [])
-      const recent = achievements.filter(
-        item => item.achieved === 1 && item.unlocktime > Math.max(start.unix(), Number(before.capturedAt)) && item.unlocktime <= now.unix()
-      )
-      if (!recent.length) continue
-      if (!globalCache.has(game.appid)) {
-        globalCache.set(game.appid, await api.ISteamUserStats.GetGlobalAchievementPercentagesForApp(game.appid).catch(() => []))
-      }
-      for (const achievement of recent) {
-        const percent = globalCache.get(game.appid).find(item => item.name === achievement.apiname)?.percent
-        if (percent == null || Number(percent) > 5) continue
-        rare.push({
-          appid: game.appid,
-          name: achievement.name || achievement.apiname,
-          detail: `${name} · ${game.name}`,
-          value: `${Number(percent).toFixed(1)}%`,
-          sub: '全球完成率',
-          percent: Number(percent)
-        })
-      }
+      if (achievementJobs.length >= 50) break
+      achievementJobs.push({ member, game, since: Math.max(start.unix(), Number(before.capturedAt)) })
     }
   }
 
-  const period = days === 7 ? '周' : '月'
-  if (!compared) {
-    return `群${period}报已建立首批库存快照~ 已读取 ${readable.length}/${members.length} 位群友，下次有效快照即可统计新增游玩数据`
+  // 并发查询群友昵称/头像（仅限活跃或解锁成就的成员）
+  const nameCache = new Map()
+  const getName = async userId => {
+    const key = String(userId)
+    if (!nameCache.has(key)) {
+      nameCache.set(key, await utils.bot.getUserName(botId, key, groupId) || key)
+    }
+    return nameCache.get(key)
   }
 
   const limit = Math.max(1, Number(Config.other.statsCount) || 10)
-  const orderedUsers = _.orderBy(userRows, 'minutes', 'desc').slice(0, limit)
+  const orderedDelta = _.orderBy(userDeltaEntries, 'minutes', 'desc').slice(0, limit)
+  const [orderedUsers, coPlay] = await Promise.all([
+    Promise.all(orderedDelta.map(async ({ member, minutes }) => ({
+      name: await getName(member.userId),
+      minutes,
+      image: await utils.bot.getUserAvatar(botId, member.userId, groupId),
+      isAvatar: true
+    }))),
+    db.report.getCoPlay(groupId, start.format('YYYY-MM-DD'))
+  ])
+
+  // 并发分批拉取玩家近期成就，再批量查询去重后的全球完成率。
+  const recentUnlocks = []
+  for (const batch of _.chunk(achievementJobs, 4)) {
+    const results = await Promise.all(
+      batch.map(async job => {
+        const achievements = await api.ISteamUserStats.GetPlayerAchievements(job.game.appid, job.member.steamId).catch(() => [])
+        const recent = achievements.filter(
+          item => item.achieved === 1 && item.unlocktime > job.since && item.unlocktime <= now.unix()
+        )
+        return { job, recent }
+      })
+    )
+    for (const { job, recent } of results) {
+      if (recent.length) recentUnlocks.push({ job, recent })
+    }
+  }
+
+  const globalCache = new Map()
+  const uniqueAppids = _.uniq(recentUnlocks.map(entry => entry.job.game.appid))
+  for (const batch of _.chunk(uniqueAppids, 4)) {
+    const results = await Promise.all(
+      batch.map(async appid => [appid, await api.ISteamUserStats.GetGlobalAchievementPercentagesForApp(appid).catch(() => [])])
+    )
+    for (const [appid, list] of results) globalCache.set(appid, list)
+  }
+
+  const rare = []
+  for (const { job, recent } of recentUnlocks) {
+    const globalList = globalCache.get(job.game.appid) || []
+    const matched = recent
+      .map(achievement => ({
+        achievement,
+        percent: globalList.find(item => item.name === achievement.apiname)?.percent
+      }))
+      .filter(entry => entry.percent != null && Number(entry.percent) <= 5)
+    if (!matched.length) continue
+    const name = await getName(job.member.userId)
+    for (const { achievement, percent } of matched) {
+      rare.push({
+        appid: job.game.appid,
+        name: achievement.name || achievement.apiname,
+        detail: `${name} · ${job.game.name}`,
+        value: `${Number(percent).toFixed(1)}%`,
+        sub: '全球完成率',
+        percent: Number(percent)
+      })
+    }
+  }
+
+  const achievementQueries = achievementJobs.length
   const maxUserMinutes = orderedUsers[0]?.minutes || 1
-  const coPlay = await db.report.getCoPlay(groupId, start.format('YYYY-MM-DD'))
   const coPlayCards = _.uniqBy(_.orderBy(coPlay, 'peak', 'desc'), 'appid')
     .slice(0, limit)
     .map((row, index) => ({
@@ -164,7 +219,7 @@ export async function buildGroupReport (botId, groupId, days, captured) {
     summary: `${start.format('YYYY-MM-DD')} 至 ${now.format('YYYY-MM-DD')}`,
     note: `有效对比 ${compared}/${readable.length} 人${partial ? `（${partial} 人部分周期）` : ''}`,
     metrics: [
-      { label: '本期总游玩', value: group.formatHours(totalMinutes), sub: `活跃 ${userRows.length} 位群友` },
+      { label: '本期总游玩', value: group.formatHours(totalMinutes), sub: `活跃 ${userDeltaEntries.length} 位群友` },
       { label: '新增入库', value: `${added.size} 款`, sub: `公开库 ${readable.length}/${members.length}` },
       { label: '稀有成就', value: `${rare.length} 个`, sub: `查询 ${achievementQueries} 个组合` }
     ],

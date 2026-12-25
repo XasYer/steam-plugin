@@ -151,24 +151,33 @@ const rule = {
       const appid = await group.resolveAppid(rule.achievementRank.reg.exec(e.msg)[1])
       if (!appid) return '没有找到这个游戏哦~'
       const members = await group.getGroupMembers(e.self_id, e.group_id)
+      const infoPromise = api.store.appdetails(appid).catch(() => ({}))
       const rows = []
-      for (const member of members) {
-        const achievements = await api.ISteamUserStats.GetPlayerAchievements(appid, member.steamId).catch(() => null)
-        if (!achievements?.length) continue
-        const unlocked = achievements.filter(item => item.achieved === 1).length
-        rows.push({
-          member,
-          unlocked,
-          total: achievements.length,
-          ratio: unlocked / achievements.length
-        })
+      for (const batch of _.chunk(members, 4)) {
+        const results = await Promise.allSettled(
+          batch.map(async member => ({
+            member,
+            achievements: await api.ISteamUserStats.GetPlayerAchievements(appid, member.steamId)
+          }))
+        )
+        for (const item of results) {
+          if (item.status !== 'fulfilled' || !item.value.achievements?.length) continue
+          const { member, achievements } = item.value
+          const unlocked = achievements.filter(a => a.achieved === 1).length
+          rows.push({
+            member,
+            unlocked,
+            total: achievements.length,
+            ratio: unlocked / achievements.length
+          })
+        }
       }
       if (!rows.length) {
         return '暂时没有查到本群成员这款游戏的公开成就数据~'
       }
       rows.sort((a, b) => b.ratio - a.ratio || b.unlocked - a.unlocked)
       const limit = Math.max(1, Number(Config.other.statsCount) || 10)
-      const info = await api.store.appdetails(appid).catch(() => ({}))
+      const info = await infoPromise
       const items = await Promise.all(rows.slice(0, limit).map(async (row, index) => ({
         rank: String(index + 1).padStart(2, '0'),
         name: await utils.bot.getUserName(e.self_id, row.member.userId, e.group_id) || row.member.userId,

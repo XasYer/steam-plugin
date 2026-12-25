@@ -320,7 +320,9 @@ export async function render (data, columns) {
   const layout = measureLayout(data, columns)
   const scale = Math.min(1, 65000 / Math.max(layout.width, layout.height), Math.sqrt(24000000 / (layout.width * layout.height)))
   const { ctx, canvas } = createCanvas(Math.ceil(layout.width * scale), Math.ceil(layout.height * scale))
+  const signal = AbortSignal.timeout(15000)
   ctx.scale(scale, scale)
+  ctx.imageSmoothingQuality = 'high'
   drawStatic(ctx, layout, data)
   const sample = canvasPKG.createCanvas(8, 6).getContext('2d')
   await drawImages(ctx, layout.slots, (ctx, image, slot) => {
@@ -332,6 +334,6 @@ export async function render (data, columns) {
     } else {
       drawPhoto(ctx, image, { x: slot.x, y: slot.y, w: slot.w, h: slot.h, radius: 8 })
     }
-  })
+  }, signal)
   return toImage(canvas)
 }

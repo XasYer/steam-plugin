@@ -1,23 +1,13 @@
 import axios from 'axios'
 import moment from 'moment'
 import _ from 'lodash'
-import { HttpProxyAgent } from 'http-proxy-agent'
-import { HttpsProxyAgent } from 'https-proxy-agent'
 import { api, db, group, utils } from '#models'
 import { Config, Render } from '#components'
 import { logger } from '#lib'
 
-function proxyConfig () {
-  if (!Config.steam.proxy) return {}
-  return {
-    httpAgent: new HttpProxyAgent(Config.steam.proxy),
-    httpsAgent: new HttpsProxyAgent(Config.steam.proxy)
-  }
-}
-
 async function gamerPowerGiveaways () {
   const res = await axios.get('https://www.gamerpower.com/api/giveaways', {
-    ...proxyConfig(),
+    ...utils.request.getProxyAgents(),
     params: { platform: 'steam', type: 'game' },
     timeout: 15000,
     validateStatus: status => status === 200 || status === 201
@@ -48,16 +38,20 @@ async function steamGiveaways () {
     item => item.type === 0 && item.discount_percent === 100 && item.original_price > 0 && item.final_price === 0
   )
   const entries = []
-  for (const item of candidates) {
-    const info = await api.store.appdetails(item.id).catch(() => null)
-    if (info?.type !== 'game' || info.price_overview?.final !== 0 || info.price_overview?.initial <= 0) continue
-    entries.push({
-      id: `steam:${item.id}`,
-      name: info.name,
-      end: item.discount_expiration ? moment.unix(item.discount_expiration).format('YYYY-MM-DD HH:mm') : '截止时间待确认',
-      link: `https://store.steampowered.com/app/${item.id}/`,
-      source: 'Steam 商店'
-    })
+  for (const batch of _.chunk(candidates, 4)) {
+    const details = await Promise.all(
+      batch.map(async item => ({ item, info: await api.store.appdetails(item.id).catch(() => null) }))
+    )
+    for (const { item, info } of details) {
+      if (info?.type !== 'game' || info.price_overview?.final !== 0 || info.price_overview?.initial <= 0) continue
+      entries.push({
+        id: `steam:${item.id}`,
+        name: info.name,
+        end: item.discount_expiration ? moment.unix(item.discount_expiration).format('YYYY-MM-DD HH:mm') : '截止时间待确认',
+        link: `https://store.steampowered.com/app/${item.id}/`,
+        source: 'Steam 商店'
+      })
+    }
   }
   return entries
 }
@@ -101,7 +95,7 @@ export async function externalLow (price) {
   if (!key) return null
   try {
     const client = axios.create({
-      ...proxyConfig(),
+      ...utils.request.getProxyAgents(),
       baseURL: 'https://api.isthereanydeal.com',
       timeout: 10000,
       params: { key }

@@ -10,12 +10,7 @@ async function sendReport (subscription, message) {
   if (!message || message === Config.tips.makeImageFailedTips) return false
   if (!group.checkPushAllowed(subscription.botId, subscription.groupId)) return false
   if (!await utils.bot.isBotOnline(subscription.botId, subscription.groupId)) return false
-  const current = await db.subscription.list({
-    groupId: subscription.groupId,
-    kind: subscription.kind,
-    target: subscription.target
-  })
-  if (current[0]?.revision !== subscription.revision) return false
+  if (!await db.subscription.isCurrent(subscription)) return false
   const result = await utils.bot.sendGroupMsg(subscription.botId, subscription.groupId, message)
   return result !== false && result != null
 }
