@@ -1,0 +1,103 @@
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" href="{{pluResPath}}inventory/gallery.css">
+<style>
+  body, #container { width: {{columns * 260 + 45}}px; }
+</style>
+<script>
+  // 在首张图发出请求前监听，缓存命中和加载失败都能在页面 load 前处理。
+  function useBackup(image, slow = false) {
+    const fallback = image.dataset.fallback
+    if (!slow && fallback && fallback !== image.src) {
+      image.removeAttribute('data-fallback')
+      image.src = fallback
+    } else if (image.src.startsWith('https://shared.akamai.steamstatic.com/')) {
+      image.src = image.src.replace('shared.akamai.steamstatic.com', 'shared.fastly.steamstatic.com')
+      image.removeAttribute('data-fallback')
+    } else if (!slow) {
+      image.remove()
+    }
+  }
+
+  document.addEventListener('error', event => {
+    if (event.target.classList?.contains('cover')) useBackup(event.target)
+  }, true)
+  document.addEventListener('load', event => {
+    const image = event.target
+    if (!image.classList?.contains('cover')) return
+    // 只绘制已解码的封面缩略色块，不读取跨域像素，也不重复请求封面。
+    const tint = image.closest('.card').querySelector('canvas').getContext('2d')
+    tint.imageSmoothingQuality = 'high'
+    tint.drawImage(image, 0, 0, 1, 1)
+  }, true)
+
+  // 所有封面共用等待时间，慢请求切换备用地址，截止时保留游戏信息。
+  document.addEventListener('DOMContentLoaded', () => {
+    // 特长库存限制截图尺寸，保留指定列数和所有待展示的卡片。
+    const { width, height } = document.getElementById('container').getBoundingClientRect()
+    const scale = Math.min(1, 16000 / Math.max(width, height), Math.sqrt(16000000 / (width * height)))
+    if (scale < 1) document.body.style.transform += ' scale(' + scale + ')'
+
+    const covers = document.querySelectorAll('.cover')
+    setTimeout(() => {
+      for (const image of covers) {
+        if (image.isConnected && !image.complete) useBackup(image, true)
+      }
+    }, 12000)
+    setTimeout(() => {
+      for (const image of covers) {
+        if (image.isConnected && !image.complete) {
+          image.removeAttribute('src')
+          image.remove()
+        }
+      }
+    }, 20000)
+  })
+</script>
+{{/block}}
+
+{{block 'main'}}
+<div class="gallery {{if columns === 1}}compact{{else if columns === 2}}narrow{{/if}}">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 38 38">
+        <g id="steam-mark">
+          <circle cx="19" cy="19" r="19" fill="currentColor"/>
+          <path fill="#152f32" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+          <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+          <path fill="#152f32" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+        </g>
+      </svg>
+      STEAM
+    </div>
+    <h1><span>{{username}}</span> 的游戏库</h1>
+    <b>{{count}} 款游戏</b>
+  </header>
+  <div class="summary">
+    <span>累计 {{playtimeForever}} 小时　 /　近两周 {{playtime2weeks}} 小时</span>
+    <span>按累计时长排列{{if hidden}}　·　已隐藏 {{hidden}} 款{{/if}}</span>
+  </div>
+  <div class="games">
+    {{each games game}}
+    <div class="card">
+      <div class="art">
+        <svg viewBox="0 0 38 38"><use href="#steam-mark"/></svg>
+        <img class="cover" src="{{game.image}}" data-fallback="{{game.fallback}}" alt="">
+      </div>
+      <div class="details">
+        <canvas width="1" height="1"></canvas>
+        <div class="title"><h2>{{game.name || 'App ' + game.appid}}</h2><b>{{game.rank}}</b></div>
+        <div class="appid">AppID&nbsp; {{game.appid}}</div>
+        <div class="time">
+          <svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/></svg>
+          <b>{{game.hours}} h</b>
+          {{if game.recent}}<span>近两周&nbsp; {{game.recent}} h</span>{{/if}}
+        </div>
+      </div>
+    </div>
+    {{/each}}
+  </div>
+</div>
+{{/block}}

@@ -20,65 +20,39 @@ const rule = {
       if (!ownedGames.length) {
         return Config.tips.inventoryEmptyTips
       }
-      const games = _.orderBy(ownedGames, 'playtime_forever', 'desc')
+      // 汇总整个库存，只为实际展示的游戏查询中文名和封面。
+      const count = ownedGames.length
+      const playtimeForever = _.sumBy(ownedGames, 'playtime_forever') || 0
+      const playtime2weeks = _.sumBy(ownedGames, 'playtime_2weeks') || 0
+      const limit = Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
+      const games = _.orderBy(ownedGames, 'playtime_forever', 'desc').slice(0, limit)
       if (Config.other.inventoryMode == 1 && !e.msg.includes('图片')) {
-        let playtimeForever = 0
-        let playtime2weeks = 0
-        const screenshotOptions = {
-          title: `${username} 库存共有 ${games.length} 个游戏`,
-          games: games.map(i => {
-            i.desc = `${getTime(i.playtime_forever)} ${i.playtime_2weeks ? `/ ${getTime(i.playtime_2weeks)}` : ''}`
-            playtimeForever += i.playtime_forever
-            i.playtime_2weeks && (playtime2weeks += i.playtime_2weeks)
-            return i
-          }),
-          desc: ''
-        }
-        screenshotOptions.desc = `总游戏时长：${getTime(playtimeForever)} / 最近两周游戏时长：${getTime(playtime2weeks)}`
-        return await Render.render('inventory/index', {
-          data: [screenshotOptions],
-          schinese: true
-        })
-      } else {
-        const hiddenLength = Config.other.hiddenLength
-        if (games.length > hiddenLength) {
-          games.length = hiddenLength
-        }
-        const items = await api.IStoreBrowseService.GetItems(games.map(i => i.appid), {
-          include_assets: true
-        })
-        const data = games.map(i => {
-          if (!i) {
-            return false
-          }
-          const info = items[i.appid]
-          if (!info || !info?.assets) {
-            return false
-          }
-          const suffix = info.assets.asset_url_format
-          const library = info.assets.library_capsule
-          const image = suffix.replace('${FILENAME}', library)
-          return {
-            image: utils.steam.getStaticUrl(image),
-            size: getInventoryImageSize(i.playtime_forever)
-          }
-        }).filter(Boolean)
-        const { playtimeForever, playtime2weeks } = ownedGames.reduce((acc, i) => {
-          acc.playtimeForever += i.playtime_forever
-          i.playtime_2weeks && (acc.playtime2weeks += i.playtime_2weeks)
-          return acc
-        }, { playtimeForever: 0, playtime2weeks: 0 })
-        return await Render.render('inventory/image', {
-          // data: _.sampleSize(data, data.length)
-          data,
-          avatar: await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
-          username,
-          count: ownedGames.length,
-          playtimeForever: getTime(playtimeForever),
-          playtime2weeks: getTime(playtime2weeks),
-          limit: hiddenLength
+        return Render.render('inventory/gallery', {
+          username, count, playtimeForever, playtime2weeks, games
         })
       }
+
+      const items = await api.IStoreBrowseService.GetItems(games.map(i => i.appid), {
+        include_assets: true
+      })
+      const data = games.map(i => {
+        const assets = items[i.appid]?.assets
+        if (!assets) return false
+        const image = assets.asset_url_format.replace('${FILENAME}', assets.library_capsule)
+        return {
+          image: utils.steam.getStaticUrl(image),
+          size: getInventoryImageSize(i.playtime_forever)
+        }
+      }).filter(Boolean)
+      return Render.render('inventory/image', {
+        data,
+        avatar: await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
+        username,
+        count,
+        playtimeForever: getTime(playtimeForever),
+        playtime2weeks: getTime(playtime2weeks),
+        limit
+      })
     }
   },
   recently: {

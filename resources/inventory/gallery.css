@@ -1,0 +1,134 @@
+@font-face {
+  font-family: MiSans;
+  font-weight: 700;
+  src: url('../common/font/MiSans-Bold.ttf');
+}
+
+#container {
+  background: linear-gradient(160deg, #152f32, #162325 55%, #242526);
+  color: #fcf5e9;
+  padding: 26px 30px 14px;
+}
+
+header, .brand, h1, .summary, .title, .time {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.brand {
+  gap: 9px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.brand svg { width: 33px; height: 33px; }
+
+h1 {
+  min-width: 0;
+  border-left: 1px solid #73918d;
+  margin: 0 16px;
+  padding-left: 16px;
+  gap: 6px;
+  font-size: 20px;
+  line-height: 21px;
+}
+
+h1 span, h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+header b {
+  margin-left: auto;
+  font-size: 18px;
+  color: #ade6d2;
+}
+
+.summary {
+  margin: 15px 0 21px;
+  height: 22px;
+  justify-content: space-between;
+  color: #bbceca;
+  font-size: 16px;
+}
+
+.summary span + span { font-size: 14px; }
+
+.games {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 15px;
+}
+
+.card {
+  width: 245px;
+  height: 200px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #292929;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 115px;
+  background: #152f32;
+}
+
+.art svg { width: 46px; color: #8aa8a7; }
+.cover { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+
+.details {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 85px;
+  padding: 9px 13px;
+  background: linear-gradient(transparent, #0004);
+}
+
+.details canvas {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .28;
+}
+
+.title { gap: 12px; line-height: 24px; }
+h2 { font-size: 18px; color: #fffefa; }
+.title b { margin-left: auto; color: #fff9; font-size: 14px; }
+.appid { color: #fffb; font-size: 12px; line-height: 18px; }
+.time { margin-top: 5px; gap: 6px; font-size: 14px; color: #fffe; }
+.time span { margin-left: auto; font-size: 12px; color: #b2f5db; }
+
+.time svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.copyright {
+  margin: 23px 0 0;
+  border-top: 1px solid #ffffff26;
+  padding-top: 12px;
+  text-shadow: none;
+  font-size: 12px;
+}
+
+.copyright, .copyright .version { color: #94a8a6; }
+
+.narrow .summary { font-size: 14px; }
+.narrow .summary span + span { font-size: 13px; }
+.compact header { flex-wrap: wrap; }
+.compact header b { font-size: 15px; }
+.compact h1 { order: 1; width: 100%; margin: 14px 0 0; border: 0; padding: 0; }
+.compact .summary { align-items: flex-start; flex-direction: column; height: 42px; }
+.compact .summary span { font-size: 12px; }

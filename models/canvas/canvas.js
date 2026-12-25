@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { join } from 'path'
+import { logger, segment } from '#lib'
 import { Version } from '#components'
 
 export const canvasPKG = await (async () => {
@@ -19,7 +20,8 @@ export const canvasPKG = await (async () => {
 
 export const hasCanvas = !!canvasPKG
 
-const startTimeMap = new Map()
+const imageConcurrency = 8
+const renderTimes = new WeakMap()
 
 /**
  * 加载图片
@@ -40,19 +42,38 @@ export const loadImage = async (source, options = {}) => {
   }
 }
 
+function drawSlot (ctx, image, { x, y, width, height, radius }) {
+  if (!image) return
+  if (!radius) return ctx.drawImage(image, x, y, width, height)
+  ctx.save()
+  try {
+    ctx.beginPath()
+    ctx.roundRect(x, y, width, height, radius)
+    ctx.clip()
+    ctx.drawImage(image, x, y, width, height)
+  } finally {
+    ctx.restore()
+  }
+}
+
+// 共享迭代器限制并发。解码后立即绘制，加载失败时自定义绘制函数可补上占位图。
+export async function drawImages (ctx, slots, draw = drawSlot) {
+  const queue = slots.values()
+  async function worker () {
+    for (const slot of queue) {
+      const image = slot.source ? await loadImage(slot.source) : null
+      draw(ctx, image, slot)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(slots.length, imageConcurrency) }, worker))
+}
+
 export function createCanvas (width, height) {
   if (!hasCanvas) throw new Error('请先pnpm i 安装依赖')
   const canvas = canvasPKG.createCanvas(width, height)
   const ctx = canvas.getContext('2d')
-  const start = Date.now()
-  canvas.canvasId = Symbol('canvasId')
-  startTimeMap.set(canvas.canvasId, start)
-  setTimeout(() => {
-    if (startTimeMap.has(canvas.canvasId)) {
-      logger.error('[图片生成][canvas] 超时 30000ms')
-      startTimeMap.delete(canvas.canvasId)
-    }
-  }, 1000 * 30)
+  const timer = setTimeout(() => logger.error('[图片生成][canvas] 超时 30000ms'), 30000).unref()
+  renderTimes.set(canvas, { start: Date.now(), timer })
   return { ctx, canvas }
 }
 
@@ -61,16 +82,15 @@ export function createCanvas (width, height) {
  * @param {import('@napi-rs/canvas').Canvas} canvas
  * @returns
  */
-export function toImage (canvas) {
-  const buffer = canvas.toBuffer('image/jpeg')
-  const end = Date.now()
-  const start = startTimeMap.get(canvas.canvasId) || end - 1000 * 30
-  startTimeMap.delete(canvas.canvasId)
-  logger.info(`[图片生成][canvas] ${(buffer.length / 1024).toFixed(2)}KB ${end - start}ms`)
-  if (Version.BotName === 'Karin') {
-    return segment.image(`base64://${buffer.toString('base64')}`)
-  } else {
-    return segment.image(buffer)
+export async function toImage (canvas) {
+  const { start, timer } = renderTimes.get(canvas)
+  try {
+    const buffer = await canvas.encode('jpeg')
+    logger.info(`[图片生成][canvas] ${(buffer.length / 1024).toFixed(2)}KB ${Date.now() - start}ms`)
+    return segment.image(Version.BotName === 'Karin' ? `base64://${buffer.toString('base64')}` : buffer)
+  } finally {
+    clearTimeout(timer)
+    renderTimes.delete(canvas)
   }
 }
 

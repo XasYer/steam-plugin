@@ -1,7 +1,7 @@
 import _ from 'lodash'
 import { utils } from '#models'
 import { Version } from '#components'
-import { loadImage, drawBackgroundColor, createCanvas, toImage, shortenText } from './canvas.js'
+import { drawImages, drawBackgroundColor, createCanvas, toImage, shortenText } from './canvas.js'
 
 export async function render (data, lineItemCount) {
   // 每一项的宽高间距
@@ -33,24 +33,7 @@ export async function render (data, lineItemCount) {
   ctx.font = '20px MiSans'
   ctx.fillStyle = '#000000'
 
-  // 异步加载图片
-  const imgs = await Promise.all(data.map(i => i.games).flat().map(async i => {
-    if (i.noImg) {
-      return {}
-    }
-    const Image = await loadImage(i.image || utils.steam.getHeaderImgUrlByAppid(i.appid)).catch(() => null)
-    return {
-      ...i,
-      Image
-    }
-  })).then(imgs => imgs.reduce((acc, cur) => {
-    if (cur?.Image) {
-      acc[`${cur.name}${cur.appid}${cur.desc}`] = cur.Image
-    }
-    return acc
-  }, {}))
-
-  let startX = 0
+  const images = []
   let startY = 0
 
   for (const g of data) {
@@ -74,21 +57,13 @@ export async function render (data, lineItemCount) {
       }
     }
 
-    let x = 10 - gameWidth + startX
-    let y = startY + 10
+    let y = startY + spacing
     let index = 1
 
     for (const items of _.chunk(g.games, lineItemCount)) {
-      const remainingItems = items.length
-
-      // 如果是最后一行且元素数量不足，则居中
-      if (remainingItems < lineItemCount) {
-        const totalWidth = gameWidth * remainingItems + spacing * (remainingItems - 1)
-        // 计算居中偏移量
-        x = (canvasWidth - totalWidth) / 2
-      } else {
-        x = 10
-      }
+      // 每行居中，末行不满时仍按实际数量计算。
+      const rowWidth = (gameWidth + spacing) * items.length - spacing
+      let x = (canvasWidth - rowWidth) / 2
 
       // 绘制当前行的元素
       for (const i of items) {
@@ -113,33 +88,12 @@ export async function render (data, lineItemCount) {
         // 最大内容宽度 20内间距
         let maxContentWidth = gameWidth - 20
 
-        // 图片
+        // 只记录图片位置，先绘制不依赖网络的内容。
         if (!i.noImg) {
-          const img = imgs[`${i.name}${i.appid}${i.desc}`]
-          const imgY = y + 10
+          const source = i.image || utils.steam.getHeaderImgUrlByAppid(i.appid)
           const imgWidth = i.isAvatar ? 72 : 156
-          const imgHeight = 72
-          const radius = 10
-          if (img) {
-            ctx.save()
-
-            // 圆角矩形路径
-            ctx.beginPath()
-            ctx.moveTo(currentX + radius, imgY)
-            ctx.arcTo(currentX + imgWidth, imgY, currentX + imgWidth, imgY + imgHeight, radius)
-            ctx.arcTo(currentX + imgWidth, imgY + imgHeight, currentX, imgY + imgHeight, radius)
-            ctx.arcTo(currentX, imgY + imgHeight, currentX, imgY, radius)
-            ctx.arcTo(currentX, imgY, currentX + imgWidth, imgY, radius)
-            ctx.closePath()
-
-            // 设置裁剪区域
-            ctx.clip()
-
-            // 绘制图片
-            ctx.drawImage(img, currentX, imgY, imgWidth, imgHeight)
-
-            // 恢复绘图状态
-            ctx.restore()
+          if (source) {
+            images.push({ source, x: currentX, y: y + 10, width: imgWidth, height: 72, radius: 10 })
           }
           // 图片右边距5
           currentX += imgWidth + 5
@@ -182,33 +136,30 @@ export async function render (data, lineItemCount) {
 
         // name
         ctx.font = 'bold 20px MiSans'
-        i.name = shortenText(ctx, i.name, maxContentWidth)
-        ctx.fillText(i.name, currentX, nameY)
+        ctx.fillText(shortenText(ctx, i.name, maxContentWidth), currentX, nameY)
 
         // detail
         ctx.font = '20px MiSans'
-        i.detail = i.detail ? String(i.detail) : ''
-        i.detail = shortenText(ctx, i.detail, maxContentWidth)
+        const detail = shortenText(ctx, i.detail ? String(i.detail) : '', maxContentWidth)
         if (i.detailPercent) {
           ctx.fillStyle = '#999999'
           ctx.fillRect(currentX, detailY - 18, maxContentWidth * (i.detailPercent / 100), 20)
         }
 
         ctx.fillStyle = '#666'
-        ctx.fillText(String(i.detail), currentX, detailY)
+        ctx.fillText(detail, currentX, detailY)
 
         // desc
-        i.desc = i.desc || ''
-        i.desc = shortenText(ctx, i.desc, maxContentWidth)
+        const desc = shortenText(ctx, i.desc || '', maxContentWidth)
 
         if (i.descBgColor) {
-          drawBackgroundColor(ctx, i.descBgColor, currentX, descY, ctx.measureText(i.desc).width + 10, 20, 10)
+          drawBackgroundColor(ctx, i.descBgColor, currentX, descY, ctx.measureText(desc).width + 10, 20, 10)
           ctx.fillStyle = '#ffffff'
         } else {
           ctx.fillStyle = '#999'
         }
 
-        ctx.fillText(i.desc, currentX, descY)
+        ctx.fillText(desc, currentX, descY)
 
         // 序号
         ctx.font = '12px MiSans'
@@ -238,10 +189,7 @@ export async function render (data, lineItemCount) {
       // 更新 y 坐标
       y += gameHeight + spacing
     }
-    // 减去最后一行的间距
-    y -= spacing
-    startX = x
-    startY = y
+    startY = y - spacing
   }
 
   // 底部文字
@@ -249,5 +197,6 @@ export async function render (data, lineItemCount) {
   ctx.textAlign = 'center'
   ctx.fillText(`Created By ${Version.BotName} v${Version.BotVersion} & ${Version.pluginName} v${Version.pluginVersion}`, centerX, startY + 30)
 
+  await drawImages(ctx, images)
   return toImage(canvas)
 }

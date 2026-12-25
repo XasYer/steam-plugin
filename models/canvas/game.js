@@ -1,63 +1,39 @@
 import { join } from 'path'
 import { Version } from '#components'
-import { loadImage, createCanvas, toImage, shortenText } from './canvas.js'
+import { loadImage, createCanvas, drawImages, toImage, shortenText } from './canvas.js'
 
 export async function render (data) {
   const bg = await loadImage(join(Version.pluginPath, 'resources', 'game', 'game.png'))
-
   const { ctx, canvas } = createCanvas(bg.width, bg.height * data.length)
+  const avatars = []
 
-  let x = 0
-  let y = 0
-
-  const images = await Promise.all(data.map(async (i) => ({ ...i, _avatar: await loadImage(i.avatar || i.image) }))).then(i => i.reduce((acc, cur) => {
-    if (cur?._avatar) {
-      acc[`${cur.name}${cur.appid}${cur.desc}`] = cur._avatar
-    }
-    return acc
-  }, {}))
-
-  for (const i of data) {
-    ctx.drawImage(bg, x, y, bg.width, bg.height)
-
-    x += 15
-    y += 20
-    const avatar = images[`${i.name}${i.appid}${i.desc}`]
-    if (avatar) {
-      ctx.drawImage(avatar, x, y, 66, 66)
-    }
+  for (const [index, i] of data.entries()) {
+    const y = index * bg.height
+    ctx.drawImage(bg, 0, y, bg.width, bg.height)
+    const source = i.avatar || i.image
+    if (source) avatars.push({ source, x: 15, y: y + 20, width: 66, height: 66 })
 
     ctx.font = '19px MiSans'
     ctx.fillStyle = '#e3ffc2'
-
     const nickname = shortenText(ctx, i.isAvatar ? i.name : i.detail, 300)
-
-    x += 85
-    y += 15
-    ctx.fillText(nickname, x, y)
+    ctx.fillText(nickname, 100, y + 35)
 
     if (!i.isAvatar) {
-      y += 25
       ctx.font = '17px MiSans'
       ctx.fillStyle = '#969696'
-      ctx.fillText(i.type === 'end' ? '结束玩' : '正在玩', x, y)
+      ctx.fillText(i.type === 'end' ? '结束玩' : '正在玩', 100, y + 60)
 
       const name = shortenText(ctx, i.name, 357)
-
-      y += 25
       ctx.font = '14px Bold'
       ctx.fillStyle = '#91c257'
-      ctx.fillText(name, x, y)
+      ctx.fillText(name, 100, y + 85)
     } else {
-      y += 50
       ctx.font = '14px Bold'
       ctx.fillStyle = i.desc.includes('在线') ? '#beee11' : '#999999'
-      ctx.fillText(i.desc, x, y)
+      ctx.fillText(i.desc, 100, y + 85)
     }
-
-    x = 0
-    y += 20
   }
 
+  await drawImages(ctx, avatars)
   return toImage(canvas)
 }

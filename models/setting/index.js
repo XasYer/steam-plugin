@@ -174,10 +174,10 @@ export const cfgSchema = {
         },
         component: 'RadioGroup',
         options: [
-          { label: '通用模版', value: 1 },
-          { label: '图片模版', value: 2 }
+          { label: '封面墙', value: 1 },
+          { label: '纯封面拼贴', value: 2 }
         ],
-        desc: 'steam库存发送的模版 1: 通用模版 2: 图片模版'
+        desc: '1 为封面墙，沿用渲染方式、每行个数和隐藏长度。2 为按游玩时长排版的纯封面拼贴'
       },
       log: {
         title: '日志输出',
