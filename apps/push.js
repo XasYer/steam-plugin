@@ -165,7 +165,7 @@ const rule = {
       if (!e.isMaster) {
         return '只有主人才能操作哦~'
       }
-      const memberIds = await utils.bot.getGroupMemberList(e.self_id, e.group_id)
+      const memberIds = await utils.bot.getGroupMemberList(e.self_id, e.group_id, true)
       if (!memberIds.length) {
         return '获取群成员列表失败，未清理任何数据，请稍后再试~'
       }

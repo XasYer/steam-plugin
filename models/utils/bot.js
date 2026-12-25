@@ -125,13 +125,26 @@ export async function getUserAvatar (botId, uid, gid) {
   }
 }
 
+const groupMemberCache = new Map()
+const groupMemberCacheTtlMs = 60 * 1000
+const groupMemberCacheMax = 200
+
 /**
-   * 获取某个群的群成员列表
+   * 获取某个群的群成员列表（常规查询默认 60 秒内存缓存，退群清理等关键操作传 force=true 强制刷新）
    * @param {string} botId
    * @param {string} groupId
+   * @param {boolean} [force=false]
    * @returns {Promise<string[]>}
    */
-export async function getGroupMemberList (botId, groupId) {
+export async function getGroupMemberList (botId, groupId, force = false) {
+  const cacheKey = `${botId}:${groupId}`
+  if (!force) {
+    const cached = groupMemberCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now()) {
+      return [...cached.ids]
+    }
+    if (cached) groupMemberCache.delete(cacheKey)
+  }
   try {
     const bot = getBot(botId)
     let ids
@@ -141,7 +154,7 @@ export async function getGroupMemberList (botId, groupId) {
     } else {
       const group = bot.pickGroup(toYunzaiId(groupId))
       if (group.getMemberMap) {
-        const memberMap = await group.getMemberMap(true)
+        const memberMap = await group.getMemberMap(force)
         if (!(memberMap instanceof Map)) return []
         ids = [...memberMap.keys()]
       } else {
@@ -154,7 +167,15 @@ export async function getGroupMemberList (botId, groupId) {
       ? id.trim() !== '' && id !== '0'
       : Number.isSafeInteger(id) && id !== 0)
     if (!valid) return []
-    return ids.map(String)
+    const normalized = ids.map(String)
+    if (normalized.length) {
+      if (groupMemberCache.size >= groupMemberCacheMax && !groupMemberCache.has(cacheKey)) {
+        const oldest = groupMemberCache.keys().next().value
+        if (oldest !== undefined) groupMemberCache.delete(oldest)
+      }
+      groupMemberCache.set(cacheKey, { ids: normalized, expiresAt: Date.now() + groupMemberCacheTtlMs })
+    }
+    return normalized
   } catch (error) {
     logger.warn('获取群成员列表失败', botId, groupId, error.status || error.code || error.message)
     return []

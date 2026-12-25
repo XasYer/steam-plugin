@@ -17,35 +17,40 @@ export const cfgSchema = {
         key: 'proxy',
         type: 'string',
         def: '',
-        desc: '用于加速访问'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '用于加速访问，支持英文逗号分隔多个节点自动轮询与故障切换'
       },
       commonProxy: {
         title: '通用反代',
         key: '通用反代',
         type: 'string',
         def: '',
-        desc: '通用反代 比如填写: https://example.com/{{url}} 则会替换 {{url}} 为实际请求的url'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '通用反代 如 https://example.com/{{url}}，支持逗号分隔多节点自动切换'
       },
       apiProxy: {
         title: 'api反代',
         key: 'api反代',
         type: 'string',
         def: '',
-        desc: '替换https://api.steampowered.com为自定义地址'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '替换 https://api.steampowered.com，支持逗号分隔多节点自动切换'
       },
       storeProxy: {
         title: 'store反代',
         key: 'store反代',
         type: 'string',
         def: '',
-        desc: '替换https://store.steampowered.com为自定义地址'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '替换 https://store.steampowered.com，支持逗号分隔多节点自动切换'
       },
       communityProxy: {
         title: '社区反代',
         key: '社区反代',
         type: 'string',
         def: '',
-        desc: '替换https://steamcommunity.com/为自定义地址'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '替换 https://steamcommunity.com/，支持逗号分隔多节点自动切换'
       },
       timeout: {
         title: '请求超时时间',
