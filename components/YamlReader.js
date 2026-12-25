@@ -28,7 +28,7 @@ export default class YamlReader {
    * @param {string} key - 参数键名
    * @param {any} value - 新的参数值
    */
-  set (key, value) {
+  set (key, value, save = true) {
     const keys = key.split('.')
     const lastKey = keys.pop()
     let current = this.document
@@ -41,7 +41,7 @@ export default class YamlReader {
     }
     // 设置最后一个键的值
     current.set(lastKey, value)
-    this.write()
+    if (save) this.write()
   }
 
   /**
@@ -66,9 +66,11 @@ export default class YamlReader {
   }
 
   /**
-     * 将更新后的Document对象写入YAML文件中。
+     * 原子写入YAML文件，防止并发或中途崩溃导致配置损坏清空。
      */
   write () {
-    fs.writeFileSync(this.filePath, this.document.toString(), 'utf8')
+    const tmp = `${this.filePath}.${process.pid}.${Date.now()}.tmp`
+    fs.writeFileSync(tmp, this.document.toString(), 'utf8')
+    fs.renameSync(tmp, this.filePath)
   }
 }

@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import { help as helpUtil, utils } from '#models'
+import { db, help as helpUtil } from '#models'
 import { App, Render, Version } from '#components'
 
 const appInfo = {
@@ -13,7 +13,8 @@ const rule = {
     fnc: async e => {
       const helpGroup = []
 
-      const token = await utils.steam.getAccessToken(e.user_id)
+      const tokens = await db.token.getAllByUserId(e.user_id)
+      const hasToken = Boolean(tokens?.length)
       _.forEach(helpUtil.helpList, (group) => {
         switch (group.auth) {
           case 'master':
@@ -22,7 +23,7 @@ const rule = {
             }
             break
           case 'accessToken':
-            if (!token.success) {
+            if (!hasToken) {
               return true
             }
         }
@@ -37,7 +38,7 @@ const rule = {
         helpGroup.push(group)
       })
       const themeData = await helpUtil.helpTheme.getThemeData({
-        colCount: token.success ? 4 : 3,
+        colCount: hasToken ? 4 : 3,
         colWidth: 275
       })
       return await Render.render('help/index', {

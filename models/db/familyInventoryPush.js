@@ -98,7 +98,7 @@ export async function del (userId, steamId, botId, groupId, transaction) {
   return await table.destroy({
     where,
     transaction
-  }).then(result => result?.[0])
+  })
 }
 
 /**

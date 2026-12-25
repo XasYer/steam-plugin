@@ -124,7 +124,7 @@ export const cfgSchema = {
         type: 'number',
         min: 1,
         def: 3,
-        input: (n) => Math.max(1, n * 1 || 99),
+        input: (n) => Math.max(1, n * 1 || 3),
         desc: 'roll游戏推荐的游戏数量'
       },
       statsCount: {
@@ -466,7 +466,7 @@ export const cfgSchema = {
         title: '愿望单变化推送',
         key: '愿望单推送',
         type: 'number',
-        def: false,
+        def: 0,
         desc: '是否开启愿望单推送 0关闭 1绑定acceseToken可开启 2所有人可开启 不能批量查询',
         input: (n) => {
           if (n >= 0 && n <= 2) {
