@@ -255,17 +255,7 @@ export async function getUserSummaries (steamIds) {
         }
         throw err
       })
-      if (data !== false) {
-        const names = await getGameSchineseInfo(data.map(i => i.gameid))
-        return data.map(i => {
-          const info = names[i.gameid]
-          if (info) {
-            i.gameextrainfo = info.name
-            i.header = info.header
-          }
-          return i
-        })
-      }
+      if (data !== false) return addGameInfo(data)
     }
     type = 2
   }
@@ -277,27 +267,19 @@ export async function getUserSummaries (steamIds) {
       }
       throw err
     })
-    if (data !== false) {
-      const names = await getGameSchineseInfo(data.map(i => i.gameid))
-      return data.map(i => {
-        const info = names[i.gameid]
-        if (info) {
-          i.gameextrainfo = info.name
-          i.header = info.header
-        }
-        return i
-      })
-    }
+    if (data !== false) return addGameInfo(data)
   }
   return await api.IPlayerService.GetPlayerLinkDetails(steamIds).then(async res => {
     // 非steam游戏会返回 17579876560805036032 不知道是不是固定的
-    const appids = res.map(i => i.private_data.game_id).filter(id => id && String(id).length <= 10)
+    // 接口有时只返回公开资料，缺少状态时不能把这次采样算作离线。
+    const accounts = (res || []).filter(i => i?.public_data?.steamid && i.private_data?.persona_state != null)
+    const appids = accounts.map(i => i.private_data.game_id).filter(id => id && String(id).length <= 10)
     const appInfo = {}
     if (appids.length) {
       Object.assign(appInfo, await getGameSchineseInfo(appids))
     }
-    return res.map(i => {
-      const avatarhash = Buffer.from(i.public_data.sha_digest_avatar, 'base64').toString('hex')
+    return accounts.map(i => {
+      const avatarhash = Buffer.from(i.public_data.sha_digest_avatar || '', 'base64').toString('hex')
       const gameid = i.private_data.game_id
       const info = appInfo[gameid] || {}
       const gameextrainfo = info.name
@@ -306,11 +288,11 @@ export async function getUserSummaries (steamIds) {
         communityvisibilitystate: i.public_data.visibility_state,
         profilestate: i.public_data.profile_state,
         personaname: i.public_data.persona_name,
-        avatar: `https://avatars.steamstatic.com/${avatarhash}.jpg`,
-        avatarmedium: `https://avatars.steamstatic.com/${avatarhash}_medium.jpg`,
-        avatarfull: `https://avatars.steamstatic.com/${avatarhash}_full.jpg`,
+        avatar: avatarhash && `https://avatars.steamstatic.com/${avatarhash}.jpg`,
+        avatarmedium: avatarhash && `https://avatars.steamstatic.com/${avatarhash}_medium.jpg`,
+        avatarfull: avatarhash && `https://avatars.steamstatic.com/${avatarhash}_full.jpg`,
         avatarhash,
-        personastate: i.private_data.persona_state ?? 0,
+        personastate: i.private_data.persona_state,
         timecreated: i.private_data.time_created,
         gameid: (gameid && String(gameid).length <= 10) ? gameid : undefined,
         gameextrainfo,
@@ -321,6 +303,18 @@ export async function getUserSummaries (steamIds) {
       }
     })
   })
+}
+
+async function addGameInfo (data) {
+  const players = (data || []).filter(i => i?.steamid)
+  const names = await getGameSchineseInfo(players.map(i => i.gameid))
+  for (const player of players) {
+    const info = names[player.gameid]
+    if (!info) continue
+    player.gameextrainfo = info.name
+    player.header = info.header
+  }
+  return players
 }
 
 /**

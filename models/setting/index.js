@@ -271,6 +271,47 @@ export const cfgSchema = {
         def: true,
         desc: '是否推送下线'
       },
+      pushDebounce: {
+        title: '推送防抖',
+        key: '推送防抖',
+        type: 'boolean',
+        def: true,
+        desc: '连续确认退出游戏、下线后再统计和推送。短暂掉线后恢复原状态不重复推送'
+      },
+      pushConfirmCount: {
+        title: '防抖确认次数',
+        key: '防抖确认次数',
+        type: 'number',
+        def: 2,
+        min: 1,
+        precision: 0,
+        input: n => {
+          const count = Number(n)
+          return Number.isSafeInteger(count) && count > 0 ? count : 2
+        },
+        desc: '含首次检测，默认 2 次。轮询间隔较长时，约 60 秒后批量复查待确认用户'
+      },
+      pushFluctuation: {
+        title: '异常抖动检测',
+        key: '抖动检测',
+        type: 'boolean',
+        def: true,
+        desc: '30 分钟内同一游戏与离线切换 3 次后，该账号双向至少确认 3 次，稳定 15 分钟后恢复'
+      },
+      pushCooldown: {
+        title: '推送冷却（分钟）',
+        key: '推送冷却',
+        type: 'number',
+        def: 0,
+        min: 0,
+        precision: 0,
+        input: n => {
+          if (String(n).trim() === '开启') return 15
+          const minutes = Number(n)
+          return Number.isSafeInteger(minutes) && minutes > 0 ? minutes : 0
+        },
+        desc: '0 关闭，开启建议设为 15 分钟。游玩和上下线分别合并，切换不同游戏立即推送，不影响统计'
+      },
       defaultPush: {
         title: '默认开启推送',
         key: '默认推送',

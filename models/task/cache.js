@@ -7,14 +7,15 @@ export async function readMany (keys) {
   return Promise.all(keys.map(key => redis.get(key)))
 }
 
-export async function writeMany (entries) {
+export async function writeMany (entries, ttl) {
   if (!entries.length) return
+  const options = ttl ? [{ EX: ttl }] : []
   if (!redis.multi) {
-    await Promise.all(entries.map(([key, value]) => redis.set(key, value)))
+    await Promise.all(entries.map(([key, value]) => redis.set(key, value, ...options)))
     return
   }
   const batch = redis.multi()
-  for (const [key, value] of entries) batch.set(key, value)
+  for (const [key, value] of entries) batch.set(key, value, ...options)
   if (batch.execAsPipeline) await batch.execAsPipeline()
   else await batch.exec()
 }

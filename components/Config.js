@@ -121,6 +121,10 @@ class Config {
    *  stateChange: boolean,
    *  stateOnline: boolean,
    *  stateOffline: boolean,
+   *  pushDebounce: boolean,
+   *  pushConfirmCount: number,
+   *  pushFluctuation: boolean,
+   *  pushCooldown: number,
    *  familyInventotyAdd: boolean,
    *  familyInventotyTime: number|string
    *  userInventoryChange: number,

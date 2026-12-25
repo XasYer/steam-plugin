@@ -4,125 +4,132 @@ import { logger, segment } from '#lib'
 import { Config, Render } from '#components'
 import { createTask } from './scheduler.js'
 import { readMany, writeMany } from './cache.js'
+import { getChanges } from './playState.js'
+import { cooldownKey, getNotices, hasDueNotice } from './playCooldown.js'
 
 const redisKey = 'steam-plugin:user-play:'
+const interval = cfg => (cfg.enable || cfg.stateChange) && cfg.time
+const task = createTask('游玩和状态推送', interval, check)
+export const callback = task.callback
+let recheckTimer
 
-export const { startTimer, callback } = createTask('游玩和状态推送', cfg => (cfg.enable || cfg.stateChange) && cfg.time, check)
-
-function elapsed (start, now) {
-  const time = Number(start)
-  return Number.isSafeInteger(time) && time > 0 && time <= now ? now - time : 0
+function needsRecheck (cfg) {
+  const time = interval(cfg)
+  if (!time || Number(time) <= 1) return false
+  return cfg.pushDebounce !== false || cfg.pushFluctuation !== false
 }
 
-// 时间戳表示最近一次状态变化，与是否发送通知无关。旧缓存缺少起始时间时不补算。
-function getChanges (player, last, now) {
-  const appid = player.gameid || 0
-  const online = Number(player.personastate) > 0 ? 1 : 0
-  const switched = (last.appid || 0) != appid
-  const changed = (last.state || 0) != online
-  const lastPlay = last.time || last.playTime
-  const lastOnline = last.time || last.onlineTime
-  const playTime = elapsed(lastPlay, now)
-  const onlineTime = elapsed(lastOnline, now)
-  const state = {
-    name: player.gameextrainfo,
-    appid,
-    state: online,
-    playTime: switched ? now : (lastPlay || (appid ? now : 0)),
-    onlineTime: changed ? now : (lastOnline || (online ? now : 0)),
-    header: player.header
-  }
-
-  const events = []
-  if (switched && appid) events.push({ field: 'playTotal', appid, name: state.name })
-  if (switched && last.appid && playTime) {
-    events.push({ field: 'playTime', appid: last.appid, name: last.name, value: playTime })
-  }
-  if (changed && online) events.push({ field: 'onlineTotal' })
-  if (changed && !online && onlineTime) events.push({ field: 'onlineTime', value: onlineTime })
-  return { state, switched, changed, events, playTime, onlineTime }
+export function startTimer () {
+  task.startTimer()
+  if (!needsRecheck(Config.push)) clearTimeout(recheckTimer)
 }
 
-async function check () {
-  if (!Config.steam.apiKey.length) return
+// 所有待确认用户共用一次复查，和定时、手动轮询共用执行锁。
+function scheduleRecheck (ids, sampledAt) {
+  clearTimeout(recheckTimer)
+  if (!ids.size || !needsRecheck(Config.push)) return
+  // 发图耗时较长时，等本轮释放执行锁后再复查。
+  const delay = Math.max(0, sampledAt + 60000 - Date.now())
+  recheckTimer = setTimeout(() => callback({ recheck: ids }), delay)
+  recheckTimer.unref?.()
+}
+
+function parseCache (raw, steamId) {
+  if (!raw) return {}
+  try {
+    const value = JSON.parse(raw)
+    if (_.isPlainObject(value)) return value
+  } catch { /* 缓存损坏时重新记录 */ }
+  logger.warn(`Steam 状态缓存异常，重新记录 ${steamId}`)
+  return {}
+}
+
+async function check ({ recheck } = {}) {
   const cfg = Config.push
+  if (!Config.steam.apiKey.length || (recheck && !needsRecheck(cfg))) return
   const subscriptions = _.groupBy(await db.push.getAll({ play: true, state: true }, cfg.statusFilterGroup), 'steamId')
-  const steamIds = Object.keys(subscriptions)
+  const steamIds = Object.keys(subscriptions).filter(id => !recheck || recheck.has(id))
   if (!steamIds.length) return
 
-  const players = await utils.steam.getUserSummaries(steamIds)
-  const cached = await readMany(players.map(p => redisKey + p.steamid))
-  const updates = []
-  const groups = new Map()
-  const now = Math.floor(Date.now() / 1000)
-  for (const [index, player] of players.entries()) {
-    const targets = subscriptions[player.steamid]
-    if (!targets) continue
-    let last = {}
-    try {
-      if (cached[index]) last = JSON.parse(cached[index]) || {}
-    } catch {
-      logger.warn(`Steam 状态缓存异常，重新记录 ${player.steamid}`)
+  const summaries = await utils.steam.getUserSummaries(steamIds)
+  // 不把接口漏掉的玩家、缺少状态的响应当成离线，同一轮同一个人只采样一次。
+  const players = _.keyBy(summaries.filter(p => p?.steamid && /^[0-6]$/.test(p.personastate)), 'steamid')
+  const ids = steamIds.filter(id => players[id])
+  const seconds = Number(cfg.pushCooldown) * 60
+  const cooldown = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0
+  const keys = new Set(ids.map(id => redisKey + id))
+  if (cooldown) {
+    for (const id of ids) {
+      for (const target of subscriptions[id]) keys.add(cooldownKey(target))
     }
-    const { state, switched, changed, events, playTime, onlineTime } = getChanges(player, last, now)
-    const next = JSON.stringify(state)
-    if (next !== cached[index]) updates.push([redisKey + player.steamid, next])
-    if (!switched && !changed) continue
+  }
+  const list = [...keys]
+  const values = new Map(_.zip(list, await readMany(list)))
+  const updates = []
+  const pending = new Set()
+  const deliveries = new Map()
+  const sampledAt = Date.now()
+  const now = Math.floor(sampledAt / 1000)
+  for (const id of ids) {
+    const player = players[id]
+    const key = redisKey + id
+    const last = parseCache(values.get(key), id)
+    const change = getChanges(player, last, now, cfg)
+    const next = JSON.stringify(change.state)
+    if (next !== values.get(key)) updates.push([key, next])
+    if (change.state.pending) {
+      pending.add(id)
+      continue
+    }
+    const changed = change.switched || change.changed
+    if (!changed && !cooldown) continue
 
-    for (const target of targets) {
+    for (const target of subscriptions[id]) {
       const { groupId, botId } = target
+      // 开启冷却后同群的同一账号共享发送记录，分别选取订阅了游玩和上下线的用户。
+      const noticeKey = cooldown ? cooldownKey(target) : target
+      const delivery = deliveries.get(noticeKey) || {
+        botId, groupId, last, change, player, progress: parseCache(values.get(noticeKey), id)
+      }
+      if (!changed && !hasDueNotice(delivery.progress, now, cooldown)) continue
+
       const nickname = await utils.bot.getPushUserName(target, player.personaname)
       if (nickname === false) continue
-      if (events.length) {
-        await db.stats.record(target, events).catch(error => logger.error('更新 Steam 统计失败', error.message))
+      if (change.events.length) {
+        await db.stats.record(target, change.events).catch(error => logger.error('更新 Steam 统计失败', error.message))
       }
       if (!cfg.statusFilterGroup && !utils.bot.checkGroup(groupId).success) continue
-      const play = switched && cfg.enable && target.play
-      const start = play && state.appid && cfg.playStart
-      const end = play && last.appid && cfg.playEnd
-      const status = changed && cfg.stateChange && target.state && (state.state ? cfg.stateOnline : cfg.stateOffline)
-      if (!start && !end && !status) continue
-
-      const key = JSON.stringify([botId, groupId])
-      if (!groups.has(key)) groups.set(key, { groupId, botId, start: [], end: [], state: [] })
-      const group = groups.get(key)
-      const avatar = await utils.bot.getUserAvatar(botId, target.userId, groupId)
-      const detail = `${nickname}(${player.personaname})`
-      if (start) {
-        group.start.push({
-          name: state.name,
-          appid: state.appid,
-          detail,
-          desc: playTime ? `距离上次 ${utils.formatDuration(playTime)}` : '',
-          image: utils.steam.getHeaderImgUrlByAppid(state.appid, 'apps', state.header),
-          avatar,
-          type: 'start'
-        })
-      }
-      if (end) {
-        group.end.push({
-          name: last.name,
-          appid: last.appid,
-          detail,
-          desc: playTime ? `时长: ${utils.formatDuration(playTime)}` : '时长未知',
-          image: utils.steam.getHeaderImgUrlByAppid(last.appid, 'apps', last.header),
-          avatar,
-          type: 'end'
-        })
-      }
-      if (status) {
-        group.state.push({
-          name: detail,
-          detail: onlineTime ? `距离上次 ${utils.formatDuration(onlineTime)}` : '',
-          desc: `已${utils.steam.getPersonaState(state.state)}`,
-          image: avatar || (Config.other.steamAvatar ? player.avatarfull : ''),
-          isAvatar: true,
-          descBgColor: utils.steam.getStateColor(state.state)
-        })
-      }
+      const user = { userId: target.userId, nickname }
+      if (target.play) delivery.play ||= user
+      if (target.state) delivery.status ||= user
+      deliveries.set(noticeKey, delivery)
     }
   }
   await writeMany(updates)
+  try {
+    await sendNotices(deliveries, cfg, now, cooldown, values)
+  } finally {
+    scheduleRecheck(pending, sampledAt)
+  }
+}
+
+async function sendNotices (deliveries, cfg, now, cooldown, values) {
+  const groups = new Map()
+  for (const delivery of deliveries.values()) {
+    const { botId, groupId, player } = delivery
+    const notices = getNotices(delivery, cfg, now, cooldown)
+    if (!notices.length) continue
+    const groupKey = JSON.stringify([botId, groupId])
+    if (!groups.has(groupKey)) groups.set(groupKey, { groupId, botId, start: [], end: [], state: [] })
+    const group = groups.get(groupKey)
+    for (const { type, item, sent } of notices) {
+      const user = type === 'state' ? delivery.status : delivery.play
+      user.avatar ??= await utils.bot.getUserAvatar(botId, user.userId, groupId)
+      const detail = `${user.nickname}(${player.personaname})`
+      const game = makeItem(type, item, user.avatar, detail, player)
+      group[type].push({ game, sent })
+    }
+  }
   for (const group of groups.values()) {
     try {
       await sendGroup(group)
@@ -130,57 +137,65 @@ async function check () {
       logger.error(`群 ${group.groupId} 游玩和状态推送失败`, error.message)
     }
   }
+  // 按实际发送结果保存冷却和待发送内容，稳定状态下无需重复写入。
+  if (!cooldown) return
+  const saved = []
+  for (const [key, { progress }] of deliveries) {
+    if (!progress.play && !progress.status) continue
+    const next = JSON.stringify(progress)
+    if (next !== values.get(key)) saved.push([key, next])
+  }
+  await writeMany(saved, cooldown + 86400)
 }
 
-async function sendGroup (i) {
-  const { botId, groupId: gid } = i
-  const data = []
-  const isImg = [2, 3].includes(Number(Config.push.pushMode))
-  if (i.start.length) {
-    if (isImg) {
-      data.push({
-        title: '开始玩游戏的群友',
-        games: i.start
-      })
-    } else {
-      data.push(...i.start.map(item => [segment.image(item.image), `[Steam] ${item.detail} 正在玩 ${item.name}\n${item.desc}`]))
+function makeItem (type, item, avatar, detail, player) {
+  const duration = item.duration && utils.formatDuration(item.duration)
+  const since = duration ? `距离上次 ${duration}` : ''
+  if (type === 'state') {
+    return {
+      name: detail,
+      detail: since,
+      desc: `已${utils.steam.getPersonaState(item.state)}`,
+      image: avatar || (Config.other.steamAvatar ? player.avatarfull : ''),
+      isAvatar: true,
+      descBgColor: utils.steam.getStateColor(item.state)
     }
   }
-  if (i.end.length) {
-    if (isImg) {
-      data.push({
-        title: '结束玩游戏的群友',
-        games: i.end
-      })
-    } else {
-      data.push(...i.end.map(item => [segment.image(item.image), `[Steam] ${item.detail} 已结束游玩 ${item.name}\n${item.desc}`]))
-    }
+  return {
+    name: item.name,
+    appid: item.appid,
+    detail,
+    desc: type === 'start' ? since : (duration ? `时长: ${duration}` : '时长未知'),
+    image: utils.steam.getHeaderImgUrlByAppid(item.appid, 'apps', item.header),
+    avatar,
+    type
   }
-  if (i.state.length) {
-    if (isImg) {
-      data.push({
-        title: '在线状态改变的群友',
-        games: i.state
-      })
-    } else {
-      data.push(...i.state.map(item => [
-        item.image ? segment.image(item.image) : '',
-        `[Steam] ${item.name} ${item.desc} \n${item.detail}`
-      ]))
+}
+
+const titles = { start: '开始玩游戏的群友', end: '结束玩游戏的群友', state: '在线状态改变的群友' }
+
+async function sendGroup (group) {
+  const { botId, groupId } = group
+  const mode = Number(Config.push.pushMode)
+  const types = Object.keys(titles).filter(type => group[type].length)
+  if (mode === 2 || mode === 3) {
+    const data = types.map(type => ({ title: titles[type], games: group[type].map(i => i.game) }))
+    const path = mode === 2 ? 'inventory/index' : 'game/game'
+    const img = await Render.render(path, { data })
+    if (!img || typeof img === 'string' || await utils.bot.sendGroupMsg(botId, groupId, img) === false) return
+    for (const type of types) {
+      for (const item of group[type]) item.sent?.()
     }
-  }
-  if (!data.length) {
     return
   }
-  if (isImg) {
-    const path = Number(Config.push.pushMode) === 2 ? 'inventory/index' : 'game/game'
-    const img = await Render.render(path, { data })
-    if (img && typeof img !== 'string') {
-      await utils.bot.sendGroupMsg(botId, gid, img)
-    }
-  } else {
-    for (const msg of data) {
-      await utils.bot.sendGroupMsg(botId, gid, msg)
+
+  for (const type of types) {
+    for (const { game, sent } of group[type]) {
+      const text = type === 'state'
+        ? `[Steam] ${game.name} ${game.desc} \n${game.detail}`
+        : `[Steam] ${game.detail} ${type === 'start' ? '正在玩' : '已结束游玩'} ${game.name}\n${game.desc}`
+      const msg = [game.image ? segment.image(game.image) : '', text]
+      if (await utils.bot.sendGroupMsg(botId, groupId, msg) !== false) sent?.()
     }
   }
 }

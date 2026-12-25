@@ -8,7 +8,7 @@ export function createTask (name, getTime, run) {
   let scheduledTime
   let running = false
 
-  async function callback () {
+  async function callback (options) {
     if (running) {
       logger.debug(`${name}仍在执行，跳过本次触发`)
       return false
@@ -16,7 +16,7 @@ export function createTask (name, getTime, run) {
     running = true
     const start = Date.now()
     try {
-      await run()
+      await run(options)
       return true
     } catch (error) {
       logger.error(`${name}执行失败`, error.message)
