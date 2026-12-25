@@ -1,13 +1,41 @@
+// 头像圆点和状态标签共用前景色，群友动态使用适合深色背景的配色。
+const statusColors = {
+  online: { color: '#007851', bg: '#cef8e4' },
+  offline: { color: '#50627a', bg: '#e1e9f3' }
+}
+const groupStatusColors = {
+  online: { color: '#77f1b7', bg: '#144c40' },
+  offline: { color: '#cedaeb', bg: '#34455d' }
+}
+
+const scenes = ['meadow', 'forest', 'snow', 'beach']
+
+function presenceLayout (row) {
+  // 按上线时刻选景，同一次上线和离线共用一组昼夜图。
+  const minute = Math.floor((row.sessionStart || 0) / 60)
+  const scene = scenes[(minute + Math.floor(minute / 1440)) % scenes.length]
+  const colors = row.online
+    ? { bg: '#e8fbf5', ink: '#103f3d', muted: '#3b6269', color: '#00734c', chip: '#b2f5d7' }
+    : { bg: '#191e3d', ink: '#faf8ff', muted: '#cad4ef', color: '#d9dcff', chip: '#414976' }
+  return {
+    ...colors,
+    image: `${scene}-${row.online ? 'online' : 'offline'}.png`,
+    nameSize: Array.from(row.names).length > 5 ? 31 : 37,
+    durationSize: row.elapsed?.length > 8 ? 18 : 22
+  }
+}
+
 // 两种渲染器使用相同的卡片尺寸、展示顺序和缩放限制。
 export function pushLayout (card, renderScale) {
   const width = 830
-  const layout = { width }
+  const layout = { width, status: card.kind === 'group' ? groupStatusColors : statusColors }
   switch (card.kind) {
     case 'hero':
       layout.height = 226
       break
     case 'compact':
-      layout.height = 152
+      if (card.row.type === 'status') layout.presence = presenceLayout(card.row)
+      layout.height = layout.presence ? 204 : 152
       break
     case 'group':
       layout.height = 96 + card.rows.length * 148 + Math.ceil(card.states.length / 2) * 98

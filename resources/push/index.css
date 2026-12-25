@@ -3,16 +3,21 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { width: 830px; font: 22px/1.25 MiSans, sans-serif; transform-origin: 0 0; }
 main { --bg: #19374e; position: relative; overflow: hidden; white-space: nowrap; }
-b, h1, .caption span, .change strong, .game span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+b, h1, .caption span, .change strong, .game span, .detail span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 i, svg, .thumb, .avatars, strong, .state, del { flex-shrink: 0; }
 .thumb { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 13px; background: #254159; }
 .thumb svg { color: #89abc5; height: 56%; width: 56%; position: absolute; }
 img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
 .face { width: 54px; height: 54px; border-radius: 50%; box-shadow: 0 0 0 2px #fff8; }
+/* 非整数缩放时只由外层裁切圆角，避免深色占位图从头像边缘透出。 */
+.face.loaded { background: transparent; }
+.face.loaded svg { display: none; }
+.face img { inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
 .identity, header, .change, .game, .detail, .avatars, .state, .offer>div:not(.art) { display: flex; align-items: center; }
 .identity b { margin-right: 16px; color: var(--ink); }
-.dot { display: block; width: 12px; height: 12px; border-radius: 50%; background: #8995a3; }
-.on { background: #72efaf; }
+.dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 3px currentColor; }
+.badge { position: relative; padding: 0 12px; border-radius: 12px; font-size: 20px; line-height: 34px; }
+.badge::after { content: ''; position: absolute; inset: 0; border: 1px solid; border-radius: inherit; opacity: .25; }
 .bars {
   width: 26px; height: 23px; margin-right: 10px;
   background: linear-gradient(currentColor,currentColor) left center / 3px 9px,
@@ -26,7 +31,7 @@ img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0
 .clock { width: 22px; height: 22px; margin-right: 10px; }
 .hero, .compact { color: var(--ink); }
 .hero .identity, .compact .identity, .hero .face, .compact .face, .hero .art, .compact .art,
-.detail, h1, .time, .mark, .compact .change, .compact .dot { position: absolute; }
+.detail, h1, .compact .change { position: absolute; }
 .hero {
   --ink: #fff; --muted: #d3e4ee; --accent: #aef8c4; --glow: #5ed3ff41;
   background: var(--bg);
@@ -43,24 +48,45 @@ img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0
 }
 .hero .art { top: 0; right: 0; width: 485px; height: 226px; border-radius: 0; background: transparent; }
 .hero .face { top: 26px; left: 33px; z-index: 2; }
+.hero .dot { top: 65px; left: 72px; z-index: 2; }
 .hero .identity { left: 104px; top: 35px; color: var(--accent); font-size: 23px; z-index: 2; }
 .hero .identity b { font-size: 28px; max-width: 170px; }
 h1 { top: 90px; line-height: 68px; left: 31px; max-width: 368px; font-size: 44px; z-index: 2; }
-.hero .detail { top: 171px; left: 33px; font-size: 21px; color: var(--muted); z-index: 2; max-width: 385px; overflow: hidden; }
+.hero .detail { top: 167px; left: 33px; height: 34px; font-size: 21px; color: var(--muted); z-index: 2; max-width: 385px; }
+.hero .badge { margin-left: 12px; }
 .detail svg { width: 26px; height: 26px; margin-right: 12px; }
 .compact {
   --bg: #eef2f6; --edge: #dbe4ed; --ink: #232b43; --muted: #535f78;
   background: linear-gradient(90deg,var(--bg),var(--edge)); color: var(--muted);
 }
-.compact .face { top: 24px; left: 25px; width: 103px; height: 103px; border-radius: 23px; }
+.compact .face { top: 24px; left: 24px; width: 104px; height: 104px; border-radius: 24px; }
 .compact .dot { left: 111px; top: 110px; width: 20px; height: 20px; box-shadow: 0 0 0 4px var(--bg); }
-.compact .on { background: #159f70; }
-.compact .identity { top: 28px; left: 153px; font-size: 23px; }
+.compact .identity { top: 27px; left: 153px; font-size: 23px; max-width: 390px; }
 .compact .identity b { font-size: 29px; max-width: 243px; }
+.compact .badge { font-size: 23px; line-height: 38px; padding: 0 14px; margin-left: 12px; }
 .compact .art { right: 22px; top: 19px; width: 241px; height: 113px; }
-.compact .detail { left: 153px; top: 81px; font-size: 25px; }
-.mark { width: 200px; height: 200px; right: -47px; top: -15px; color: var(--ink); opacity: .086; --bg: var(--edge); }
-.time { right: 37px; top: 60px; font-size: 26px; color: var(--ink); }
+.island { height: 100%; background: var(--bg); }
+.island::before {
+  content: ''; position: absolute; inset: 0; opacity: var(--glow-opacity);
+  background: radial-gradient(circle 305px at 70px 16px, var(--edge, #dbe4ed), transparent);
+}
+.island .scene { inset: 0 0 auto auto; width: 480px; image-rendering: pixelated; }
+.island .face { position: absolute; left: 40px; top: 49px; width: 106px; height: 106px; }
+.island .ring { position: absolute; left: 29px; top: 38px; width: 128px; height: 128px; color: var(--status); }
+.island .dot { left: 129px; top: 131px; width: 22px; height: 22px; background: var(--status); box-shadow: 0 0 0 5px var(--bg); }
+.island .identity { position: absolute; top: 55px; left: 181px; height: 46px; }
+.island .identity b { max-width: 220px; margin-right: 18px; }
+.island .badge {
+  display: flex; align-items: center; justify-content: center; width: 132px; height: 46px;
+  padding: 0; color: var(--status); background: var(--chip); font-size: 25px; border-radius: 16px;
+}
+.island .badge::after { display: none; }
+.island .bars { margin-right: 6px; }
+.island .pause { width: 6px; height: 18px; border-radius: 2px; background: currentColor; box-shadow: 11px 0; margin: 0 22px 0 4px; }
+.island .detail { left: 181px; top: 118px; height: 34px; }
+.island .detail b:first-of-type { font-size: 25px; width: 81px; }
+.island .detail i { width: 6px; height: 6px; margin: 0 17px 0 3px; background: currentColor; border-radius: 50%; }
+.island .detail i + b { margin-left: 9px; max-width: 171px; }
 .change { font-size: 27px; gap: 10px; }
 .compact .change { left: 153px; top: 80px; width: 390px; }
 .change b { max-width: 44%; flex-shrink: 0; }
@@ -79,26 +105,25 @@ h1 { top: 90px; line-height: 68px; left: 31px; max-width: 368px; font-size: 44px
 .person { position: relative; margin-left: -26px; }
 .person:first-child { margin-left: 4px; }
 .person .face { width: 70px; height: 70px; box-shadow: 0 0 0 2px #1c3247; }
-.person .dot { width: 14px; height: 14px; position: absolute; left: 28px; bottom: -4px; box-shadow: 0 0 0 3px #1c3247; }
+.group .dot { right: 0; bottom: 0; box-shadow: 0 0 0 3px #1c3247; }
+.person:only-child .dot { right: 3px; bottom: 3px; }
+.person:not(:only-child) .dot { left: 28px; bottom: -4px; }
 .event { flex: 1; min-width: 0; padding-left: 5px; }
 .event .identity { margin-bottom: 10px; }
 .event .identity b { font-size: 25px; }
-.start .identity, .state:has(.on) { color: #98f3c1; }
+.start .identity { color: #98f3c1; }
 .switch .identity { color: #a0d3ff; }
 .game b { font-size: 32px; color: var(--ink); }
 .game span { flex-shrink: 0; font-size: 20px; max-width: 132px; }
 .game .clock { margin-left: 16px; }
 .states { display: flex; flex-wrap: wrap; }
-.state { position: relative; width: 50%; height: 98px; border-top: 1px solid #ffffff20; }
+.state { position: relative; width: 50%; height: 98px; padding-left: 4px; gap: 17px; border-top: 1px solid #ffffff20; }
 .state:nth-child(even) { padding-left: 30px; }
 .state:nth-child(even)::before { content: ''; position: absolute; left: 0; width: 1px; height: 40px; background: #ffffff25; }
+.portrait { position: relative; }
 .state .face { height: 48px; width: 48px; box-shadow: none; }
-.state b { margin: 0 16px; max-width: 169px; font-size: 24px; color: var(--ink); }
-.state .dot { margin-right: 10px; }
-.state.timed { padding-bottom: 26px; }
-.state.timed .face { transform: translateY(13px); }
-.state small { position: absolute; top: 54px; left: 64px; font-size: 18px; color: #b6c9dd; }
-.state:nth-child(even) small { left: 94px; }
+.state b { max-width: 169px; font-size: 24px; }
+.state small { display: block; margin-top: 4px; font-size: 18px; }
 .sale { --bg: #0a201e; background: linear-gradient(90deg,var(--bg) 56%,#213e2f); color: #c0fa74; }
 .offer { height: 214px; position: relative; padding: 30px 35px 0 415px; }
 .offer + .offer { box-shadow: inset 0 1px #ffffff22; }

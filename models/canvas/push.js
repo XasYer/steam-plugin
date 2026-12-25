@@ -1,5 +1,6 @@
+import { join } from 'node:path'
 import pushPalette from '../../resources/push/palette.cjs'
-import { Config } from '#components'
+import { Config, Version } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { icon, steamMark, text } from './drawing.js'
 
@@ -40,12 +41,31 @@ function avatar (ctx, image, x, y, size, border, radius = size / 2) {
   photo(ctx, image, { x, y, w: size, h: size, r: radius })
 }
 
+function statusDot (ctx, x, y, color, border, radius = 7, gap = 3) {
+  const outer = radius + gap
+  box(ctx, x - outer, y - outer, outer * 2, outer * 2, border, outer)
+  box(ctx, x - radius, y - radius, radius * 2, radius * 2, color, radius)
+}
+
+function statusBadge (ctx, label, x, centerY, tone, large = false) {
+  const size = large ? 23 : 20
+  const height = large ? 38 : 34
+  const padding = large ? 14 : 12
+  ctx.font = `${size}px Bold`
+  const width = ctx.measureText(label).width + padding * 2
+  box(ctx, x, centerY - height / 2, width, height, tone.bg, 12)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = tone.color + '40'
+  ctx.stroke()
+  text(ctx, label, x + padding, centerY + size * 0.36, size, tone.color, width, 'Bold')
+}
+
 function bars (ctx, x, y, color) {
   const heights = [9, 19, 14, 23, 11]
   heights.forEach((h, i) => box(ctx, x + i * 5.5, y - h / 2, 3.2, h, color, 2))
 }
 
-function drawHero (ctx, row, cover, face) {
+function drawHero (ctx, row, cover, face, tone) {
   const { bg, ink, muted, accent, glow: highlight } = pushPalette(cover, true, canvasPKG.createCanvas) || {
     bg: '#19374e', ink: '#ffffff', muted: '#d3e4ee', accent: '#aef8c4', glow: '#5ed3ff41'
   }
@@ -60,7 +80,8 @@ function drawHero (ctx, row, cover, face) {
   for (let x = 246; x < 414; x += 11) {
     for (let y = 6; y < 96; y += 11) box(ctx, x, y, 2, 2, ink + '19', 1)
   }
-  avatar(ctx, face, 33, 26, 54, ink + '55')
+  avatar(ctx, face, 33, 26, 54, '#ffffff88')
+  if (row.status) statusDot(ctx, 79, 72, tone.color, tone.bg)
   const x = 104 + text(ctx, row.names, 104, 63, 28, ink, 170, 'Bold')
   if (row.type === 'start') bars(ctx, x + 19, 53, accent)
   else box(ctx, x + 22, 46, 14, 14, accent, 3)
@@ -69,7 +90,8 @@ function drawHero (ctx, row, cover, face) {
   const size = Math.max(29, Math.min(44, 44 * 367 / ctx.measureText(row.title).width))
   text(ctx, row.title, 31, 141, size, ink, 368, 'Bold')
   steamMark(ctx, 33, 171, muted, bg, 26)
-  text(ctx, row.detail, 71, 192, 21, muted, 339)
+  const detail = text(ctx, row.detail, 71, 192, 21, muted, row.status ? 251 : 347)
+  if (row.status) statusBadge(ctx, row.status, 71 + detail + 12, 184, tone)
 }
 
 function changeTitle (ctx, row, x, y, width, ink, muted) {
@@ -78,24 +100,67 @@ function changeTitle (ctx, row, x, y, width, ink, muted) {
   text(ctx, row.title, x + prev + 48, y, 29, ink, width - prev - 48, 'Bold')
 }
 
-function drawCompact (ctx, row, cover, face) {
+function drawPresence (ctx, row, scene, face, theme) {
+  const { bg, ink, muted, color, chip, nameSize, durationSize } = theme
+  const edge = pushPalette(face, false, canvasPKG.createCanvas)?.edge || '#dbe4ed'
+  box(ctx, 0, 0, 830, 204, bg)
+  if (scene) {
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(scene, 350, 0, 480, 204)
+    ctx.restore()
+  }
+  const glow = ctx.createRadialGradient(70, 16, 0, 70, 16, 305)
+  glow.addColorStop(0, edge + (row.online ? '88' : '27'))
+  glow.addColorStop(1, edge + '00')
+  box(ctx, 0, 0, 375, 204, glow)
+
+  avatar(ctx, face, 40, 49, 106, '#ffffffaa')
+  ctx.save()
+  const ring = ctx.createLinearGradient(31, 40, 155, 164)
+  ring.addColorStop(0, color)
+  ring.addColorStop(1, color + '44')
+  ctx.strokeStyle = ring
+  ctx.lineWidth = 3
+  ctx.lineCap = 'round'
+  ctx.setLineDash([140, 14, 25, 14, 138, 59])
+  ctx.lineDashOffset = -70
+  ctx.beginPath()
+  ctx.arc(93, 102, 62, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+  statusDot(ctx, 140, 142, color, bg, 11, 5)
+
+  const x = 181 + text(ctx, row.names, 181, 78 + nameSize * 0.4, nameSize, ink, 220, 'Bold') + 18
+  box(ctx, x, 55, 132, 46, chip, 16)
+  if (row.online) bars(ctx, x + 14, 78, color)
+  else {
+    box(ctx, x + 18, 69, 6, 18, color, 2)
+    box(ctx, x + 29, 69, 6, 18, color, 2)
+  }
+  text(ctx, row.action, x + 46, 87, 25, color, 82, 'Bold')
+  steamMark(ctx, 181, 122, muted, bg, 26)
+  text(ctx, row.time, 219, 144, 25, muted, 81, 'Bold')
+  if (row.elapsed) {
+    box(ctx, 303, 132, 6, 6, muted, 3)
+    text(ctx, row.online ? '此前离线' : '本次在线', 326, 143, 22, muted)
+    text(ctx, row.elapsed, 423, 135 + durationSize * 0.36, durationSize, muted, 171, 'Bold')
+  }
+}
+
+function drawSwitch (ctx, row, cover, face, tone) {
   const { bg, edge, ink, muted } = pushPalette(face, false, canvasPKG.createCanvas) || {
     bg: '#eef2f6', edge: '#dbe4ed', ink: '#232b43', muted: '#535f78'
   }
   box(ctx, 0, 0, 830, 152, gradient(ctx, 830, [0, bg], [1, edge]))
-  avatar(ctx, face, 25, 24, 103, '#ffffffaa', 23)
-  box(ctx, 107, 106, 28, 28, bg, 14)
-  box(ctx, 111, 110, 20, 20, row.online || row.type === 'switch' ? '#159f70' : '#8995a3', 10)
-  const x = 153 + text(ctx, row.names, 153, 57, 29, ink, 243, 'Bold')
-  text(ctx, row.action, x + 16, 55, 23, muted)
-  if (row.type === 'switch') {
-    changeTitle(ctx, row, 153, 110, 390, ink, muted)
-    photo(ctx, cover, { x: 567, y: 19, w: 241, h: 113, r: 14 })
-  } else {
-    text(ctx, row.detail, 153, 106, 25, muted, 464)
-    steamMark(ctx, 677, -15, ink + '16', edge, 200)
-    text(ctx, row.time, 713, 86, 26, ink, 104, 'Bold')
-  }
+  avatar(ctx, face, 24, 24, 104, '#ffffff88', 24)
+  statusDot(ctx, 121, 120, tone.color, bg, 10, 4)
+  const maxName = row.status ? 150 : 243
+  const x = 153 + text(ctx, row.names, 153, 57, 29, ink, maxName, 'Bold') + 16
+  const action = text(ctx, row.action, x, 55, 23, muted)
+  if (row.status) statusBadge(ctx, row.status, x + action + 12, 46, tone, true)
+  changeTitle(ctx, row, 153, 110, 390, ink, muted)
+  photo(ctx, cover, { x: 567, y: 19, w: 241, h: 113, r: 14 })
 }
 
 function drawGroup (ctx, card, layout, slots) {
@@ -117,7 +182,10 @@ function drawGroup (ctx, card, layout, slots) {
   for (const row of card.rows) {
     box(ctx, 34, y - 1, 762, 1, line)
     slots.push({ source: row.image, x: 558, y: y + 18, w: 238, h: 111, r: 13 })
-    row.users.forEach((user, i) => slots.push({ source: user.avatar, x: 38 + 44 * i, y: y + 39, user, size: 70 }))
+    row.users.forEach((user, i) => slots.push({
+      source: user.avatar, x: 38 + 44 * i, y: y + 39, size: 70,
+      online: user.online, stacked: row.users.length > 1
+    }))
     const x = 134 + 44 * (row.users.length - 1)
     const color = row.type === 'start' ? green : row.type === 'switch' ? '#a0d3ff' : dim
     let end = x + text(ctx, row.names, x, y + 62, 25, white, 405 - x, 'Bold') + 16
@@ -143,13 +211,12 @@ function drawGroup (ctx, card, layout, slots) {
     const top = y + Math.floor(i / 2) * 98
     if (i % 2) box(ctx, 408, top + 29, 1, 40, line)
     else box(ctx, 34, top - 1, 762, 1, line)
-    slots.push({ source: row.users[0].avatar, x, y: top + 25, size: 48 })
+    slots.push({ source: row.users[0].avatar, x, y: top + 25, size: 48, online: row.online })
     const labelY = top + (row.elapsed ? 45 : 58)
     const right = x + 65 + text(ctx, row.names, x + 65, labelY, 24, white, 169, 'Bold')
-    const color = row.online ? green : dim
-    box(ctx, right + 16, labelY - 14, 12, 12, color, 6)
-    text(ctx, row.action, right + 38, labelY, 22, color)
-    if (row.elapsed) text(ctx, row.detail, x + 65, top + 73, 18, dim, 272)
+    const tone = row.online ? layout.status.online : layout.status.offline
+    statusBadge(ctx, row.status, right + 16, labelY - 9, tone)
+    if (row.elapsed) text(ctx, row.detail, x + 65, top + 78, 18, dim, 272)
   })
 }
 
@@ -225,11 +292,13 @@ export async function render (card, layout) {
   ctx.imageSmoothingQuality = 'high'
   if (card.row) {
     const { row } = card
+    const { presence, status } = layout
+    const cover = presence ? join(Version.pluginPath, 'resources', 'push', 'scenes', presence.image) : row.image
     const images = {}
-    await drawImages(ctx, [{ source: row.image, id: 'cover' }, { source: row.users[0].avatar, id: 'face' }],
+    await drawImages(ctx, [{ source: cover, id: 'cover' }, { source: row.users[0].avatar, id: 'face' }],
       (ctx, image, slot) => { images[slot.id] = image }, signal)
-    const draw = card.kind === 'hero' ? drawHero : drawCompact
-    draw(ctx, row, images.cover, images.face)
+    const draw = presence ? drawPresence : card.kind === 'hero' ? drawHero : drawSwitch
+    draw(ctx, row, images.cover, images.face, presence || (row.online === false ? status.offline : status.online))
   } else if (card.kind === 'sale') {
     const offers = card.games.map((game, index) => ({ source: game.image, game, y: index * 214 }))
     await drawImages(ctx, offers, drawSale, signal)
@@ -245,12 +314,14 @@ export async function render (card, layout) {
         photo(ctx, image, slot)
       }
     }, signal)
-    for (const { size, x, y, image, edge, user } of slots) {
+    for (const { size, x, y, image, edge, online, stacked } of slots) {
       if (!size) continue
       avatar(ctx, image, x, y, size, edge || '#1c3247')
-      if (user?.status) {
-        box(ctx, x + size / 2 - 10, y + size - 13, 20, 20, '#1c3247', 10)
-        box(ctx, x + size / 2 - 7, y + size - 10, 14, 14, user.status === '已上线' ? '#72efaf' : '#9babb7', 7)
+      if (online != null) {
+        const { color } = online ? layout.status.online : layout.status.offline
+        // 叠放时把状态点移到底部，避免被相邻头像遮挡。
+        const offset = Math.round(size * 0.85)
+        statusDot(ctx, x + (stacked ? size / 2 : offset), y + (stacked ? size - 3 : offset), color, '#1c3247')
       }
     }
   }

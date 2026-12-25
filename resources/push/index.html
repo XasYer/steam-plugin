@@ -19,36 +19,61 @@
       <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/>
     </symbol>
   </svg>
-  <main id="container" class="{{card.kind}}" style="width:{{layout.width}}px;height:{{layout.height}}px">
-    {{if card.kind === 'hero' || card.kind === 'compact'}}
+  <main id="container" class="{{layout.presence ? 'presence' : card.kind}}" style="width:{{layout.width}}px;height:{{layout.height}}px">
+    {{if layout.presence}}
       {{set row = card.row}}
-      {{if row.image}}
-        <div class="art thumb">
+      {{set theme = layout.presence}}
+      <section class="island" style="--bg:{{theme.bg}};--ink:{{theme.ink}};--status:{{theme.color}};--chip:{{theme.chip}};--glow-opacity:{{row.online ? 0.53 : 0.15}};color:{{theme.muted}}">
+        <img class="scene" src="{{pluResPath}}push/scenes/{{theme.image}}" alt="">
+        <div class="face thumb">
           <svg><use href="#steam"/></svg>
-          <img {{if card.kind === 'hero'}}data-tone="cover" crossorigin="anonymous"{{/if}} src="{{row.image}}" alt="">
+          {{if row.users[0].avatar}}<img data-tone="avatar" crossorigin="anonymous" src="{{row.users[0].avatar}}" alt="">{{/if}}
         </div>
-      {{else}}
-        <svg class="mark"><use href="#steam"/></svg>
-        <b class="time">{{row.time}}</b>
-      {{/if}}
+        <svg class="ring" viewBox="0 0 128 128">
+          <linearGradient id="ring" x2="100%" y2="100%">
+            <stop stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".27"/>
+          </linearGradient>
+          <circle cx="64" cy="64" r="62" fill="none" stroke="url(#ring)" stroke-width="3" stroke-linecap="round" stroke-dasharray="140 14 25 14 138 59" stroke-dashoffset="-70"/>
+        </svg>
+        <i class="dot"></i>
+        <div class="identity">
+          <b style="font-size:{{theme.nameSize}}px">{{row.names}}</b>
+          <strong class="badge"><i class="{{row.online ? 'bars' : 'pause'}}"></i>{{row.action}}</strong>
+        </div>
+        <div class="detail">
+          <svg><use href="#steam"/></svg><b>{{row.time}}</b>
+          {{if row.elapsed}}
+            <i></i>{{row.online ? '此前离线' : '本次在线'}}<b style="font-size:{{theme.durationSize}}px">{{row.elapsed}}</b>
+          {{/if}}
+        </div>
+      </section>
+    {{else if card.kind === 'hero' || card.kind === 'compact'}}
+      {{set row = card.row}}
+      {{set tone = row.online === false ? layout.status.offline : layout.status.online}}
+      <div class="art thumb">
+        <svg><use href="#steam"/></svg>
+        {{if row.image}}<img {{if card.kind === 'hero'}}data-tone="cover" crossorigin="anonymous"{{/if}} src="{{row.image}}" alt="">{{/if}}
+      </div>
       <div class="face thumb">
         <svg><use href="#steam"/></svg>
         {{if row.users[0].avatar}}<img {{if card.kind === 'compact'}}data-tone="avatar" crossorigin="anonymous"{{/if}} src="{{row.users[0].avatar}}" alt="">{{/if}}
       </div>
+      {{if row.status || row.type === 'switch'}}<i class="dot" style="background:{{tone.color}};color:{{tone.bg}}"></i>{{/if}}
       {{if card.kind === 'hero'}}
         <div class="identity">
           <b>{{row.names}}</b><i class="{{row.type === 'start' ? 'bars' : 'stop'}}"></i><strong>{{row.action}}</strong>
         </div>
         <h1>{{row.title}}</h1>
-        <div class="detail"><svg><use href="#steam"/></svg>{{row.detail}}</div>
+        <div class="detail">
+          <svg><use href="#steam"/></svg><span>{{row.detail}}</span>
+          {{if row.status}}<strong class="badge" style="color:{{tone.color}};background:{{tone.bg}}">{{row.status}}</strong>{{/if}}
+        </div>
       {{else}}
-        <i class="dot {{row.online || row.type === 'switch' ? 'on' : ''}}"></i>
-        <div class="identity"><b>{{row.names}}</b>{{row.action}}</div>
-        {{if row.previous}}
-          <div class="change"><b>{{row.previous}}</b><span>→</span><strong>{{row.title}}</strong></div>
-        {{else}}
-          <div class="detail">{{row.detail}}</div>
-        {{/if}}
+        <div class="identity">
+          <b>{{row.names}}</b>{{row.action}}
+          {{if row.status}}<strong class="badge" style="color:{{tone.color}};background:{{tone.bg}}">{{row.status}}</strong>{{/if}}
+        </div>
+        <div class="change"><b>{{row.previous}}</b><span>→</span><strong>{{row.title}}</strong></div>
       {{/if}}
     {{else if card.kind === 'group'}}
       <header>
@@ -64,7 +89,7 @@
               <svg><use href="#steam"/></svg>
               {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
             </div>
-            {{if user.status}}<i class="dot {{user.status === '已上线' ? 'on' : ''}}"></i>{{/if}}
+            {{if user.online != null}}<i class="dot" style="background:{{user.online ? layout.status.online.color : layout.status.offline.color}}"></i>{{/if}}
           </div>
           {{/each}}
         </div>
@@ -89,13 +114,21 @@
       {{/each}}
       <div class="states">
         {{each card.states row}}
-        <div class="state {{if row.elapsed}}timed{{/if}}">
-          <div class="face thumb">
-            <svg><use href="#steam"/></svg>
-            {{if row.users[0].avatar}}<img src="{{row.users[0].avatar}}" alt="">{{/if}}
+        {{set tone = row.online ? layout.status.online : layout.status.offline}}
+        <div class="state">
+          <div class="portrait">
+            <div class="face thumb">
+              <svg><use href="#steam"/></svg>
+              {{if row.users[0].avatar}}<img src="{{row.users[0].avatar}}" alt="">{{/if}}
+            </div>
+            <i class="dot" style="background:{{tone.color}}"></i>
           </div>
-          <b>{{row.names}}</b><i class="dot {{if row.online}}on{{/if}}"></i>{{row.action}}
-          {{if row.elapsed}}<small>{{row.detail}}</small>{{/if}}
+          <div>
+            <div class="identity">
+              <b>{{row.names}}</b><strong class="badge" style="color:{{tone.color}};background:{{tone.bg}}">{{row.status}}</strong>
+            </div>
+            {{if row.elapsed}}<small>{{row.detail}}</small>{{/if}}
+          </div>
         </div>
         {{/each}}
       </div>

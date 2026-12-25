@@ -17,15 +17,16 @@ const clock = time => moment.unix(time).format('HH:mm')
 function activity ({ user, items, playTime, onlineTime }) {
   const { start, end, state } = items
   const game = start || end
-  const status = state ? (state.state ? '已上线' : '已离线') : ''
+  const online = state && !!state.state
+  const status = state ? (online ? '已在线' : '已离线') : ''
   const time = clock(game ? playTime : onlineTime)
-  const row = { users: [{ ...user, status }], status, time, names: user.name }
+  const row = { users: [{ ...user, online }], online, status, time, names: user.name }
   if (!game) {
     const elapsed = duration(state.duration)
-    const label = state.state ? '离线' : '在线'
     return {
-      ...row, type: 'status', action: status, online: !!state.state, elapsed,
-      detail: elapsed ? `${state.state ? '此前' : '本次'}${label} ${elapsed}` : 'Steam 好友动态'
+      ...row, type: 'status', action: status, elapsed,
+      sessionStart: online ? onlineTime : onlineTime - (state.duration || 0),
+      detail: elapsed ? `${online ? '此前离线' : '本次在线'} ${elapsed}` : 'Steam 好友动态'
     }
   }
 
@@ -37,7 +38,7 @@ function activity ({ user, items, playTime, onlineTime }) {
     ...row, type, action, appid: game.appid, title: gameName(game),
     image: utils.steam.getHeaderImgUrlByAppid(game.appid, 'apps', game.header),
     previous: type === 'switch' ? gameName(end) : '',
-    elapsed, detail: [detail, status].filter(Boolean).join('  ·  ')
+    elapsed, detail
   }
 }
 

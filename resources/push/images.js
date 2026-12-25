@@ -1,6 +1,9 @@
 // 取色失败仍展示原图。浏览器直接加载远程素材，无需安装 Canvas 原生模块。
 document.addEventListener('load', event => {
   const img = event.target
+  if (img instanceof HTMLImageElement && img.parentElement?.classList.contains('face')) {
+    img.parentElement.classList.add('loaded')
+  }
   if (!img.dataset?.tone) return
   const card = img.closest('main')
   const cover = img.dataset.tone === 'cover'
