@@ -15,7 +15,7 @@ const rule = {
     },
     fnc: async e => {
       const days = rule.groupReport.reg.exec(e.msg)[1] === '周' ? 7 : 30
-      return report.buildGroupReport(e.self_id, e.group_id, days)
+      return group.runSingleFlight(`report:${e.group_id}:${days}`, () => report.buildGroupReport(e.self_id, e.group_id, days))
     }
   },
   reportSubscription: {

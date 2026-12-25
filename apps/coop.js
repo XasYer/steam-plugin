@@ -15,39 +15,44 @@ const rule = {
       tips: true
     },
     fnc: async e => {
-      const members = await group.getGroupMembers(e.self_id, e.group_id)
       const target = e.at ? utils.bot.getAtUid(e.at, e.user_id) : null
-      const selected = target && String(target) !== String(e.user_id)
-        ? members.filter(member => [String(target), String(e.user_id)].includes(String(member.userId)))
-        : members
-      if (selected.length < 2) {
-        return '至少需要两名群友绑定 Steam 哦，也可以 @ 一位群友比较游戏库~'
-      }
-      const visible = await group.getMemberLibraries(selected)
-      if (visible.length < 2) {
-        return '至少需要两个公开可读的游戏库才能比较哦~'
-      }
-      const games = group.aggregateOwnedGames(visible).filter(game => game.owners.length >= 2)
-      if (!games.length) {
-        return `已读取 ${visible.length}/${selected.length} 个游戏库，暂时没有找到共同拥有的游戏~`
-      }
-      const limit = Math.max(1, Number(Config.other.statsCount) || 10)
-      return Render.render('report/index', {
-        title: '群友共同游戏',
-        badge: `共 ${games.length} 款`,
-        summary: `成功读取 ${visible.length}/${selected.length} 个公开游戏库`,
-        note: '按拥有人数排列',
-        sections: [{
-          layout: 'cards',
-          items: games.slice(0, limit).map((game, index) => ({
-            appid: game.appid,
-            name: game.name,
-            rank: String(index + 1).padStart(2, '0'),
-            detail: `${game.owners.length} 人拥有`,
-            desc: `累计 ${group.formatHours(game.minutes)}`
-          }))
-        }],
-        schinese: true
+      const pairKey = target && String(target) !== String(e.user_id)
+        ? [String(e.user_id), String(target)].sort().join(':')
+        : 'all'
+      return group.runSingleFlight(`common:${e.group_id}:${pairKey}`, async () => {
+        const members = await group.getGroupMembers(e.self_id, e.group_id)
+        const selected = target && String(target) !== String(e.user_id)
+          ? members.filter(member => [String(target), String(e.user_id)].includes(String(member.userId)))
+          : members
+        if (selected.length < 2) {
+          return '至少需要两名群友绑定 Steam 哦，也可以 @ 一位群友比较游戏库~'
+        }
+        const visible = await group.getMemberLibraries(selected)
+        if (visible.length < 2) {
+          return '至少需要两个公开可读的游戏库才能比较哦~'
+        }
+        const games = group.aggregateOwnedGames(visible).filter(game => game.owners.length >= 2)
+        if (!games.length) {
+          return `已读取 ${visible.length}/${selected.length} 个游戏库，暂时没有找到共同拥有的游戏~`
+        }
+        const limit = Math.max(1, Number(Config.other.statsCount) || 10)
+        return Render.render('report/index', {
+          title: '群友共同游戏',
+          badge: `共 ${games.length} 款`,
+          summary: `成功读取 ${visible.length}/${selected.length} 个公开游戏库`,
+          note: '按拥有人数排列',
+          sections: [{
+            layout: 'cards',
+            items: games.slice(0, limit).map((game, index) => ({
+              appid: game.appid,
+              name: game.name,
+              rank: String(index + 1).padStart(2, '0'),
+              detail: `${game.owners.length} 人拥有`,
+              desc: `累计 ${group.formatHours(game.minutes)}`
+            }))
+          }],
+          schinese: true
+        })
       })
     }
   },
@@ -57,7 +62,7 @@ const rule = {
       group: true,
       tips: true
     },
-    fnc: async e => {
+    fnc: async e => group.runSingleFlight(`coop:${e.group_id}`, async () => {
       const members = await group.getGroupMembers(e.self_id, e.group_id)
       if (members.length < 2) {
         return '至少需要两名群友绑定 Steam 才能推荐开黑哦~'
@@ -96,7 +101,7 @@ const rule = {
           }))
         }]
       })
-    }
+    })
   },
   whoOwns: {
     reg: App.getReg('谁有\\s+(.+)'),

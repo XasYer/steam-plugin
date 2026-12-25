@@ -4,6 +4,7 @@ import moment from 'moment'
 import { join } from 'path'
 import { logger } from '#lib'
 import { Version } from '#components'
+import { getProxyAgents } from './request.js'
 
 export * as bot from './bot.js'
 export * as steam from './steam.js'
@@ -53,7 +54,9 @@ export async function getImgUrlBuffer (url, retry = 3) {
     try {
       const buffer = await axios.get(url, {
         responseType: 'arraybuffer',
-        timeout: 15000
+        timeout: 15000,
+        maxContentLength: 16 * 1024 * 1024,
+        ...getProxyAgents()
       }).then(res => res.data)
       if (Version.BotName === 'Karin') {
         return `base64://${buffer.toString('base64')}`
@@ -81,7 +84,9 @@ export async function saveImg (url, retry = 3) {
       let ext = ''
       const buffer = await axios.get(url, {
         responseType: 'arraybuffer',
-        timeout: 15000
+        timeout: 15000,
+        maxContentLength: 16 * 1024 * 1024,
+        ...getProxyAgents()
       }).then(res => {
         const raw = res.headers['content-type']?.split(';')[0]?.split('/')?.pop() || ''
         ext = raw.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'

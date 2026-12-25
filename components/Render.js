@@ -1,6 +1,6 @@
 import { pushLayout } from '../models/pushLayout.js'
 import { join } from 'path'
-import { puppeteer } from '#lib'
+import { logger, puppeteer } from '#lib'
 import { canvas, utils } from '#models'
 import { Version, Config } from '#components'
 
@@ -51,9 +51,11 @@ const Render = {
       },
       ...params
     }
+    let fallbackCanvas = null
     if (path === 'push/index') {
       data.layout = pushLayout(params.card, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
+      fallbackCanvas = () => canvas.push.render(params.card, data.layout)
     } else if (path === 'report/index') {
       const sections = await Promise.all((params.sections || []).map(async section => {
         const items = section.items || []
@@ -76,6 +78,7 @@ const Render = {
       data.sections = sections
       data.columns = columns
       data.width = columns * 260 + 45
+      fallbackCanvas = () => canvas.report.render(reportData, columns)
     } else if (path === 'inventory/gallery') {
       const games = await prepareGames(params.games, true)
       const columns = columnCount(games.length)
@@ -93,6 +96,7 @@ const Render = {
         recent: game.playtime_2weeks ? hours.format(game.playtime_2weeks / 60) : '',
         fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
       }))
+      fallbackCanvas = () => canvas.gallery.render({ ...params, games }, columns)
     } else if (path === 'inventory/index') {
       const hiddenLength = Config.other.hiddenLength
       const minLength = columnCount(Math.max(...params.data.map(i => i.games?.length || 0)))
@@ -112,8 +116,22 @@ const Render = {
       if (Config.other.renderType == 2) {
         return canvas.inventory.render(params.data, minLength)
       }
+      fallbackCanvas = () => canvas.inventory.render(params.data, minLength)
     }
-    const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
+    let img
+    try {
+      img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
+    } catch (error) {
+      logger.warn(`[图片生成][puppeteer] ${path} 渲染异常`, error.message)
+    }
+    if (!img && fallbackCanvas && canvas.hasCanvas) {
+      try {
+        logger.warn(`[图片生成][puppeteer] ${path} 渲染失败，自动回退至 Canvas`)
+        img = await fallbackCanvas()
+      } catch (error) {
+        logger.error(`[图片生成][canvas] ${path} 回退渲染失败`, error.message)
+      }
+    }
     return img || Config.tips.makeImageFailedTips
   }
 }

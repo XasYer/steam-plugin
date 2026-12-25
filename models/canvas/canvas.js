@@ -2,6 +2,7 @@ import axios from 'axios'
 import { join } from 'path'
 import { logger, segment } from '#lib'
 import { Version } from '#components'
+import { getProxyAgents } from '../utils/request.js'
 
 export const canvasPKG = await (async () => {
   try {
@@ -23,6 +24,71 @@ export const hasCanvas = !!canvasPKG
 const imageConcurrency = 8
 const renderTimes = new WeakMap()
 
+// 轻量图片缓存：群聊高频重复封面/头像直接复用内存 Buffer，降低国内代理带宽和渲染耗时。
+const imageCache = new Map()
+const imageCacheMaxItems = 128
+const imageCacheMaxBytes = 16 * 1024 * 1024
+const imageCacheTtlMs = 30 * 60 * 1000
+let imageCacheBytes = 0
+
+function getCachedBuffer (url) {
+  const entry = imageCache.get(url)
+  if (!entry) return null
+  if (entry.expiresAt <= Date.now()) {
+    imageCache.delete(url)
+    imageCacheBytes -= entry.size
+    return null
+  }
+  // 刷新 LRU 顺序
+  imageCache.delete(url)
+  imageCache.set(url, entry)
+  return entry.buffer
+}
+
+function setCachedBuffer (url, buffer) {
+  const size = buffer?.byteLength || 0
+  if (!size || size > 2 * 1024 * 1024) return
+  if (imageCache.has(url)) {
+    imageCacheBytes -= imageCache.get(url).size
+    imageCache.delete(url)
+  }
+  while (imageCache.size >= imageCacheMaxItems || imageCacheBytes + size > imageCacheMaxBytes) {
+    const oldestKey = imageCache.keys().next().value
+    if (oldestKey === undefined) break
+    imageCacheBytes -= imageCache.get(oldestKey).size
+    imageCache.delete(oldestKey)
+  }
+  imageCache.set(url, { buffer, size, expiresAt: Date.now() + imageCacheTtlMs })
+  imageCacheBytes += size
+}
+
+async function fetchImageBuffer (url, signal) {
+  const cached = getCachedBuffer(url)
+  if (cached) return cached
+  const reqConfig = {
+    responseType: 'arraybuffer',
+    timeout: 5000,
+    maxContentLength: 16 * 1024 * 1024,
+    signal,
+    ...getProxyAgents()
+  }
+  try {
+    const data = (await axios.get(url, reqConfig)).data
+    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
+    setCachedBuffer(url, buffer)
+    return buffer
+  } catch (error) {
+    if (!signal?.aborted && url.startsWith('https://shared.akamai.steamstatic.com/')) {
+      const backup = url.replace('shared.akamai.steamstatic.com', 'shared.fastly.steamstatic.com')
+      const data = (await axios.get(backup, reqConfig)).data
+      const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
+      setCachedBuffer(url, buffer)
+      return buffer
+    }
+    throw error
+  }
+}
+
 /**
  * 加载图片
  * @param {any} source
@@ -33,7 +99,7 @@ const renderTimes = new WeakMap()
 export const loadImage = async (source, options = {}, signal) => {
   try {
     if (source?.startsWith?.('http')) {
-      const buffer = (await axios.get(source, { responseType: 'arraybuffer', timeout: 5000, signal })).data
+      const buffer = await fetchImageBuffer(source, signal)
       return await canvasPKG.loadImage(buffer, options)
     } else {
       return await canvasPKG.loadImage(source, options)

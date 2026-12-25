@@ -98,10 +98,10 @@ const rule = {
       group: true,
       tips: true
     },
-    fnc: async e => {
+    fnc: async e => group.runSingleFlight(`wishlistDeals:${e.group_id}`, async () => {
       const result = await deals.sharedWishlist(e.self_id, e.group_id)
       return deals.renderWishlistDeals('群友共同愿望单优惠', result)
-    }
+    })
   },
   dealSubscription: {
     reg: App.getReg('(开启|关闭)(喜加一|共同愿望单优惠)推送'),
