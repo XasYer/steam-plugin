@@ -344,3 +344,25 @@ export async function remotestorageapp (cookie, appid) {
     }
   })
 }
+
+/**
+ * 获取 JSON 格式的商店玩家评测
+ * @param {string|number} appid
+ * @param {'all'|'positive'|'negative'} reviewType
+ * @param {number} count
+ */
+export async function reviewData (appid, reviewType = 'all', count = 20) {
+  return utils.request.get(`appreviews/${appid}`, {
+    baseURL: getBaseURL(),
+    maxRedirects: 0,
+    params: {
+      json: 1,
+      cursor: '*',
+      filter: 'all',
+      review_type: reviewType,
+      purchase_type: 'all',
+      language: 'schinese',
+      num_per_page: count
+    }
+  })
+}

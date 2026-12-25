@@ -213,6 +213,18 @@ export const helpList = [
       {
         title: '#steam成就排行 游戏名',
         desc: '按群友游戏成就完成率排行'
+      },
+      {
+        title: '#steam猜游戏',
+        desc: '可选猜截图|差评|价格|在线人数|群友游戏'
+      },
+      {
+        title: '#steam答题 答案',
+        desc: '参与群内猜游戏，支持#steam猜题提示/结束'
+      },
+      {
+        title: '#steam答题排行',
+        desc: '查看本群今日答题积分排行榜'
       }
     ]
   },
