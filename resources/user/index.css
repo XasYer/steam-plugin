@@ -1,230 +1,206 @@
-.container {
-  width: 475px;
+@font-face {
+  font-family: MiSans;
+  font-weight: 700;
+  src: url('../common/font/MiSans-Bold.ttf');
 }
-nobr {
-  font-size: 12px;
-  background: #000;
-  color: #d3bc8e;
-  display: inline-block;
-  padding: 1px 2px;
-  border-radius: 3px;
-  margin: 0 1px;
+
+body, #container {
+  width: 600px;
 }
-.uid-list .game-cont {
-  background: rgba(255, 255, 255, 0.65);
-  margin: 0 0 10px;
-  border-radius: 10px;
-  overflow: hidden;
+
+#container {
+  background: linear-gradient(160deg, #152f32, #162325 55%, #242526);
+  color: #fcf5e9;
+  padding: 24px 26px 14px;
 }
-.uid-list .game-cont .game-title {
-  font-size: 16px;
-  background: rgba(255, 255, 255, 0.8);
-  padding: 8px 15px 5px;
-}
-.uid-list .game-cont .game-title strong {
-  margin-right: 15px;
-}
-.uid-list .game-cont .game-title span {
-  font-size: 12px;
-  color: #666;
-  float: right;
-}
-.uid-list .game-cont .game-title nobr {
-  background: none;
-  font-size: 12px;
-  color: #3a2702;
-  display: inline-block;
-  padding: 1px 2px;
-  border-radius: 3px;
-  margin: 0 1px;
-}
-.uid-list .game-cont .cont-body {
-  background: none;
-  padding: 0;
-}
-.uid-list .game-ul {
-  padding: 8px;
-}
-.uid-list .game-idx {
-  height: 50px;
-  padding: 20px 0 10px;
-  margin-right: 5px;
-}
-.uid-list .game-idx span {
-  display: block;
-  width: 18px;
-  height: 22px;
-  border-radius: 6px;
-  background: #fff;
-  text-align: center;
-  font-size: 14px;
-  line-height: 22px;
-}
-.uid-list .game-bar {
-  height: 64px;
-  line-height: 30px;
-  margin: 0;
-  border-radius: 33px;
-  background: right top no-repeat #f0ece4;
-  background-size: auto 100%;
-  width: 400px;
-  position: relative;
-}
-.uid-list .game-inner {
+
+.brand-bar {
   display: flex;
-  background: linear-gradient(to right, rgba(240, 236, 228, 0.6), rgba(240, 236, 228, 0.6), rgba(240, 236, 228, 0), rgba(240, 236, 228, 0));
-  padding: 4px;
-  border-radius: 33px;
+  align-items: center;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
-.uid-list .game-inner .face {
-  width: 56px;
-  height: 56px;
-  border-radius: 30px;
-  box-shadow: 0 0 1px #000, 0 0 5px rgba(0, 0, 0, 0.5);
-  border: 2px solid #fff;
-  overflow: hidden;
-  background-size: cover;
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 700;
 }
-.uid-list .game-inner .face span {
-  display: block;
-  width: 64px;
-  height: 64px;
-  background-size: auto 100%;
-  background-repeat: no-repeat;
+
+.brand svg { width: 30px; height: 30px; }
+
+.brand-bar h1 {
+  margin: 0 14px;
+  padding-left: 14px;
+  border-left: 1px solid #73918d;
+  font-size: 19px;
+  color: #fcf5e9;
 }
-.uid-list .game-inner .info {
-  padding: 1px 10px;
-  line-height: 18px;
-  color: #414e64;
+
+.brand-bar b {
+  margin-left: auto;
+  font-size: 15px;
+  color: #ade6d2;
+}
+
+.game-ul {
   display: flex;
   flex-direction: column;
-  justify-content: space-around;
+  gap: 10px;
 }
-.uid-list .game-inner .info div.shadow {
-  position: relative;
-  -webkit-text-stroke: 2px #fff;
-}
-.uid-list .game-inner .info div.shadow span {
-  font-weight: normal;
-  display: block;
-  position: absolute;
-  -webkit-text-stroke: 0px #fff;
-  left: 0;
-  top: 0;
-}
-.uid-list .game-inner .info .uid-info {
-  height: 20px;
-  font-size: 24px;
+
+.game-li {
   display: flex;
-  margin-top: 0px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
-.uid-list .game-inner .info .uid-info .type {
-  width: 35px;
-  font-size: 12px;
-  font-weight: normal;
-  background: #4a5366;
-  height: 18px;
-  display: block;
+
+.game-li.active {
+  background: rgba(173, 230, 210, 0.09);
+  border-color: rgba(173, 230, 210, 0.45);
+}
+
+.game-idx {
+  width: 26px;
   text-align: center;
-  border-radius: 4px;
-  color: #fff;
-  transform: scale(0.9);
+  font-size: 15px;
+  font-weight: 700;
+  color: #ade6d2;
+  flex-shrink: 0;
 }
-.uid-list .game-inner .info .uid-info .type.ck {
-  background: #adff2f;
-  color: #3a2702;
-  font-weight: bold;
-  box-shadow: 0 0 3px 0 #000;
-  border-radius: 3px;
+
+.face {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #1d393d;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
 }
-.uid-list .game-inner .info .uid-info .type.reg {
-  background: #666;
-}
-.uid-list .game-inner .info .uid-info .uid {
-  font-weight: normal;
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
-  padding-right: 8px;
 }
-.uid-list .game-inner .info .detail {
-  font-size: 14px;
-  text-shadow: 0 0 2px #fff;
-  width: 275px;
+
+.info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uid-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uid-info .name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fffefa;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.uid-list .game-inner .info .detail .no-info {
-  color: #555;
-  font-size: 12px;
-  text-shadow: 0 0 1px #fff;
-}
-.uid-list .game-inner .info .push {
-  display: flex;
+
+.type, .active-tag {
   font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 6px;
+  flex-shrink: 0;
 }
-.uid-list .game-inner .info .push div {
-  margin-right: 5px;
-  box-shadow: 0 0 3px 0 #000;
-  border-radius: 3px;
-  padding: 0 3px;
+
+.type.ck {
+  background: #a4d007;
+  color: #132208;
 }
-.uid-list .game-inner .info .push .open {
-  background: #adff2f;
+
+.type.reg {
+  background: rgba(255, 255, 255, 0.14);
+  color: #d6e4e1;
 }
-.uid-list .game-inner .info .push .close {
-  background: #ff4d4d;
+
+.active-tag {
+  margin-left: auto;
+  background: #8ee0c3;
+  color: #0f241d;
 }
-.uid-list .game-inner:after {
-  display: block;
-  content: "";
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 2px solid #ece5d8;
-  opacity: 0;
-  box-shadow: 0 0 1px #000, 0 0 5px rgba(0, 0, 0, 0.5);
-  position: absolute;
-  right: 13px;
-  top: 12px;
+
+.uid {
+  font-size: 13px;
+  color: #9bb5b0;
 }
-.uid-list .game-li {
+
+.push {
   display: flex;
-  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
 }
-.uid-list .game-li:last-child {
-  margin-bottom: 0;
+
+.push span {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
 }
-.uid-list .game-li.active .game-bar {
-  box-shadow: 0 0 1px 1px #fff, 0 0 5px 2px #d3bc8e;
+
+.push .open {
+  background: rgba(142, 224, 195, 0.22);
+  color: #b2f5db;
+  border: 1px solid rgba(142, 224, 195, 0.35);
 }
-.uid-list .game-li.active .game-inner:after {
-  opacity: 1;
-  background: url('./check.webp') center center no-repeat #4a5366;
-  background-size: 70% auto;
+
+.push .close {
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a8a6;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
-.uid-list .game-li.active .game-idx span {
-  background: #d3bc8e;
-  color: #3a2702;
-  box-shadow: 0 0 1px 1px #fff, 0 0 5px 2px #d3bc8e;
-}
+
 .tips {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 12px 14px;
   border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border-left: 3px solid #ade6d2;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   font-size: 12px;
-  padding: 8px 12px 8px 24px;
-  color: #fff;
-  margin-bottom: 10px;
-  background: rgba(0, 0, 0, 0.4);
+  color: #c2d6d2;
 }
-.tips li {
-  padding: 2px 0;
-}
+
 .tips nobr {
-  font-size: 12px;
-  background: #000;
-  color: #d3bc8e;
   display: inline-block;
-  padding: 1px 2px;
-  border-radius: 3px;
-  margin: 0 1px;
+  padding: 1px 6px;
+  margin-right: 4px;
+  border-radius: 5px;
+  background: rgba(173, 230, 210, 0.14);
+  color: #ade6d2;
+  font-weight: 700;
 }
-/*# sourceMappingURL=uid-list.css.map */
+
+.copyright {
+  margin: 18px 0 0;
+  border-top: 1px solid #ffffff26;
+  padding-top: 10px;
+  text-shadow: none;
+  font-size: 12px;
+}
+
+.copyright, .copyright .version { color: #94a8a6; }
