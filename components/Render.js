@@ -54,6 +54,28 @@ const Render = {
     if (path === 'push/index') {
       data.layout = pushLayout(params.card, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
+    } else if (path === 'report/index') {
+      const sections = await Promise.all((params.sections || []).map(async section => {
+        const items = section.items || []
+        const prepared = section.layout === 'rows'
+          ? items.map(item => ({
+            ...item,
+            image: item.noImg ? '' : (item.image || (item.appid ? utils.steam.getHeaderImgUrlByAppid(item.appid) : '')),
+            fallback: item.appid ? utils.steam.getHeaderImgUrlByAppid(item.appid) : ''
+          }))
+          : (await prepareGames(items, params.schinese)).map(item => ({
+            ...item,
+            fallback: item.appid ? utils.steam.getHeaderImgUrlByAppid(item.appid) : ''
+          }))
+        return { ...section, items: prepared }
+      }))
+      const maxCards = Math.max(0, ...sections.filter(s => s.layout !== 'rows').map(s => s.items.length))
+      const columns = maxCards ? Math.min(3, columnCount(maxCards)) : Math.min(3, Math.max(2, Math.trunc(Config.other.itemLength) || 3))
+      const reportData = { ...params, sections }
+      if (Config.other.renderType == 2) return canvas.report.render(reportData, columns)
+      data.sections = sections
+      data.columns = columns
+      data.width = columns * 260 + 45
     } else if (path === 'inventory/gallery') {
       const games = await prepareGames(params.games, true)
       const columns = columnCount(games.length)

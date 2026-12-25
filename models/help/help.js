@@ -44,6 +44,10 @@ export const helpList = [
         desc: '查看steam库存图片版本'
       },
       {
+        title: '#steam游戏库体检',
+        desc: '查看游戏库吃灰、偏好标签、成就和参考价值'
+      },
+      {
         title: '#steam最近游玩',
         desc: '查看steam最近游玩'
       },
@@ -193,6 +197,22 @@ export const helpList = [
       {
         title: '#steam降价推送列表',
         desc: '查看降价推送列表以及现在的价格'
+      },
+      {
+        title: '#steam共同游戏',
+        desc: '查看群友共同拥有的游戏，可@群友比较'
+      },
+      {
+        title: '#steam开黑推荐',
+        desc: '按在线人数推荐群友共同联机游戏'
+      },
+      {
+        title: '#steam谁有 游戏名',
+        desc: '查看拥有该游戏的群友和游玩时长'
+      },
+      {
+        title: '#steam成就排行 游戏名',
+        desc: '按群友游戏成就完成率排行'
       }
     ]
   },

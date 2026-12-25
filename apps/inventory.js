@@ -1,4 +1,4 @@
-import { utils, api } from '#models'
+import { utils, api, group } from '#models'
 import { Render, App, Config } from '#components'
 import _ from 'lodash'
 
@@ -54,6 +54,14 @@ const rule = {
         limit
       })
     }
+  },
+  libraryReport: {
+    reg: App.getReg('(?:游戏库体检|游戏库报告|吃灰报告)\\s*(\\d*)'),
+    cfg: {
+      tips: true,
+      steamId: true
+    },
+    fnc: async (e, { steamId, uid }) => group.buildLibraryReport(e, steamId, uid)
   },
   recently: {
     reg: App.getReg('(?:(?:最近|近期)(?:游?玩|运行|启动))\\s*(\\d*)'),
