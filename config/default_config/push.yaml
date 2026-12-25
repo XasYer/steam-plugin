@@ -164,3 +164,9 @@ blackGroupList:
 
 # 推送白名单群
 whiteGroupList: []
+
+# 史低、目标价格、喜加一及共同愿望单优惠检查间隔；支持 cron 或分钟数，留空关闭
+communityDealTime: 0 0 */3 * * *
+
+# 群报告每日库存快照及周期播报时间（每周日和每月最后一天）；留空关闭
+communityReportTime: 0 0 21 * * *

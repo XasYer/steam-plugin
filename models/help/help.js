@@ -3,6 +3,14 @@ export const helpList = [
     group: '需要绑定steamid或好友码后才能使用',
     list: [
       {
+        title: '#steam新手引导',
+        desc: '折叠转发完整的新手上路与隐私设置指南'
+      },
+      {
+        title: '#steam绑定帮助',
+        desc: '查看好友码、主页链接和隐私公开教程'
+      },
+      {
         title: '#steam',
         desc: '查看已绑定的steamId'
       },
@@ -12,7 +20,7 @@ export const helpList = [
       },
       {
         title: '#steam绑定',
-        desc: '绑定steamid或好友码'
+        desc: '支持好友码、SteamID 或个人主页链接，#steam绑定帮助 看教程'
       },
       {
         title: '#steam解除绑定',
@@ -42,6 +50,10 @@ export const helpList = [
       {
         title: '#steam库存图片',
         desc: '查看steam库存图片版本'
+      },
+      {
+        title: '#steam游戏库体检',
+        desc: '查看游戏库吃灰、偏好标签、成就和参考价值'
       },
       {
         title: '#steam最近游玩',
@@ -193,6 +205,42 @@ export const helpList = [
       {
         title: '#steam降价推送列表',
         desc: '查看降价推送列表以及现在的价格'
+      },
+      {
+        title: '#steam共同游戏',
+        desc: '查看群友共同拥有的游戏，可@群友比较'
+      },
+      {
+        title: '#steam开黑推荐',
+        desc: '按在线人数推荐群友共同联机游戏'
+      },
+      {
+        title: '#steam谁有 游戏名',
+        desc: '查看拥有该游戏的群友和游玩时长'
+      },
+      {
+        title: '#steam成就排行 游戏名',
+        desc: '按群友游戏成就完成率排行'
+      },
+      {
+        title: '#steam猜游戏',
+        desc: '可选猜截图|差评|价格|在线人数|群友游戏'
+      },
+      {
+        title: '#steam答题 答案',
+        desc: '参与群内猜游戏，支持#steam猜题提示/结束'
+      },
+      {
+        title: '#steam答题排行',
+        desc: '查看本群今日答题积分排行榜'
+      },
+      {
+        title: '#steam群周报',
+        desc: '查看最近7天群友游玩与库存变化报告，支持#steam群月报'
+      },
+      {
+        title: '#steam开启群报告推送',
+        desc: '管理员开启或关闭每日快照采集与周期报告推送'
       }
     ]
   },
@@ -262,6 +310,39 @@ export const helpList = [
     ]
   },
   {
+    group: 'Steam 优惠助手',
+    list: [
+      {
+        title: '#steam喜加一',
+        desc: '查看限时免费游戏与 Steam Key 赠送'
+      },
+      {
+        title: '#steam史低 游戏名',
+        desc: '查询 ITAD 历史低价及本地观测最低价'
+      },
+      {
+        title: '#steam订阅价格 30 游戏名',
+        desc: '管理员订阅目标价格提醒，支持取消订阅'
+      },
+      {
+        title: '#steam订阅史低 游戏名',
+        desc: '管理员订阅史低提醒，支持取消订阅'
+      },
+      {
+        title: '#steam共同愿望单优惠',
+        desc: '查看至少两位群友愿望单中的折扣游戏'
+      },
+      {
+        title: '#steam开启喜加一推送',
+        desc: '管理员开启/关闭喜加一或共同愿望单优惠推送'
+      },
+      {
+        title: '#steam优惠订阅列表',
+        desc: '查看本群当前的优惠订阅项'
+      }
+    ]
+  },
+  {
     group: '主人功能',
     auth: 'master',
     list: [
@@ -272,6 +353,10 @@ export const helpList = [
       {
         title: '#steam主动推送',
         desc: '主动触发推送流程'
+      },
+      {
+        title: '#steamKey状态',
+        desc: '查看多 API Key 脱敏负载、冷却与动态并发状态'
       },
       {
         title: '#steam清除退群用户数据',

@@ -10,7 +10,7 @@ const appInfo = {
 
 const rule = {
   urlGameInfo: {
-    reg: /store.steampowered.com\/(?:agecheck\/)?(app|sub|bundle)\/(\d+)\//,
+    reg: /store\.steampowered\.com\/(?:agecheck\/)?(app|sub|bundle)\/(\d+)\/?/,
     fnc: async e => {
       const [, type, appid] = rule.urlGameInfo.reg.exec(e.msg)
       const typeMap = {
@@ -30,23 +30,29 @@ const rule = {
         return false
       }
       const info = infoMap[appid]
-      // eslint-disable-next-line no-template-curly-in-string
-      const header = utils.steam.getStaticUrl(info.assets.asset_url_format.replace('${FILENAME}', info.assets.header))
-      const msg = [segment.image(header)]
+      const msg = []
+      if (info.assets?.asset_url_format && info.assets?.header) {
+        // eslint-disable-next-line no-template-curly-in-string
+        const header = utils.steam.getStaticUrl(info.assets.asset_url_format.replace('${FILENAME}', info.assets.header))
+        msg.push(segment.image(header))
+      }
       switch (type) {
         case 'app': {
-          const tagsCN = await api.IStoreService.GetLocalizedNameForTags(info.tagids).catch(() => [])
+          const tagsCN = info.tagids?.length ? await api.IStoreService.GetLocalizedNameForTags(info.tagids).catch(() => []) : []
+          const summary = info.reviews?.summary_filtered
+          const reviewText = summary
+            ? `${summary.review_score_label} (${summary.review_count}篇评测中有${summary.percent_positive}%为好评)`
+            : '暂无评测'
+          const releaseDate = info.release?.steam_release_date
+            ? moment.unix(info.release.steam_release_date).format('YYYY-MM-DD')
+            : (info.release?.custom_release_date_message || '未知')
           msg.push([
             `appid: ${appid}`,
             `游戏名称: ${info.name}`,
-            `游戏简介: ${info.basic_info.short_description}`,
-            `全部评测: ${info.reviews.summary_filtered.review_score_label} (${info.reviews.summary_filtered.review_count}篇评测中有${info.reviews.summary_filtered.percent_positive}%为好评)`,
-            `发行日期: ${
-            info.release.steam_release_date
-            ? moment.unix(info.release.steam_release_date).format('YYYY-MM-DD')
-            : info.release.custom_release_date_message
-            }`,
-            `玩家标签: ${tagsCN.map(i => i.name).join(',')}`,
+            `游戏简介: ${info.basic_info?.short_description || '暂无简介'}`,
+            `全部评测: ${reviewText}`,
+            `发行日期: ${releaseDate}`,
+            `玩家标签: ${tagsCN.map(i => i.name).join(',') || '暂无'}`,
             `游戏价格: ${getPrice(info)}`
           ].join('\n'))
           break
@@ -56,7 +62,7 @@ const rule = {
             `${type === 'sub' ? '礼包' : '捆绑包'}名称: ${info.name}`,
             `${type === 'sub' ? '礼包' : '捆绑包'}价格: ${getPrice(info)}`,
             '包含游戏:',
-            ...info.included_items.included_apps.map(i => `${i.name}: ${getPrice(i)}`)
+            ...(info.included_items?.included_apps || []).map(i => `${i.name}: ${getPrice(i)}`)
           ].join('\n'))
           break
       }
@@ -141,7 +147,7 @@ function getPrice (info) {
     } else {
       price = info.best_purchase_option.formatted_final_price
     }
-  } else if (info.release.is_coming_soon) {
+  } else if (info.release?.is_coming_soon) {
     price = '暂未发售'
   } else {
     price = '未知'

@@ -2,16 +2,52 @@
 
 {{block 'css'}}
 <link rel="stylesheet" type="text/css" href="{{pluResPath}}review/recommended.css" />
+<style>
+  #container {
+    background: linear-gradient(160deg, #152f32, #162325 55%, #242526);
+    color: #fcf5e9;
+    padding: 24px 28px 14px;
+  }
+  .review-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .review-head img {
+    width: 240px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .review-meta h2 {
+    font-size: 22px;
+    color: #fcf5e9;
+    margin: 0 0 6px;
+  }
+  .review-meta span {
+    font-size: 14px;
+    color: #ade6d2;
+  }
+  .copyright {
+    margin: 20px 0 0;
+    border-top: 1px solid #ffffff26;
+    padding-top: 10px;
+    text-shadow: none;
+    font-size: 12px;
+  }
+  .copyright, .copyright .version { color: #94a8a6; }
+</style>
 {{/block}}
 
 {{block 'main'}}
-
-<div class="game_review_summary positive">
-	<img src="https://steamcdn-a.akamaihd.net/steam/apps/{{appid}}/header.jpg" style="width: 300px;"
-		alt="{{name}}没有找到图片">
-	<div>
-		{{state}} {{honor ? `(${honor})` : ''}}
-	</div>
+<div class="review-head">
+  <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{{appid}}/header.jpg" alt="{{name}}没有找到图片">
+  <div class="review-meta">
+    <h2>Steam 玩家评测</h2>
+    <span>{{state}} {{honor ? `(${honor})` : ''}} · AppID {{appid}}</span>
+  </div>
 </div>
 {{@ review}}
 {{/block}}

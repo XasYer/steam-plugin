@@ -2,14 +2,18 @@ import { utils } from '#models'
 import { Config } from '#components'
 import moment from 'moment'
 
+const storeDefaultURL = 'https://store.steampowered.com'
+
 export function getBaseURL () {
-  const url = 'https://store.steampowered.com'
-  if (Config.steam.commonProxy) {
-    return Config.steam.commonProxy.replace('{{url}}', url)
-  } else if (Config.steam.storeProxy) {
-    return Config.steam.storeProxy?.replace(/\/$/, '')
-  } else {
-    return url
+  return utils.request.getBaseURL(storeDefaultURL, 'storeProxy')
+}
+
+function storeOptions (extra = {}) {
+  return {
+    baseURL: getBaseURL(),
+    defaultBaseURL: storeDefaultURL,
+    proxyField: 'storeProxy',
+    ...extra
   }
 }
 
@@ -106,10 +110,11 @@ export function getBaseURL () {
 */
 export async function appdetails (appid) {
   return utils.request.get('api/appdetails', {
-    baseURL: getBaseURL(),
-    params: {
-      appids: appid
-    }
+    ...storeOptions({
+      params: {
+        appids: appid
+      }
+    })
   }).then(res => res?.[appid]?.data || {})
 }
 
@@ -120,13 +125,14 @@ export async function appdetails (appid) {
 */
 export async function search (name) {
   return utils.request.get('search/suggest', {
-    baseURL: getBaseURL(),
-    params: {
-      term: name,
-      f: 'games',
-      realm: 1
-    },
-    responseType: 'text'
+    ...storeOptions({
+      params: {
+        term: name,
+        f: 'games',
+        realm: 1
+      },
+      responseType: 'text'
+    })
   }).then(res => res.replace?.(/\n/g, ''))
 }
 
@@ -177,9 +183,7 @@ export async function search (name) {
 * }>}
 */
 export async function featuredcategories () {
-  return utils.request.get('api/featuredcategories', {
-    baseURL: getBaseURL()
-  })
+  return utils.request.get('api/featuredcategories', storeOptions())
 }
 
 /**
@@ -204,9 +208,7 @@ export async function featuredcategories () {
 * }[]>}
 */
 export async function featured () {
-  return utils.request.get('api/featured', {
-    baseURL: getBaseURL()
-  }).then(res => res.featured_win || [])
+  return utils.request.get('api/featured', storeOptions()).then(res => res.featured_win || [])
 }
 
 /**
@@ -227,11 +229,12 @@ export async function featured () {
 */
 export async function appreviews (appid, count = 30, recent = false) {
   return utils.request.get(`appreviews/${appid}`, {
-    baseURL: getBaseURL(),
-    params: {
-      filter: recent ? 'recent' : 'all',
-      num_per_page: count
-    }
+    ...storeOptions({
+      params: {
+        filter: recent ? 'recent' : 'all',
+        num_per_page: count
+      }
+    })
   })
 }
 
@@ -342,5 +345,28 @@ export async function remotestorageapp (cookie, appid) {
     headers: {
       Cookie: cookie
     }
+  })
+}
+
+/**
+ * 获取 JSON 格式的商店玩家评测
+ * @param {string|number} appid
+ * @param {'all'|'positive'|'negative'} reviewType
+ * @param {number} count
+ */
+export async function reviewData (appid, reviewType = 'all', count = 20) {
+  return utils.request.get(`appreviews/${appid}`, {
+    ...storeOptions({
+      maxRedirects: 0,
+      params: {
+        json: 1,
+        cursor: '*',
+        filter: 'all',
+        review_type: reviewType,
+        purchase_type: 'all',
+        language: 'schinese',
+        num_per_page: count
+      }
+    })
   })
 }

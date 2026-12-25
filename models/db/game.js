@@ -32,13 +32,14 @@ export const table = sequelize.define('game', {
     defaultValue: false
   }
 }, {
-  freezeTableName: true
+  freezeTableName: true,
+  indexes: [{ fields: ['appid'] }]
 })
 
 await table.sync()
 
 /**
- * 添加游戏信息
+ * 添加或更新游戏信息（避免并发写入重复 appid）
  * @param {GameColumns[]} games
  */
 export async function add (games) {
@@ -49,7 +50,21 @@ export async function add (games) {
       games = [games]
     }
   }
-  return (await table.bulkCreate(games.map(i => ({ ...i, appid: String(i.appid) })))).map(i => i.dataValues)
+  const normalized = _.uniqBy(games.map(i => ({ ...i, appid: String(i.appid) })), 'appid')
+  if (!normalized.length) return []
+  const existing = await table.findAll({
+    where: { appid: { [Op.in]: normalized.map(i => i.appid) } },
+    attributes: ['appid'],
+    raw: true
+  })
+  const known = new Set(existing.map(i => i.appid))
+  const toInsert = normalized.filter(i => !known.has(i.appid))
+  const toUpdate = normalized.filter(i => known.has(i.appid))
+  const inserted = toInsert.length ? (await table.bulkCreate(toInsert)).map(i => i.dataValues) : []
+  for (const item of toUpdate) {
+    await table.update(item, { where: { appid: item.appid } })
+  }
+  return [...inserted, ...toUpdate]
 }
 
 /**
@@ -80,12 +95,6 @@ export async function get (appids) {
  */
 export async function set (appid, info = {}) {
   appid = String(appid)
-  const item = await table.findOne({
-    where: {
-      appid
-    }
-  })
-  if (!item) return false
-  await item.update(info)
-  return true
+  const [count] = await table.update(info, { where: { appid } })
+  return count > 0
 }

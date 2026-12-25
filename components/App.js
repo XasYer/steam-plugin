@@ -36,19 +36,19 @@ export default class App {
 
   static reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
     if (Version.BotName === 'Karin') {
-      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(() => {})
+      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(error => logger.error('Steam 回复消息失败', error.status || error.code || error.message))
     } else {
       return e.reply(msg, options.quote, { at: options.at }).then(res => {
         if (options.recallMsg) {
           setTimeout(() => {
             if (e.group?.recallMsg) {
-              e.group.recallMsg(res.message_id)?.catch?.(() => {})
+              e.group.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error.status || error.code || error.message))
             } else if (e.friend?.recallMsg) {
-              e.friend.recallMsg(res.message_id)?.catch?.(() => {})
+              e.friend.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error.status || error.code || error.message))
             }
           }, options.recallMsg * 1000)
         }
-      }).catch(() => {})
+      }).catch(error => logger.error('Steam 回复消息失败', error.status || error.code || error.message))
     }
   }
 
@@ -99,7 +99,12 @@ export default class App {
       })
       cls.prototype[name] = async (e) => {
         if (cfg.apiKey !== false && !Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
-          await App.reply(e, '没有配置apiKey不能调用Steam Web API哦\n先到https://steamcommunity.com/dev/apikey 申请一下apiKey\n然后使用 #steam添加apiKey + 申请到的apiKey\n之后再使用吧', { at: false })
+          await App.reply(e, [
+            '还没有配置 Steam Web API Key，暂时无法调用 Steam 接口哦~',
+            '1. 前往 https://steamcommunity.com/dev/apikey 申请 Key',
+            '2. 建议私聊 Bot 发送：#steam添加apiKey 你的Key（支持添加多个 Key 自动负载均衡）',
+            '注：#steam喜加一、#steam史低、#steam新手引导 无需 API Key 即可直接使用'
+          ].join('\n'), { at: false })
           return true
         }
         const key = `${name}:${e.user_id}`
@@ -190,21 +195,29 @@ export default class App {
           } else {
             logger.error(error)
           }
-          let message = error.message
+          let message = String(error.message || '')
           const keyMap = [
+            { key: 'proxy', title: '代理' },
             { key: 'apiProxy', title: 'api反代' },
             { key: 'storeProxy', title: 'store反代' },
             { key: 'commonProxy', title: '通用反代' },
             { key: 'communityProxy', title: '社区反代' }
           ]
           for (const i of keyMap) {
-            const url = Config.steam[i.key]
-            if (url && error.message) {
+            for (const url of utils.request.parseProxyList(Config.steam[i.key])) {
+              if (!message) break
+              message = message.replaceAll(url, `${i.title}地址`)
               try {
-                const { host } = new URL(url)
-                message = message.replace(host, `${i.title}地址`)
-              } catch (error) { /* ignore */ }
+                const parsed = new URL(url)
+                if (parsed.username) message = message.replaceAll(parsed.username, '***')
+                if (parsed.password) message = message.replaceAll(parsed.password, '***')
+                if (parsed.host) message = message.replaceAll(parsed.host, `${i.title}地址`)
+              } catch { /* ignore */ }
             }
+          }
+          const secrets = [...(Config.steam.apiKey || []), Config.other.itadApiKey].filter(Boolean)
+          for (const secret of secrets) {
+            if (message) message = message.replaceAll(String(secret), '***')
           }
           App.reply(e, `出错辣! ${message}`, { quote: true })
           res = true

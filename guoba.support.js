@@ -1,6 +1,6 @@
 import lodash from 'lodash'
 import { Config } from '#components'
-import { setting } from '#models'
+import { setting, task } from '#models'
 
 export function supportGuoba () {
   return {
@@ -26,12 +26,16 @@ export function supportGuoba () {
         return data
       },
       setConfigData (data, { Result }) {
-        const config = Config.getCfg()
-
+        let pushChanged = false
         for (const key in data) {
           const split = key.split('.')
-          if (lodash.isEqual(config[split[1]], data[key])) continue
+          const current = Config.getDefOrConfig(split[0])
+          if (lodash.isEqual(current[split[1]], data[key])) continue
           Config.modify(split[0], split[1], data[key])
+          if (split[0] === 'push') pushChanged = true
+        }
+        if (pushChanged && !Config.other.watchFile) {
+          task.startTask()
         }
         return Result.ok({}, '𝑪𝒊𝒂𝒍𝒍𝒐～(∠・ω< )⌒★')
       }

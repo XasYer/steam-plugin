@@ -17,35 +17,40 @@ export const cfgSchema = {
         key: 'proxy',
         type: 'string',
         def: '',
-        desc: '用于加速访问'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '用于加速访问，支持英文逗号分隔多个节点自动轮询与故障切换'
       },
       commonProxy: {
         title: '通用反代',
         key: '通用反代',
         type: 'string',
         def: '',
-        desc: '通用反代 比如填写: https://example.com/{{url}} 则会替换 {{url}} 为实际请求的url'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '通用反代 如 https://example.com/{{url}}，支持逗号分隔多节点自动切换'
       },
       apiProxy: {
         title: 'api反代',
         key: 'api反代',
         type: 'string',
         def: '',
-        desc: '替换https://api.steampowered.com为自定义地址'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '替换 https://api.steampowered.com，支持逗号分隔多节点自动切换'
       },
       storeProxy: {
         title: 'store反代',
         key: 'store反代',
         type: 'string',
         def: '',
-        desc: '替换https://store.steampowered.com为自定义地址'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '替换 https://store.steampowered.com，支持逗号分隔多节点自动切换'
       },
       communityProxy: {
         title: '社区反代',
         key: '社区反代',
         type: 'string',
         def: '',
-        desc: '替换https://steamcommunity.com/为自定义地址'
+        input: v => /^(?:关闭|清空|删除|无|0)?$/.test(String(v || '').trim()) ? '' : String(v).trim(),
+        desc: '替换 https://steamcommunity.com/，支持逗号分隔多节点自动切换'
       },
       timeout: {
         title: '请求超时时间',
@@ -124,7 +129,7 @@ export const cfgSchema = {
         type: 'number',
         min: 1,
         def: 3,
-        input: (n) => Math.max(1, n * 1 || 99),
+        input: (n) => Math.max(1, n * 1 || 3),
         desc: 'roll游戏推荐的游戏数量'
       },
       statsCount: {
@@ -192,6 +197,18 @@ export const cfgSchema = {
         type: 'string',
         def: 'CN',
         desc: '设置默认地区代码,有些游戏有锁区,影响搜索,排行榜,价格格式等,常用:CN中国 US美国'
+      },
+      itadApiKey: {
+        title: 'ITAD API Key',
+        key: 'itadKey',
+        type: 'string',
+        secret: true,
+        def: '',
+        input: value => {
+          const text = String(value || '').trim()
+          return /^(?:关闭|清空|删除|无|0)?$/.test(text) ? '' : text
+        },
+        desc: '可选，用于查询 IsThereAnyDeal 所在地区 Steam 商店历史最低价'
       }
     }
   },
@@ -401,6 +418,28 @@ export const cfgSchema = {
         def: '0 5 12 * * ?',
         desc: '库存推送时间间隔 可以是cron 也可以是数字 单位分钟'
       },
+      communityDealTime: {
+        title: '优惠订阅检查间隔',
+        key: '优惠推送间隔',
+        type: 'string',
+        def: '0 0 */3 * * *',
+        input: value => {
+          const text = String(value || '').trim()
+          return /^(?:关闭|清空|禁用|0)$/.test(text) ? '' : (text || '0 0 */3 * * *')
+        },
+        desc: '喜加一、史低、目标价与共同愿望单优惠检查间隔，支持 cron 或分钟数，设为关闭可停用'
+      },
+      communityReportTime: {
+        title: '群报告采集时间',
+        key: '群报告时间',
+        type: 'string',
+        def: '0 0 21 * * *',
+        input: value => {
+          const text = String(value || '').trim()
+          return /^(?:关闭|清空|禁用|0)$/.test(text) ? '' : (text || '0 0 21 * * *')
+        },
+        desc: '每日群库存快照采集及周报/月报播报时间，支持 cron，设为关闭可停用'
+      },
       userInventoryChange: {
         title: '库存变化推送',
         key: '库存推送',
@@ -432,7 +471,7 @@ export const cfgSchema = {
         title: '愿望单变化推送',
         key: '愿望单推送',
         type: 'number',
-        def: false,
+        def: 0,
         desc: '是否开启愿望单推送 0关闭 1绑定acceseToken可开启 2所有人可开启 不能批量查询',
         input: (n) => {
           if (n >= 0 && n <= 2) {

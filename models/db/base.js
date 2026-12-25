@@ -15,6 +15,9 @@ const sequelize = new Sequelize({
 })
 
 await sequelize.authenticate()
+await sequelize.query('PRAGMA busy_timeout = 5000')
+await sequelize.query('PRAGMA journal_mode = WAL')
+await sequelize.query('PRAGMA synchronous = NORMAL')
 
 export {
   Op,

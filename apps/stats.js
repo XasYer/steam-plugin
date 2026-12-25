@@ -159,6 +159,50 @@ const rule = {
       const accessTokenCount = await db.token.count()
       return `绑定: ${steamIdCount}\n扫码: ${accessTokenCount}`
     }
+  },
+  keyStatus: {
+    reg: App.getReg('key状态'),
+    cfg: {
+      apiKey: false
+    },
+    fnc: async e => {
+      if (!e.isMaster) {
+        return '只有主人才可以查看 Key 状态哦~'
+      }
+      const status = await utils.request.getKeyStatus()
+      if (!status.total) {
+        return '当前还没有配置 Steam Web API Key 哦~'
+      }
+      const maxUses = Math.max(1, ...status.keys.map(item => item.uses))
+      const totalUses = _.sumBy(status.keys, 'uses')
+      return Render.render('report/index', {
+        title: 'Steam API Key 负载状态',
+        badge: `${status.healthy}/${status.total} 可用`,
+        summary: `统计日期：${status.day} · 今日累计 ${totalUses} 次`,
+        note: `当前动态并发度：${status.concurrency}`,
+        metrics: [
+          { label: 'Key 总数', value: `${status.total} 个`, sub: `健康 ${status.healthy} 个` },
+          { label: '429 冷却中', value: `${status.cooling} 个`, sub: status.cooling ? '已自动跳过并降档' : '全部状态正常' },
+          { label: '动态并发度', value: `${status.concurrency} 并发`, sub: `今日总调用 ${totalUses} 次` }
+        ],
+        sections: [{
+          title: '各 Key 实时负载',
+          desc: '已脱敏显示，优先分配给空闲与低用量 Key',
+          layout: 'rows',
+          items: status.keys.map((item, index) => ({
+            rank: String(index + 1).padStart(2, '0'),
+            name: item.mask,
+            detail: item.coolingSeconds
+              ? `429 冷却中（剩余 ${item.coolingSeconds} 秒）`
+              : `健康可用 · 当前在途 ${item.inFlight} 个请求`,
+            value: `${item.uses} 次`,
+            sub: item.coolingSeconds ? '已跳过' : '正常',
+            percent: Math.round(item.uses / maxUses * 100),
+            noImg: true
+          }))
+        }]
+      })
+    }
   }
 }
 

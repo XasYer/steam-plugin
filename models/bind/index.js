@@ -41,10 +41,13 @@ export async function getBindSteamIdsImg (bid, uid, gid, userBindSteamIdList = [
   try {
     (await api.IPlayerService.GetPlayerLinkDetails(userBindSteamIdList.map(i => i.steamId)))
       .forEach(i => {
-        const avatarhash = Buffer.from(i.public_data.sha_digest_avatar, 'base64').toString('hex')
+        if (!i?.public_data?.steamid) return
+        const avatarhash = i.public_data.sha_digest_avatar
+          ? Buffer.from(i.public_data.sha_digest_avatar, 'base64').toString('hex')
+          : ''
         userInfo[i.public_data.steamid] = {
           name: i.public_data.persona_name,
-          avatar: Config.other.steamAvatar ? `https://avatars.steamstatic.com/${avatarhash}_full.jpg` : ''
+          avatar: Config.other.steamAvatar && avatarhash ? `https://avatars.steamstatic.com/${avatarhash}_full.jpg` : ''
         }
       })
   } catch { }

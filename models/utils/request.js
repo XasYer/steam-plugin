@@ -13,27 +13,220 @@ const redis429Key = `${redisKey}:429key:`
 // key使用次数前缀
 const redisUseKey = `${redisKey}:useKey:`
 
+const cooldownMs = 10 * 60 * 1000
+const proxyCooldownMs = 2 * 60 * 1000
+const syncIntervalMs = 30 * 1000
+
+const agentCache = new Map()
+const proxyCooldownUntil = new Map()
+let proxyCursor = 0
+
+// 内存态负载跟踪：实时分散并发请求，避免多请求同时命中同一个 key，并消除每次请求的 N 次 Redis 串行查询。
+const inFlight = new Map()
+const cooldownUntil = new Map()
+const localUses = new Map()
+let usageDay = ''
+let lastSyncAt = 0
+let rrCursor = 0
+
+/** 兼容单字符串、数组及逗号/换行分隔的多节点代理配置。 */
+export function parseProxyList (value) {
+  if (!value) return []
+  const items = Array.isArray(value)
+    ? value
+    : String(value).split(/[\n,;，；]+/)
+  return [...new Set(items.map(item => String(item || '').trim()).filter(Boolean))]
+}
+
+function isProxyCooling (node, nowMs = Date.now()) {
+  const until = proxyCooldownUntil.get(node)
+  if (!until) return false
+  if (until <= nowMs) {
+    proxyCooldownUntil.delete(node)
+    return false
+  }
+  return true
+}
+
+function pickFromPool (nodes, tried = new Set()) {
+  const available = nodes.filter(node => !tried.has(node))
+  if (!available.length) return ''
+  const nowMs = Date.now()
+  const healthy = available.filter(node => !isProxyCooling(node, nowMs))
+  const pool = healthy.length ? healthy : available
+  const chosen = pool[proxyCursor % pool.length]
+  proxyCursor = (proxyCursor + 1) % 1000000
+  return chosen
+}
+
+/** 获取指定目标的候选反代地址列表（支持多节点轮询与故障切换）。 */
+export function getBaseURLCandidates (defaultUrl, proxyField) {
+  const candidates = []
+  for (const tpl of parseProxyList(Config.steam.commonProxy)) {
+    candidates.push(tpl.includes('{{url}}') ? tpl.replace('{{url}}', defaultUrl) : tpl.replace(/\/$/, ''))
+  }
+  if (proxyField) {
+    for (const url of parseProxyList(Config.steam[proxyField])) {
+      candidates.push(url.replace(/\/$/, ''))
+    }
+  }
+  return candidates.length ? [...new Set(candidates)] : [defaultUrl]
+}
+
+export function getBaseURL (defaultUrl, proxyField) {
+  return pickFromPool(getBaseURLCandidates(defaultUrl, proxyField)) || defaultUrl
+}
+
+/** 按代理地址缓存复用 Agent，支持多代理节点轮询与自动跳过冷却节点。 */
+export function getProxyAgents (explicitProxy) {
+  const proxy = explicitProxy !== undefined
+    ? explicitProxy
+    : pickFromPool(parseProxyList(Config.steam.proxy))
+  if (!proxy) return {}
+  if (agentCache.has(proxy)) return agentCache.get(proxy)
+  if (agentCache.size >= 32) {
+    const oldest = agentCache.keys().next().value
+    if (oldest !== undefined) agentCache.delete(oldest)
+  }
+  const agents = {
+    httpAgent: new HttpProxyAgent(proxy),
+    httpsAgent: new HttpsProxyAgent(proxy)
+  }
+  agentCache.set(proxy, agents)
+  return agents
+}
+
+function uniqueKeys (keys = Config.steam.apiKey) {
+  return [...new Set((keys || []).map(k => String(k || '').trim()).filter(Boolean))]
+}
+
+function isCooling (key, nowMs = Date.now()) {
+  const until = cooldownUntil.get(key)
+  if (!until) return false
+  if (until <= nowMs) {
+    cooldownUntil.delete(key)
+    return false
+  }
+  return true
+}
+
+/** 按当前可用 API Key 数量动态计算并发度；多 Key 自动提升吞吐，429 冷却时自动回落。 */
+export function getApiConcurrency ({ min = 4, perKey = 2, max = 16 } = {}) {
+  const keys = uniqueKeys()
+  const nowMs = Date.now()
+  const healthy = keys.filter(k => !isCooling(k, nowMs)).length
+  const effective = healthy || keys.length || 1
+  return Math.max(min, Math.min(max, effective * perKey))
+}
+
+/** 滑动窗口并发池：任意请求完成即立刻拉起下一项，避免分块等待慢尾请求。 */
+export async function mapConcurrent (items, concurrency, worker) {
+  const list = Array.isArray(items) ? items : [...items]
+  if (!list.length) return []
+  const limit = Math.max(1, Math.min(list.length, Math.trunc(concurrency) || 1))
+  const results = new Array(list.length)
+  let next = 0
+  async function run () {
+    while (next < list.length) {
+      const index = next++
+      results[index] = await worker(list[index], index)
+    }
+  }
+  await Promise.all(Array.from({ length: limit }, run))
+  return results
+}
+
+async function syncKeyStats (keys, day) {
+  const nowMs = Date.now()
+  if (usageDay !== day) {
+    localUses.clear()
+    usageDay = day
+    lastSyncAt = 0
+  }
+  const hasUnknown = keys.some(k => !localUses.has(k))
+  if (!hasUnknown && nowMs - lastSyncAt < syncIntervalMs) return
+  lastSyncAt = nowMs
+
+  try {
+    const readBatch = list => redis.mGet ? redis.mGet(list) : Promise.all(list.map(k => redis.get(k)))
+    const [useValues, coolValues] = await Promise.all([
+      readBatch(keys.map(k => `${redisUseKey}${day}:${k}`)),
+      readBatch(keys.map(k => `${redis429Key}${k}`))
+    ])
+    keys.forEach((k, i) => {
+      const remote = Number(useValues?.[i]) || 0
+      const current = localUses.get(k) || 0
+      localUses.set(k, Math.max(current, remote))
+      if (coolValues?.[i] && !isCooling(k, nowMs)) {
+        cooldownUntil.set(k, nowMs + 60 * 1000)
+      }
+    })
+  } catch { /* Redis 不可用时退化为纯内存均衡 */ }
+}
+
+async function acquireKey (keys, tried, day) {
+  const all = uniqueKeys(keys)
+  if (!all.length) return { key: '', total: 0 }
+  if (all.length === 1) {
+    const only = all[0]
+    if (tried.has(only)) return { key: '', total: 1 }
+    return { key: only, total: 1 }
+  }
+
+  await syncKeyStats(all, day)
+  const nowMs = Date.now()
+  const untried = all.filter(k => !tried.has(k))
+  if (!untried.length) return { key: '', total: all.length }
+
+  const healthy = untried.filter(k => !isCooling(k, nowMs))
+  const pool = healthy.length ? healthy : untried
+
+  // 优先级：当前并发数最少 -> 今日使用量最少 -> 轮询游标分散，杜绝并发同时扎堆单个 Key。
+  const start = rrCursor % pool.length
+  let chosen = pool[start]
+  let chosenFlight = inFlight.get(chosen) || 0
+  let chosenUses = localUses.get(chosen) || 0
+
+  for (let offset = 1; offset < pool.length; offset++) {
+    const candidate = pool[(start + offset) % pool.length]
+    const flight = inFlight.get(candidate) || 0
+    const uses = localUses.get(candidate) || 0
+    if (flight < chosenFlight || (flight === chosenFlight && uses < chosenUses)) {
+      chosen = candidate
+      chosenFlight = flight
+      chosenUses = uses
+    }
+  }
+  rrCursor = (rrCursor + 1) % 1000000
+  localUses.set(chosen, chosenUses + 1)
+  return { key: chosen, total: all.length }
+}
+
 /**
  * 通用请求方法
  * @param {string} url
  * @param {import('axios').AxiosRequestConfig} options
  * @returns {Promise<import('axios').AxiosResponse<any>>}
  */
-export default async function request (url, options = {}, retry = { count: 0, keys: Config.steam.apiKey }) {
-  const steamApi = (() => {
-    const url = 'https://api.steampowered.com'
-    if (Config.steam.commonProxy) {
-      return Config.steam.commonProxy.replace('{{url}}', url)
-    } else if (Config.steam.apiProxy) {
-      return Config.steam.apiProxy.replace(/\/$/, '')
-    } else {
-      return url
-    }
-  })()
-  // 最大重试次数
-  const maxRetry = Math.max(Math.ceil(Config.steam.apiKey.length * 1.5), 3)
+export default async function request (url, options = {}, retry = { count: 0, keys: Config.steam.apiKey, tried: new Set(), triedNodes: new Set(), triedProxies: new Set() }) {
+  const steamDefault = 'https://api.steampowered.com'
+  const targetDefault = options.defaultBaseURL || steamDefault
+  const proxyField = options.proxyField ?? (options.baseURL ? null : 'apiProxy')
+  const triedNodes = retry.triedNodes || new Set()
+  const triedProxies = retry.triedProxies || new Set()
 
-  const baseURL = options.baseURL ?? steamApi
+  const baseCandidates = options.baseURL && !options.proxyField
+    ? [options.baseURL]
+    : getBaseURLCandidates(targetDefault, proxyField)
+  const baseURL = pickFromPool(baseCandidates, triedNodes) || baseCandidates[0]
+
+  const proxyCandidates = parseProxyList(Config.steam.proxy)
+  const selectedProxy = proxyCandidates.length ? (pickFromPool(proxyCandidates, triedProxies) || proxyCandidates[0]) : ''
+  const { httpAgent, httpsAgent } = selectedProxy ? getProxyAgents(selectedProxy) : {}
+
+  const allKeys = uniqueKeys(retry.keys)
+  const tried = retry.tried || new Set()
+  const maxRetry = Math.min(Math.max(allKeys.length - 1, 0), 8)
   logger.info(`开始请求api: ${url}`)
 
   const now = moment().format('YYYY-MM-DD')
@@ -41,46 +234,109 @@ export default async function request (url, options = {}, retry = { count: 0, ke
 
   const start = Date.now()
   let key = ''
-  let keys = []
-  const needKeyFlag = baseURL === steamApi && !options.params?.access_token
+  const isSteamApi = targetDefault === steamDefault && (!options.baseURL || proxyField === 'apiProxy')
+  const needKeyFlag = isSteamApi && !options.params?.access_token
   if (needKeyFlag) {
-    let { retKeys, retKey } = await getKey(retry.keys)
-    key = retKey
-    keys = retKeys
-    if (retKeys.length > 1) {
+    const picked = await acquireKey(allKeys, tried, now)
+    key = picked.key
+    if (key && picked.total > 1) {
       logger.info(`获取请求的key: ${key.slice(0, 5)}...${key.slice(-5)}`)
     }
   }
-  return await axios.request({
-    url,
-    baseURL,
-    httpAgent: Config.steam.proxy ? new HttpProxyAgent(Config.steam.proxy) : undefined,
-    httpsAgent: Config.steam.proxy ? new HttpsProxyAgent(Config.steam.proxy) : undefined,
-    ...options,
-    params: {
-      key: key || undefined,
-      l: 'schinese',
-      cc: Config.other.countryCode,
-      language: 'schinese',
-      ...options.params
-    },
-    timeout: Config.steam.timeout * 1000
-  }).then(res => {
+
+  if (key) {
+    inFlight.set(key, (inFlight.get(key) || 0) + 1)
+  }
+
+  const reqOptions = { ...options }
+  delete reqOptions.proxyField
+  delete reqOptions.defaultBaseURL
+
+  try {
+    const res = await axios.request({
+      url,
+      httpAgent,
+      httpsAgent,
+      ...reqOptions,
+      baseURL,
+      params: {
+        key: key || undefined,
+        l: 'schinese',
+        cc: Config.other.countryCode,
+        language: 'schinese',
+        ...reqOptions.params
+      },
+      timeout: Config.steam.timeout * 1000
+    })
     logger.info(`请求api成功: ${url}, 耗时: ${Date.now() - start}ms`)
-    // 缓存使用的key
-    if (key) { incr(`${redisUseKey}${now}:${key}`, 7) }
+    if (key) incr(`${redisUseKey}${now}:${key}`, 7)
     return res.data
-  }).catch(err => {
-    if (err.status === 429 && keys.length > 1 && key && retry.count < maxRetry) {
-      // 十分钟内不使用相同的key
-      redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 })
-      retry.count++
-      retry.keys = keys.filter(k => k !== key)
-      logger.error(`请求api失败: ${url}, 状态码: ${err.status}, 更换apiKey开始重试第${retry.count}次`)
-      return request(url, options, retry)
+  } catch (err) {
+    const status = err.status ?? err.response?.status
+    if (status === 429 && key) {
+      cooldownUntil.set(key, Date.now() + cooldownMs)
+      redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 }).catch(() => {})
+      tried.add(key)
+      if (retry.count < maxRetry && allKeys.some(k => !tried.has(k))) {
+        const nextCount = retry.count + 1
+        logger.error(`请求api失败: ${url}, 状态码: ${status}, 更换apiKey开始重试第${nextCount}次`)
+        return request(url, options, { count: nextCount, keys: allKeys, tried, triedNodes, triedProxies })
+      }
+    }
+    // 网络错误、超时或反代 5xx 时，若配置了多个反代/代理节点则自动冷却故障节点并切换重试。
+    const nodeError = !status || status >= 500 || status === 429
+    if (nodeError && baseCandidates.length > 1) {
+      proxyCooldownUntil.set(baseURL, Date.now() + proxyCooldownMs)
+      triedNodes.add(baseURL)
+      if (baseCandidates.some(node => !triedNodes.has(node))) {
+        logger.warn(`反代节点请求失败 (${status || err.code || err.message})，切换备用反代节点重试: ${url}`)
+        return request(url, options, { count: retry.count, keys: allKeys, tried, triedNodes, triedProxies })
+      }
+    }
+    if (nodeError && selectedProxy && proxyCandidates.length > 1) {
+      proxyCooldownUntil.set(selectedProxy, Date.now() + proxyCooldownMs)
+      triedProxies.add(selectedProxy)
+      if (proxyCandidates.some(node => !triedProxies.has(node))) {
+        logger.warn(`代理节点请求失败 (${status || err.code || err.message})，切换备用代理重试: ${url}`)
+        return request(url, options, { count: retry.count, keys: allKeys, tried, triedNodes, triedProxies })
+      }
     }
     throw err
+  } finally {
+    if (key) {
+      const left = (inFlight.get(key) || 1) - 1
+      if (left <= 0) inFlight.delete(key)
+      else inFlight.set(key, left)
+    }
+  }
+}
+
+/** 获取脱敏后的多 API Key 负载与健康状态（绝不返回完整明文 Key）。 */
+export async function getKeyStatus () {
+  const keys = uniqueKeys()
+  const day = moment().format('YYYY-MM-DD')
+  if (keys.length) await syncKeyStats(keys, day)
+  const nowMs = Date.now()
+  const items = keys.map(key => {
+    const until = cooldownUntil.get(key) || 0
+    const coolingSeconds = until > nowMs ? Math.ceil((until - nowMs) / 1000) : 0
+    const mask = key.length > 10 ? `${key.slice(0, 4)}...${key.slice(-4)}` : `${key.slice(0, 2)}***`
+    return {
+      mask,
+      inFlight: inFlight.get(key) || 0,
+      uses: localUses.get(key) || 0,
+      coolingSeconds
+    }
   })
+  const healthy = items.filter(item => item.coolingSeconds === 0).length
+  return {
+    day,
+    total: items.length,
+    healthy,
+    cooling: items.length - healthy,
+    concurrency: getApiConcurrency(),
+    keys: items
+  }
 }
 
 /**
@@ -107,34 +363,6 @@ export async function post (url, options = {}) {
     ...options,
     method: 'POST'
   })
-}
-
-async function getKey (keys = Config.steam.apiKey) {
-  const retKeys = []
-  const now = moment().format('YYYY-MM-DD')
-  if (keys.length > 1) {
-    for (const key of keys) {
-      if (!await redis.exists(`${redis429Key}${key}`)) {
-        retKeys.push(key)
-      }
-    }
-    if (retKeys.length === 0) {
-      retKeys.push(keys[0])
-    }
-  } else {
-    retKeys.push(...keys)
-  }
-
-  if (retKeys.length <= 1) {
-    return { retKeys, retKey: retKeys[0] }
-  }
-
-  const keyNowUses = retKeys.map(k => `${redisUseKey}${now}:${k}`)
-  const keyUses = await redis.mGet(keyNowUses)
-  const count = Math.min(...keyUses.map(i => i || 0))
-  const keyIndex = keyUses.findIndex(k => Number(k) === count) || 0
-  const key = retKeys[keyIndex]
-  return { retKeys, retKey: key }
 }
 
 function incr (key, day = 3) {

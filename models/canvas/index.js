@@ -1,4 +1,6 @@
+export { hasCanvas } from './canvas.js'
 export * as push from './push.js'
 export * as gallery from './gallery.js'
+export * as report from './report.js'
 export * as info from './info.js'
 export * as inventory from './inventory.js'

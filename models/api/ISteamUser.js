@@ -22,19 +22,17 @@ import { utils } from '#models'
  */
 export async function GetPlayerSummaries (steamIds) {
   !Array.isArray(steamIds) && (steamIds = [steamIds])
-  const result = []
-  // 一次只能获取100个用户信息
-  for (const items of _.chunk(steamIds, 100)) {
+  // 一次只能获取100个用户信息，多 Key 时并发拉取各分片。
+  const chunks = _.chunk(steamIds, 100)
+  const batches = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async items => {
     const res = await utils.request.get('ISteamUser/GetPlayerSummaries/v2', {
       params: {
         steamIds: items.join(',')
       }
     })
-    if (res.response?.players?.length) {
-      result.push(...res.response.players)
-    }
-  }
-  return result
+    return res.response?.players || []
+  })
+  return batches.flat()
 }
 
 /**
@@ -84,14 +82,28 @@ export async function GetUserGroupList (steamid) {
  */
 export async function GetPlayerBans (steamIds) {
   !Array.isArray(steamIds) && (steamIds = [steamIds])
-  const result = []
-  for (const items of _.chunk(steamIds, 100)) {
+  const chunks = _.chunk(steamIds, 100)
+  const batches = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async items => {
     const res = await utils.request.get('ISteamUser/GetPlayerBans/v1', {
       params: {
         steamIds: items.join(',')
       }
     })
-    result.push(...res.players)
-  }
-  return result
+    return res.players || []
+  })
+  return batches.flat()
+}
+
+/**
+ * 将 Steam 个人主页自定义 URL（vanityurl）解析为 64 位 SteamID
+ * @param {string} vanityurl
+ * @returns {Promise<string|null>}
+ */
+export async function ResolveVanityURL (vanityurl) {
+  const res = await utils.request.get('ISteamUser/ResolveVanityURL/v1', {
+    params: {
+      vanityurl: String(vanityurl).trim()
+    }
+  })
+  return res.response?.success === 1 ? String(res.response.steamid) : null
 }

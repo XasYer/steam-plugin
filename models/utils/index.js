@@ -4,6 +4,7 @@ import moment from 'moment'
 import { join } from 'path'
 import { logger } from '#lib'
 import { Version } from '#components'
+import { getProxyAgents } from './request.js'
 
 export * as bot from './bot.js'
 export * as steam from './steam.js'
@@ -52,7 +53,10 @@ export async function getImgUrlBuffer (url, retry = 3) {
   for (let i = 0; i < retry; i++) {
     try {
       const buffer = await axios.get(url, {
-        responseType: 'arraybuffer'
+        responseType: 'arraybuffer',
+        timeout: 15000,
+        maxContentLength: 16 * 1024 * 1024,
+        ...getProxyAgents()
       }).then(res => res.data)
       if (Version.BotName === 'Karin') {
         return `base64://${buffer.toString('base64')}`
@@ -79,17 +83,24 @@ export async function saveImg (url, retry = 3) {
     try {
       let ext = ''
       const buffer = await axios.get(url, {
-        responseType: 'arraybuffer'
+        responseType: 'arraybuffer',
+        timeout: 15000,
+        maxContentLength: 16 * 1024 * 1024,
+        ...getProxyAgents()
       }).then(res => {
-        ext = res.headers['content-type']?.split('/')?.pop() || 'png'
+        const raw = res.headers['content-type']?.split(';')[0]?.split('/')?.pop() || ''
+        ext = raw.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
         return res.data
       })
-      const filename = `${Date.now()}.${ext}`
+      const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`
       const filepath = join(tempDir, filename)
       fs.writeFileSync(filepath, buffer)
-      setTimeout(() => {
-        fs.unlinkSync(filepath)
+      const timer = setTimeout(() => {
+        try {
+          fs.unlinkSync(filepath)
+        } catch { /* ignore */ }
       }, 1000 * 60 * 10) // 10分钟后删除
+      timer.unref?.()
       return filepath.replace(/\\/g, '/')
     } catch (error) {
       logger.error(`保存图片${url}失败, 第${i + 1}次重试\n${error.message}`)

@@ -1,11 +1,12 @@
 import moment from 'moment'
 import { api, db, utils } from '#models'
+import { logger } from '#lib'
 import { createTask } from './scheduler.js'
 import { pushTimedGames } from './gameUpdates.js'
 
 const redisKey = 'steam-plugin:user-wishlist-time:'
 
-export const { startTimer, callback } = createTask('愿望单推送', cfg => cfg.userWishlistChange && cfg.userWishlistTime, check)
+export const { startTimer, stopTimer, callback } = createTask('愿望单推送', cfg => cfg.userWishlistChange && cfg.userWishlistTime, check)
 
 async function check () {
   const subscriptions = await db.push.getAll({ wishlist: true })
@@ -18,7 +19,10 @@ async function getItems ({ steamId }) {
 }
 
 async function getGames (items) {
-  const info = await api.IStoreBrowseService.GetItems(items.map(item => item.appid), { include_assets: true })
+  const info = await api.IStoreBrowseService.GetItems(items.map(item => item.appid), { include_assets: true }).catch(error => {
+    logger.warn('获取愿望单游戏详情失败，回退显示 AppID', error.status || error.code || error.message)
+    return {}
+  })
   return items.map(({ appid, time }) => ({
     appid,
     time,

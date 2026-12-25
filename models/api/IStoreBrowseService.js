@@ -182,9 +182,11 @@ import { Config } from '#components'
  */
 export async function GetItems (appids, options = {}) {
   if (!Array.isArray(appids)) appids = [appids]
+  if (!appids.length) return {}
   const result = {}
-  // 受url长度限制, 大概三百多快四百就会到上限
-  for (const i of _.chunk(appids, 300)) {
+  // 受url长度限制, 大概三百多快四百就会到上限；多 Key 时并发拉取各分片。
+  const chunks = _.chunk(appids, 300)
+  const pages = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async i => {
     const data = {
       ids: i.map(appid => {
         if (typeof appid !== 'object') {
@@ -200,14 +202,15 @@ export async function GetItems (appids, options = {}) {
       },
       data_request: options
     }
-    await utils.request.get('IStoreBrowseService/GetItems/v1', {
+    const res = await utils.request.get('IStoreBrowseService/GetItems/v1', {
       params: {
         input_json: JSON.stringify(data)
       }
-    }).then(res => {
-      const data = res.response.store_items || []
-      Object.assign(result, _.keyBy(data, i => i.success === 1 ? i.id : 0))
     })
+    return res.response.store_items || []
+  })
+  for (const items of pages) {
+    Object.assign(result, _.keyBy(items, i => i.success === 1 ? i.id : 0))
   }
   return result
 }

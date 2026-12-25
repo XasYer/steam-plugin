@@ -76,10 +76,13 @@ class Config {
         }
         const value = merge(defaultConfig, config)
         if (isChange) {
-          fs.copyFileSync(`${pathDef}${file}`, `${path}${file}`)
+          const reader = new YamlReader(`${pathDef}${file}`)
+          reader.filePath = `${path}${file}`
           for (const key of saveKeys) {
-            this.modify(file.replace('.yaml', ''), key, key.split('.').reduce((obj, key) => obj[key], value))
+            reader.set(key, key.split('.').reduce((obj, k) => obj[k], value), false)
           }
+          reader.write()
+          delete this.config[`config.${file.replace('.yaml', '')}`]
         }
       }
       this.watch(`${path}${file}`, file.replace('.yaml', ''), 'config')
@@ -144,7 +147,9 @@ class Config {
    *  blackBotList: string[],
    *  whiteBotList: string[],
    *  blackGroupList: string[],
-   *  whiteGroupList: string[]
+   *  whiteGroupList: string[],
+   *  communityDealTime: number|string,
+   *  communityReportTime: number|string
    * }}
    */
   get push () {
@@ -166,7 +171,8 @@ class Config {
    *  priority: number,
    *  requireHashTag: boolean,
    *  watchFile: boolean,
-   *  countryCode: string
+   *  countryCode: string,
+   *  itadApiKey: string
    * }}
    */
   get other () {

@@ -19,7 +19,8 @@ export async function sendGames (target, kind, games) {
 
 // 正常时沿用原有时间戳。部分群发送失败时，额外保留这些订阅的上次成功时间。
 export async function pushTimedGames (subscriptions, prefix, kind, getItems, getGames) {
-  for (const [steamId, targets] of Object.entries(_.groupBy(subscriptions, 'steamId'))) {
+  const entries = Object.entries(_.groupBy(subscriptions, 'steamId'))
+  await utils.request.mapConcurrent(entries, utils.request.getApiConcurrency({ min: 2, perKey: 2, max: 12 }), async ([steamId, targets]) => {
     const key = prefix + steamId
     try {
       const raw = await redis.get(key)
@@ -28,10 +29,10 @@ export async function pushTimedGames (subscriptions, prefix, kind, getItems, get
       const since = target => progress.retry?.[target.id] ?? last
       const now = Math.floor(Date.now() / 1000)
       const items = await getItems(targets[0])
-      if (!items) continue
+      if (!items) return
       if (!last) {
         await redis.set(key, String(now))
-        continue
+        return
       }
       const earliest = Math.min(...targets.map(since))
       const additions = items.filter(item => item.time > earliest)
@@ -45,10 +46,10 @@ export async function pushTimedGames (subscriptions, prefix, kind, getItems, get
         }
       }
       const failed = Object.keys(retry).length
-      if (failed === targets.length) continue
+      if (failed === targets.length) return
       await redis.set(key, failed ? JSON.stringify({ time: now, retry }) : String(now))
     } catch (error) {
       logger.error(`Steam ${steamId} ${kind}检查失败`, error.message)
     }
-  }
+  })
 }

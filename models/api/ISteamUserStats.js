@@ -86,3 +86,19 @@ export async function GetUserStatsForGame (appid, steamid) {
     }
   }).then(res => res.playerstats || {})
 }
+
+/**
+ * 获取玩家公开的游戏成就及解锁时间
+ * @param {string} appid
+ * @param {string} steamid
+ * @returns {Promise<Array<{ apiname: string, name?: string, achieved: number, unlocktime: number }>>}
+ */
+export async function GetPlayerAchievements (appid, steamid) {
+  return utils.request.get('ISteamUserStats/GetPlayerAchievements/v1', {
+    params: {
+      appid,
+      steamid,
+      l: 'schinese'
+    }
+  }).then(res => res.playerstats?.success ? res.playerstats.achievements || [] : [])
+}

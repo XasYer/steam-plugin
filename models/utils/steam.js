@@ -11,14 +11,62 @@ const steamIdOffset = 76561197960265728n
  * @returns {string} steamID
  */
 export function getSteamId (id) {
-  if (!id) {
+  if (!id || !/^\d+$/.test(String(id))) {
     return false
   }
-  id = BigInt(id)
-  if (id < steamIdOffset) {
-    id = id + steamIdOffset
+  const value = BigInt(id)
+  if (value <= 0n) {
+    return false
   }
-  return id.toString()
+  const steamId = value < steamIdOffset ? value + steamIdOffset : value
+  if (steamId < steamIdOffset || steamId > 18446744073709551615n) {
+    return false
+  }
+  return steamId.toString()
+}
+
+/**
+ * 支持 64 位 SteamID、好友码、/profiles/<id> 及 /id/<vanity> 个人主页链接解析
+ * @param {string} input
+ * @returns {Promise<{ steamId: string|false, reason?: 'empty'|'invalid_id'|'vanity_not_found'|'vanity_error'|'unsupported' }>}
+ */
+export async function resolveSteamIdDetail (input) {
+  const text = String(input || '').trim()
+  if (!text) return { steamId: false, reason: 'empty' }
+  if (/^\d+$/.test(text)) {
+    const steamId = getSteamId(text)
+    return steamId ? { steamId } : { steamId: false, reason: 'invalid_id' }
+  }
+  const profileMatch = text.match(/steamcommunity\.com\/profiles\/(\d+)/i)
+  if (profileMatch) {
+    const steamId = getSteamId(profileMatch[1])
+    return steamId ? { steamId } : { steamId: false, reason: 'invalid_id' }
+  }
+  const vanityMatch = text.match(/steamcommunity\.com\/id\/([^/?#\s]+)/i)
+  if (vanityMatch) {
+    let vanity = vanityMatch[1]
+    try {
+      vanity = decodeURIComponent(vanity)
+    } catch { /* 保留原始段 */ }
+    try {
+      const resolved = await api.ISteamUser.ResolveVanityURL(vanity)
+      const steamId = resolved ? getSteamId(resolved) : false
+      return steamId ? { steamId } : { steamId: false, reason: 'vanity_not_found', vanity }
+    } catch {
+      return { steamId: false, reason: 'vanity_error', vanity }
+    }
+  }
+  return { steamId: false, reason: 'unsupported' }
+}
+
+/**
+ * 支持 64 位 SteamID、好友码、/profiles/<id> 及 /id/<vanity> 个人主页链接解析
+ * @param {string} input
+ * @returns {Promise<string|false>}
+ */
+export async function resolveSteamIdInput (input) {
+  const { steamId } = await resolveSteamIdDetail(input)
+  return steamId
 }
 
 /**
@@ -107,14 +155,17 @@ export function getPersonaState (state) {
  * @property {string} ip_confirmer - 与 Access Token 关联的 IP 地址（确认者）。
  */
 export function decodeAccessTokenJwt (jwt) {
+  if (typeof jwt !== 'string') return false
   const parts = jwt.split('.')
   if (parts.length != 3) {
     return false
   }
-
-  const standardBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-
-  return JSON.parse(Buffer.from(standardBase64, 'base64').toString('utf8'))
+  try {
+    const standardBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(Buffer.from(standardBase64, 'base64').toString('utf8'))
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -333,8 +384,20 @@ export function getStateColor (state) {
   }
 }
 
+const gameInfoMemoryCache = new Map()
+const gameInfoMemoryTtlMs = 30 * 60 * 1000
+const gameInfoMemoryMax = 2000
+
+function setMemoryGameInfo (id, info) {
+  if (gameInfoMemoryCache.size >= gameInfoMemoryMax && !gameInfoMemoryCache.has(id)) {
+    const oldest = gameInfoMemoryCache.keys().next().value
+    if (oldest !== undefined) gameInfoMemoryCache.delete(oldest)
+  }
+  gameInfoMemoryCache.set(id, { info, expiresAt: Date.now() + gameInfoMemoryTtlMs })
+}
+
 /**
- * 从数据库中获取游戏中文名
+ * 从内存与数据库中获取游戏中文名及封面元数据
  * @param {string[]} appids
  * @returns {Promise<{[appid: string]: import('models/db/game').GameColumns}>}
  */
@@ -344,17 +407,35 @@ export async function getGameSchineseInfo (appids) {
     return {}
   }
   try {
+    const nowMs = Date.now()
+    const appInfo = {}
+    const missMemory = []
+    for (const id of appids) {
+      const cached = gameInfoMemoryCache.get(id)
+      if (cached && cached.expiresAt > nowMs) {
+        appInfo[id] = cached.info
+      } else {
+        if (cached) gameInfoMemoryCache.delete(id)
+        missMemory.push(id)
+      }
+    }
+    if (!missMemory.length) return appInfo
+
     // 先从数据库中找出对应的游戏名
-    const appInfo = await db.game.get(appids)
-    const cacheAppids = Object.keys(appInfo)
+    const dbInfo = await db.game.get(missMemory)
+    Object.assign(appInfo, dbInfo)
+    const cacheAppids = Object.keys(dbInfo)
     // 找到没有被缓存的appid
-    const noCacheAppids = _.difference(appids, cacheAppids)
+    const noCacheAppids = _.difference(missMemory, cacheAppids)
     // 找到缓存超过3天的appid
     const now = moment().unix()
     const cacheExpiredAppids = cacheAppids.filter(i => {
-      const lastUpdatedTime = moment(appInfo[i].updatedAt).unix()
+      const lastUpdatedTime = moment(dbInfo[i].updatedAt).unix()
       return (now - lastUpdatedTime) > 3 * 24 * 60 * 60
     })
+    for (const id of _.difference(cacheAppids, cacheExpiredAppids)) {
+      setMemoryGameInfo(id, dbInfo[id])
+    }
     const hasCacheAppids = [...noCacheAppids, ...cacheExpiredAppids]
     if (hasCacheAppids.length) {
       // 获取游戏名
@@ -385,7 +466,10 @@ export async function getGameSchineseInfo (appids) {
           await db.game.set(i.appid, i)
         }
       }
-      Object.assign(appInfo, _.keyBy(cache, 'appid'))
+      for (const item of cache) {
+        appInfo[item.appid] = item
+        setMemoryGameInfo(item.appid, item)
+      }
     }
     return appInfo
   } catch (error) {

@@ -7,7 +7,7 @@ repeatTips: "太快辣! 要受不了了🥵"
 loadingTips: "在查了...在查了..."
 
 # 未绑定steamId时的提示语
-noSteamIdTips: "还没有绑定steamId哦, 先绑定steamId吧"
+noSteamIdTips: "还没有绑定 Steam 账号哦，发送 #steam绑定 好友码/个人主页链接 即可绑定（发送 #steam绑定帮助 查看教程）"
 
 # 未绑定accessToken时的提示语
 noAccessTokenTips: "没有绑定accessToken哦, 先#steam扫码登录吧"

@@ -2,82 +2,63 @@
 
 {{block 'css'}}
 <link rel="stylesheet" type="text/css" href="{{pluResPath}}user/index.css" />
-<style>
-  #container {
-    background: url('{{pluResPath}}help/theme/{{random}}.png') top / cover no-repeat #363a42;
-  }
-</style>
 {{/block}}
 
 {{block 'main'}}
-
-<div class="uid-list">
-  {{each data i}}
-  <div class="game-cont">
-    <div class="game-title">
-      <strong>{{i.title}}</strong>
-      <span>使用<nobr>#steam更换绑定1</nobr>切换steamId</span>
+<div class="steam-user">
+  <header class="brand-bar">
+    <div class="brand">
+      <svg viewBox="0 0 38 38">
+        <circle cx="19" cy="19" r="19" fill="currentColor"/>
+        <path fill="#152f32" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+        <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+        <path fill="#152f32" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+      </svg>
+      STEAM
     </div>
+    <h1>{{data[0]?.title || '已绑定账号'}}</h1>
+    <b>共 {{data[0]?.list?.length || 0}} 个</b>
+  </header>
+
+  {{each data i}}
+  <div class="uid-list">
     <div class="game-ul">
       {{each i.list uid}}
-      <div class="game-li  {{uid.isBind ? 'active':''}}">
-        <div class="game-idx">
-          <span>{{uid.index}}</span>
+      <div class="game-li {{uid.isBind ? 'active' : ''}}">
+        <div class="game-idx">{{uid.index < 10 ? '0' + uid.index : uid.index}}</div>
+        <div class="face">
+          {{if uid.avatar}}<img src="{{uid.avatar}}" alt="">{{/if}}
         </div>
-        <div class="game-bar">
-          <div class="game-inner">
-            <div class="face">
-              <img src="{{uid.avatar}}" width="56" height="56">
-            </div>
-            <div class="info">
-              <div class="uid-info">
-                <div class="uid shadow">{{uid.steamId}}<span>{{uid.steamId}}</span></div>
-                <div class="type {{uid.type}}">{{uid.type==='ck'?'扫码':'绑定'}}</div>
-              </div>
-              <div class="detail">
-                <div class="name">{{uid.name}}</div>
-              </div>
-              {{if groupPermission}}
-              <div class="push">
-                {{if play}}
-                <div class="{{uid.play ? 'open' : 'close'}}">游玩推送</div>
-                {{/if}}
-                {{if state}}
-                <div class="{{uid.state ? 'open' : 'close'}}">状态推送</div>
-                {{/if}}
-                {{if inventory}}
-                <div class="{{uid.inventory ? 'open' : 'close'}}">库存推送</div>
-                {{/if}}
-                {{if wishlist}}
-                <div class="{{uid.wishlist ? 'open' : 'close'}}">愿望单推送</div>
-                {{/if}}
-              </div>
-              {{/if}}
-            </div>
+        <div class="info">
+          <div class="uid-info">
+            <span class="name">{{uid.name}}</span>
+            <span class="type {{uid.type}}">{{uid.type === 'ck' ? '扫码' : '已绑'}}</span>
+            {{if uid.isBind}}<span class="active-tag">当前生效</span>{{/if}}
           </div>
+          <div class="uid">SteamID {{uid.steamId}}</div>
+          {{if groupPermission}}
+          <div class="push">
+            {{if play}}<span class="{{uid.play ? 'open' : 'close'}}">游玩推送</span>{{/if}}
+            {{if state}}<span class="{{uid.state ? 'open' : 'close'}}">状态推送</span>{{/if}}
+            {{if inventory}}<span class="{{uid.inventory ? 'open' : 'close'}}">库存推送</span>{{/if}}
+            {{if wishlist}}<span class="{{uid.wishlist ? 'open' : 'close'}}">愿望单推送</span>{{/if}}
+          </div>
+          {{/if}}
         </div>
       </div>
       {{/each}}
     </div>
-
   </div>
   {{/each}}
-</div>
 
-<ul class="tips">
-  <li>
-    <nobr>#steam解除绑定1</nobr>
-    删除指定序号steamId
-  </li>
-  <li>
-    <nobr>#steam绑定123456789</nobr>
-    绑定对应steamId或好友码
-  </li>
-  {{if groupPermission}}
-  <li>
-    <nobr>#steam(开启/关闭)游玩推送1</nobr>
-    可以开启或关闭对应序号steamId的对应推送功能
-  </li>
-  {{/if}}
-</ul>
+  <ul class="tips">
+    <li><nobr>#steam更换绑定 1</nobr> 切换当前生效的 Steam 账号</li>
+    <li><nobr>#steam解除绑定 1</nobr> 删除指定序号的 Steam 账号</li>
+    <li><nobr>#steam绑定 好友码/主页链接</nobr> 支持好友码、17 位 SteamID 或个人主页链接</li>
+    {{if groupPermission}}
+    <li><nobr>#steam开启/关闭游玩推送 1</nobr> 开关指定序号账号的推送通知</li>
+    {{/if}}
+  </ul>
+</div>
 {{/block}}

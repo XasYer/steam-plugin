@@ -5,61 +5,62 @@
 }
 
 body {
-    color: #fff;
+    color: #fcf5e9;
     width: 1920px;
     display: flex;
     justify-content: center;
     align-items: center;
+    background: #152f32;
 }
 
 .container {
     width: 1920px;
-    border-radius: 10px;
     overflow: hidden;
+    background: linear-gradient(160deg, #152f32, #162325 55%, #242526);
 }
 
 .user-info h1 {
-    font-size: 80px;
-    margin-bottom: 15px;
-    color: #2b303b;
-    text-shadow: 1px 1px 1px #000;
+    font-size: 76px;
+    margin-bottom: 16px;
+    color: #fcf5e9;
 }
 
 .stats {
     display: flex;
-    gap: 30px;
-    font-size: 48px;
-    color: #aaa;
-    text-shadow: 1px 1px 1px #000;
+    gap: 36px;
+    font-size: 44px;
+    color: #ade6d2;
 }
 
 .tip {
-    color: #d3d3d3;
-    font-size: 36px;
-    text-shadow: 1px 1px 1px #000;
+    margin-top: 12px;
+    color: #9bb5b0;
+    font-size: 32px;
 }
 
 .header {
     display: flex;
-    padding: 40px 60px;
+    padding: 46px 60px 36px;
     align-items: center;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.12);
 }
 
 .content {
-    padding: 15px;
+    padding: 24px 36px;
 }
 
 .avatar {
     display: flex;
     justify-content: center;
     align-items: center;
-    margin-right: 20px;
+    margin-right: 36px;
 }
 
 .avatar img {
-    width: 300px;
-    height: 300px;
+    width: 240px;
+    height: 240px;
     border-radius: 50%;
+    border: 6px solid rgba(173, 230, 210, 0.45);
 }
 
 .grid-container {
@@ -131,5 +132,13 @@ body {
 }
 
 .copyright {
-    font-size: 34px;
+    font-size: 32px;
+    color: #94a8a6;
+    text-shadow: none;
+    padding: 16px 36px 28px;
+    border-top: 2px solid #ffffff26;
+}
+
+.copyright .version {
+    color: #94a8a6;
 }

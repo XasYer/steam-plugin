@@ -125,13 +125,26 @@ export async function getUserAvatar (botId, uid, gid) {
   }
 }
 
+const groupMemberCache = new Map()
+const groupMemberCacheTtlMs = 60 * 1000
+const groupMemberCacheMax = 200
+
 /**
-   * 获取某个群的群成员列表
+   * 获取某个群的群成员列表（常规查询默认 60 秒内存缓存，退群清理等关键操作传 force=true 强制刷新）
    * @param {string} botId
    * @param {string} groupId
+   * @param {boolean} [force=false]
    * @returns {Promise<string[]>}
    */
-export async function getGroupMemberList (botId, groupId) {
+export async function getGroupMemberList (botId, groupId, force = false) {
+  const cacheKey = `${botId}:${groupId}`
+  if (!force) {
+    const cached = groupMemberCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now()) {
+      return [...cached.ids]
+    }
+    if (cached) groupMemberCache.delete(cacheKey)
+  }
   try {
     const bot = getBot(botId)
     let ids
@@ -141,7 +154,7 @@ export async function getGroupMemberList (botId, groupId) {
     } else {
       const group = bot.pickGroup(toYunzaiId(groupId))
       if (group.getMemberMap) {
-        const memberMap = await group.getMemberMap(true)
+        const memberMap = await group.getMemberMap(force)
         if (!(memberMap instanceof Map)) return []
         ids = [...memberMap.keys()]
       } else {
@@ -154,8 +167,17 @@ export async function getGroupMemberList (botId, groupId) {
       ? id.trim() !== '' && id !== '0'
       : Number.isSafeInteger(id) && id !== 0)
     if (!valid) return []
-    return ids.map(String)
-  } catch {
+    const normalized = ids.map(String)
+    if (normalized.length) {
+      if (groupMemberCache.size >= groupMemberCacheMax && !groupMemberCache.has(cacheKey)) {
+        const oldest = groupMemberCache.keys().next().value
+        if (oldest !== undefined) groupMemberCache.delete(oldest)
+      }
+      groupMemberCache.set(cacheKey, { ids: normalized, expiresAt: Date.now() + groupMemberCacheTtlMs })
+    }
+    return normalized
+  } catch (error) {
+    logger.warn('获取群成员列表失败', botId, groupId, error.status || error.code || error.message)
     return []
   }
 }
@@ -206,24 +228,54 @@ export async function sendGroupMsg (botId, gid, msg) {
 }
 
 /**
-   * 制作并发送转发消息
+   * 制作并发送转发消息（适配器不支持时自动回退普通文本回复）
    * @param {any} e
-   * @param {any} msg
+   * @param {any[]} msg
+   * @param {string} [title]
    */
-export async function makeForwardMsg (e, msg) {
+export async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
+  const list = Array.isArray(msg) ? msg.filter(Boolean) : [msg].filter(Boolean)
+  if (!list.length) return ''
   try {
     if (Version.BotName === 'Karin') {
-      msg = msg.map(i => typeof i === 'string' ? segment.text(i) : i)
-      msg = common.makeForward(msg, e.selfId, e.bot.account.name)
-      return await e.bot.sendForwardMsg(e.contact, msg)
-    } else {
-      msg = await common.makeForwardMsg(e, msg)
-      return await e.reply(msg)
+      const nodes = list.map(i => typeof i === 'string' ? segment.text(i) : i)
+      const forward = common.makeForward(nodes, e.selfId, e.bot?.account?.name || title)
+      return await e.bot.sendForwardMsg(e.contact, forward)
+    }
+    if (typeof common?.makeForwardMsg === 'function') {
+      const forward = await common.makeForwardMsg(e, list, title)
+      if (forward) return await e.reply(forward)
     }
   } catch (error) {
-    logger.error('发送转发消息失败', error)
-    return ''
+    logger.warn('发送转发消息失败，回退普通文本回复', error.message)
   }
+  const fallback = list.map(item => typeof item === 'string' ? item : String(item)).join('\n\n')
+  return await e.reply(fallback)
+}
+
+/**
+ * 智能回复：短内容直接发文本，长内容或多段引导自动折叠为合并转发消息避免刷屏。
+ * @param {any} e
+ * @param {string|string[]} content
+ * @param {{ title?: string, thresholdLines?: number, thresholdChars?: number, forceForward?: boolean }} [options]
+ * @returns {Promise<boolean|string>}
+ */
+export async function replySmart (e, content, {
+  title = 'Steam 助手引导',
+  thresholdLines = 8,
+  thresholdChars = 260,
+  forceForward = false
+} = {}) {
+  const blocks = (Array.isArray(content) ? content : [content]).map(item => String(item || '').trim()).filter(Boolean)
+  if (!blocks.length) return true
+  const joined = blocks.join('\n\n')
+  const lineCount = joined.split('\n').length
+  const shouldForward = forceForward || (blocks.length >= 2 && (lineCount > thresholdLines || joined.length > thresholdChars))
+  if (shouldForward) {
+    await makeForwardMsg(e, blocks, title)
+    return true
+  }
+  return joined
 }
 
 /**

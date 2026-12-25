@@ -87,7 +87,7 @@ const rule = {
             return {
               name: info.name,
               appid,
-              detail: info.reviews?.summary_filtered.review_score_label,
+              detail: info.reviews?.summary_filtered?.review_score_label,
               desc: info.release ? `${moment.unix(info.release.steam_release_date).format('YYYY年MM月DD日')}` : '',
               image: utils.steam.getHeaderImgUrlByAppid(appid, 'apps', info.assets?.header),
               price: utils.steam.generatePrice(price, info.is_free)
@@ -132,7 +132,7 @@ const rule = {
         for (const index in thisWeekData) {
           const i = thisWeekData[index]
           const lastWeekInfo = lastWeekData.ranks.find(item => item.item.appid === i.appid)
-          const change = lastWeekInfo ? lastWeekInfo.rank - index + 1 : '新上榜'
+          const change = lastWeekInfo ? lastWeekInfo.rank - (Number(index) + 1) : '新上榜'
           const price = i.best_purchase_option || {}
           games.push({
             name: i.name,
@@ -170,6 +170,7 @@ const rule = {
       const baseURL = api.store.getBaseURL()
       const yearHtml = await axios.get('charts/bestofyear/bestof' + year, {
         baseURL,
+        ...utils.request.getProxyAgents(),
         timeout: Config.steam.timeout * 1000
       }).then(res => res.data)
       const announcementGid = /ANNOUNCEMENT_GID&quot;:&quot;(\d+)/.exec(yearHtml)?.[1]
@@ -211,12 +212,12 @@ const rule = {
                   '其他排行: 畅销|新品|vr|抢先体验|热玩|deck|控制器']
               })
               // 获取对应的游戏
-              while (true) {
+              while (index + 1 < saleSections.length) {
                 index++
-                if (saleSections[index].section_type === 'items') {
+                if (saleSections[index]?.section_type === 'items') {
                   data.push({
-                    title: saleSections[index].localized_label[6],
-                    games: saleSections[index].capsules.map(i => i.id)
+                    title: saleSections[index].localized_label?.[6] || '',
+                    games: (saleSections[index].capsules || []).map(i => i.id)
                   })
                 } else {
                   break
