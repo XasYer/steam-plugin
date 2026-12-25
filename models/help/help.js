@@ -12,7 +12,7 @@ export const helpList = [
       },
       {
         title: '#steam绑定',
-        desc: '支持 SteamID、好友码或个人主页链接绑定'
+        desc: '支持好友码、SteamID 或个人主页链接，#steam绑定帮助 看教程'
       },
       {
         title: '#steam解除绑定',
