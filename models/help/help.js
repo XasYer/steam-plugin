@@ -294,6 +294,39 @@ export const helpList = [
     ]
   },
   {
+    group: 'Steam 优惠助手',
+    list: [
+      {
+        title: '#steam喜加一',
+        desc: '查看限时免费游戏与 Steam Key 赠送'
+      },
+      {
+        title: '#steam史低 游戏名',
+        desc: '查询 ITAD 历史低价及本地观测最低价'
+      },
+      {
+        title: '#steam订阅价格 30 游戏名',
+        desc: '管理员订阅目标价格提醒，支持取消订阅'
+      },
+      {
+        title: '#steam订阅史低 游戏名',
+        desc: '管理员订阅史低提醒，支持取消订阅'
+      },
+      {
+        title: '#steam共同愿望单优惠',
+        desc: '查看至少两位群友愿望单中的折扣游戏'
+      },
+      {
+        title: '#steam开启喜加一推送',
+        desc: '管理员开启/关闭喜加一或共同愿望单优惠推送'
+      },
+      {
+        title: '#steam优惠订阅列表',
+        desc: '查看本群当前的优惠订阅项'
+      }
+    ]
+  },
+  {
     group: '主人功能',
     auth: 'master',
     list: [
