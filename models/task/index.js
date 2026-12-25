@@ -4,6 +4,7 @@ import * as familyInventory from './familyInventory.js'
 import * as userInventory from './userInventory.js'
 import * as userWishlist from './userWishlist.js'
 import * as deals from './deals.js'
+import * as report from './report.js'
 import { Config } from '#components'
 
 export function startTask () {
@@ -13,6 +14,7 @@ export function startTask () {
   userWishlist.startTimer()
   priceChange.startTimer()
   deals.startTimer()
+  report.startTimer()
 }
 
 export function stopTask () {
@@ -22,6 +24,7 @@ export function stopTask () {
   userWishlist.stopTimer()
   priceChange.stopTimer()
   deals.stopTimer()
+  report.stopTimer()
 }
 
 export async function runNow () {
@@ -32,7 +35,8 @@ export async function runNow () {
     [userInventory, cfg.userInventoryChange, '库存推送'],
     [userWishlist, cfg.userWishlistChange, '愿望单推送'],
     [priceChange, cfg.priceChange, '降价推送'],
-    [deals, cfg.communityDealTime, '优惠推送']
+    [deals, cfg.communityDealTime, '优惠推送'],
+    [report, cfg.communityReportTime, '群报告推送']
   ]
   const result = []
   for (const [task, enabled, name] of tasks) {
@@ -48,5 +52,6 @@ export {
   userInventory,
   userWishlist,
   priceChange,
-  deals
+  deals,
+  report
 }

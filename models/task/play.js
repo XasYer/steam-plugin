@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import { db, utils } from '#models'
+import { db, report, utils } from '#models'
 import { logger } from '#lib'
 import { Config } from '#components'
 import { activityPages, sendCard } from './pushCards.js'
@@ -53,11 +53,15 @@ function parseCache (raw, steamId) {
 async function check ({ recheck } = {}) {
   const cfg = Config.push
   if (!Config.steam.apiKey.length || (recheck && !needsRecheck(cfg))) return
-  const subscriptions = _.groupBy(await db.push.getAll({ play: true, state: true }, cfg.statusFilterGroup), 'steamId')
+  const pushData = await db.push.getAll({ play: true, state: true }, cfg.statusFilterGroup)
+  const subscriptions = _.groupBy(pushData, 'steamId')
   const steamIds = Object.keys(subscriptions).filter(id => !recheck || recheck.has(id))
   if (!steamIds.length) return
 
   const summaries = await utils.steam.getUserSummaries(steamIds)
+  if (!recheck) {
+    await report.recordCoPlay(summaries, pushData).catch(error => logger.error('记录共同游玩数据失败', error.message))
+  }
   // 不把接口漏掉的玩家、缺少状态的响应当成离线，同一轮同一个人只采样一次。
   const players = _.keyBy(summaries.filter(p => p?.steamid && /^[0-6]$/.test(p.personastate)), 'steamid')
   const ids = steamIds.filter(id => players[id])

@@ -1,0 +1,249 @@
+import _ from 'lodash'
+import moment from 'moment'
+import { api, db, group, utils } from '#models'
+import { Config, Render } from '#components'
+
+export function compareSnapshots (before, after) {
+  const previous = new Map(before.map(game => [String(game.appid), game]))
+  const gains = []
+  const added = []
+  for (const game of after) {
+    const old = previous.get(String(game.appid))
+    if (!old) added.push(game)
+    const delta = Math.max(0, Number(game.playtime_forever || 0) - Number(old?.playtime_forever || 0))
+    if (delta) gains.push({ appid: String(game.appid), name: game.name, minutes: delta })
+  }
+  return {
+    gains,
+    added,
+    minutes: gains.reduce((sum, game) => sum + game.minutes, 0)
+  }
+}
+
+export async function captureGroup (botId, groupId) {
+  const members = await group.getGroupMembers(botId, groupId)
+  const readable = await group.getMemberLibraries(members)
+  const now = moment()
+  const day = now.format('YYYY-MM-DD')
+  const existing = await db.report.getSnapshots(groupId, day)
+  const known = new Set(existing.filter(row => row.day === day).map(row => row.steamId))
+  for (const member of readable) {
+    if (known.has(String(member.steamId))) continue
+    await db.report.saveSnapshot({
+      groupId,
+      steamId: member.steamId,
+      userId: member.userId,
+      day,
+      capturedAt: now.unix(),
+      games: member.games.map(game => ({
+        appid: game.appid,
+        name: game.name,
+        playtime_forever: game.playtime_forever
+      }))
+    })
+  }
+  return { members, readable, now }
+}
+
+export async function buildGroupReport (botId, groupId, days, captured) {
+  const { members, readable, now } = captured || await captureGroup(botId, groupId)
+  if (!readable.length) return '暂时无法读取本群群友的公开游戏库哦~'
+
+  const start = now.clone().subtract(days, 'days')
+  const snapshots = await db.report.getSnapshots(groupId, start.clone().subtract(1, 'day').format('YYYY-MM-DD'))
+  const userRows = []
+  const gameTotals = new Map()
+  const added = new Map()
+  const rare = []
+  let compared = 0
+  let partial = 0
+  let totalMinutes = 0
+  let achievementQueries = 0
+  const globalCache = new Map()
+
+  for (const member of readable) {
+    const memberSnapshots = snapshots.filter(
+      row => row.steamId === String(member.steamId) && row.userId === String(member.userId) && Number(row.capturedAt) < now.unix()
+    )
+    const before = memberSnapshots.filter(row => Number(row.capturedAt) <= start.unix()).at(-1) || memberSnapshots[0]
+    if (!before) continue
+    compared++
+    if (Math.abs(Number(before.capturedAt) - start.unix()) > 3600) partial++
+
+    const delta = compareSnapshots(before.games, member.games)
+    totalMinutes += delta.minutes
+    const name = await utils.bot.getUserName(botId, member.userId, groupId) || member.userId
+    if (delta.minutes) {
+      userRows.push({
+        name,
+        minutes: delta.minutes,
+        image: await utils.bot.getUserAvatar(botId, member.userId, groupId),
+        isAvatar: true
+      })
+    }
+    for (const game of delta.gains) {
+      const row = gameTotals.get(game.appid) || { appid: game.appid, name: game.name, minutes: 0 }
+      row.minutes += game.minutes
+      gameTotals.set(game.appid, row)
+    }
+    for (const game of delta.added) {
+      const key = String(game.appid)
+      const row = added.get(key) || { appid: key, name: game.name, count: 0 }
+      row.count++
+      added.set(key, row)
+    }
+    // 仅查本期实际玩过的前 5 款游戏并限制总量，控制大群的成就请求开销。
+    for (const game of _.orderBy(delta.gains, 'minutes', 'desc').slice(0, 5)) {
+      if (achievementQueries >= 50) break
+      achievementQueries++
+      const achievements = await api.ISteamUserStats.GetPlayerAchievements(game.appid, member.steamId).catch(() => [])
+      const recent = achievements.filter(
+        item => item.achieved === 1 && item.unlocktime > Math.max(start.unix(), Number(before.capturedAt)) && item.unlocktime <= now.unix()
+      )
+      if (!recent.length) continue
+      if (!globalCache.has(game.appid)) {
+        globalCache.set(game.appid, await api.ISteamUserStats.GetGlobalAchievementPercentagesForApp(game.appid).catch(() => []))
+      }
+      for (const achievement of recent) {
+        const percent = globalCache.get(game.appid).find(item => item.name === achievement.apiname)?.percent
+        if (percent == null || Number(percent) > 5) continue
+        rare.push({
+          appid: game.appid,
+          name: achievement.name || achievement.apiname,
+          detail: `${name} · ${game.name}`,
+          value: `${Number(percent).toFixed(1)}%`,
+          sub: '全球完成率',
+          percent: Number(percent)
+        })
+      }
+    }
+  }
+
+  const period = days === 7 ? '周' : '月'
+  if (!compared) {
+    return `群${period}报已建立首批库存快照~ 已读取 ${readable.length}/${members.length} 位群友，下次有效快照即可统计新增游玩数据`
+  }
+
+  const limit = Math.max(1, Number(Config.other.statsCount) || 10)
+  const orderedUsers = _.orderBy(userRows, 'minutes', 'desc').slice(0, limit)
+  const maxUserMinutes = orderedUsers[0]?.minutes || 1
+  const coPlay = await db.report.getCoPlay(groupId, start.format('YYYY-MM-DD'))
+  const coPlayCards = _.uniqBy(_.orderBy(coPlay, 'peak', 'desc'), 'appid')
+    .slice(0, limit)
+    .map((row, index) => ({
+      appid: row.appid,
+      name: row.name,
+      rank: String(index + 1).padStart(2, '0'),
+      detail: `AppID ${row.appid}`,
+      desc: `同时在玩最多 ${row.peak} 人`
+    }))
+
+  const hotGames = _.orderBy([...gameTotals.values()], 'minutes', 'desc').slice(0, limit).map((row, index) => ({
+    appid: row.appid,
+    name: row.name,
+    rank: String(index + 1).padStart(2, '0'),
+    detail: `AppID ${row.appid}`,
+    desc: `本期 ${group.formatHours(row.minutes)}`
+  }))
+  const addedGames = _.orderBy([...added.values()], 'count', 'desc').slice(0, limit).map((row, index) => ({
+    appid: row.appid,
+    name: row.name,
+    rank: String(index + 1).padStart(2, '0'),
+    detail: `AppID ${row.appid}`,
+    desc: `${row.count} 人新增入库`
+  }))
+  const rareRows = _.orderBy(rare, 'percent', 'asc').slice(0, limit).map((row, index) => ({
+    ...row,
+    rank: String(index + 1).padStart(2, '0')
+  }))
+
+  return Render.render('report/index', {
+    title: `Steam 群${period}报`,
+    badge: `最近 ${days} 天`,
+    summary: `${start.format('YYYY-MM-DD')} 至 ${now.format('YYYY-MM-DD')}`,
+    note: `有效对比 ${compared}/${readable.length} 人${partial ? `（${partial} 人部分周期）` : ''}`,
+    metrics: [
+      { label: '本期总游玩', value: group.formatHours(totalMinutes), sub: `活跃 ${userRows.length} 位群友` },
+      { label: '新增入库', value: `${added.size} 款`, sub: `公开库 ${readable.length}/${members.length}` },
+      { label: '稀有成就', value: `${rare.length} 个`, sub: `查询 ${achievementQueries} 个组合` }
+    ],
+    sections: [
+      {
+        title: '群友游玩时长榜',
+        desc: '基于库存快照差值统计',
+        layout: 'rows',
+        items: orderedUsers.map((row, index) => ({
+          rank: String(index + 1).padStart(2, '0'),
+          name: row.name,
+          value: group.formatHours(row.minutes),
+          percent: Math.round(row.minutes / maxUserMinutes * 100),
+          image: row.image,
+          isAvatar: true
+        })),
+        empty: '本期暂无新增游玩时长'
+      },
+      {
+        title: '本期热门游戏',
+        desc: '按群内累计新增时长排列',
+        layout: 'cards',
+        items: hotGames,
+        empty: '本期暂无热门游戏数据'
+      },
+      {
+        title: '本期新增库存',
+        desc: '按群内新增人数排列',
+        layout: 'cards',
+        items: addedGames,
+        empty: '本期暂无新增库存'
+      },
+      {
+        title: '本期稀有成就',
+        desc: '全球完成率 ≤ 5%',
+        layout: 'rows',
+        items: rareRows,
+        empty: '本期暂无解锁稀有成就'
+      },
+      {
+        title: '群友同时游玩',
+        desc: '来自游玩状态采样',
+        layout: 'cards',
+        items: coPlayCards,
+        empty: '本期暂无同时游玩记录'
+      }
+    ],
+    schinese: true
+  })
+}
+
+/** 复用游玩状态轮询结果记录群友同时游玩峰值，不额外请求 Steam API。 */
+export async function recordCoPlay (players, pushData) {
+  const subscriptions = await db.subscription.list({ kind: 'report' })
+  const groups = new Set(
+    subscriptions
+      .filter(item => group.checkPushAllowed(item.botId, item.groupId))
+      .map(item => item.groupId)
+  )
+  if (!groups.size) return
+
+  const bySteamId = new Map(players.filter(player => player?.gameid).map(player => [String(player.steamid), player]))
+  for (const groupId of groups) {
+    const games = new Map()
+    const members = _.uniqBy(
+      pushData.filter(item => String(item.groupId) === groupId && String(item.userId) !== '0'),
+      'userId'
+    )
+    for (const member of members) {
+      const player = bySteamId.get(String(member.steamId))
+      if (!player) continue
+      const appid = String(player.gameid)
+      const row = games.get(appid) || { appid, name: player.gameextrainfo || appid, peak: 0 }
+      row.peak++
+      games.set(appid, row)
+    }
+    for (const row of games.values()) {
+      if (row.peak >= 2) {
+        await db.report.saveCoPlay({ ...row, groupId, day: moment().format('YYYY-MM-DD') })
+      }
+    }
+  }
+}

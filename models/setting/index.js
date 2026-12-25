@@ -415,6 +415,13 @@ export const cfgSchema = {
         def: '0 0 */3 * * *',
         desc: '喜加一、史低、目标价与共同愿望单优惠检查间隔，支持 cron 或分钟数，留空关闭'
       },
+      communityReportTime: {
+        title: '群报告采集时间',
+        key: '群报告时间',
+        type: 'string',
+        def: '0 0 21 * * *',
+        desc: '每日群库存快照采集及周报/月报播报时间，支持 cron，留空关闭'
+      },
       userInventoryChange: {
         title: '库存变化推送',
         key: '库存推送',
