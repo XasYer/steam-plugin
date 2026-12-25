@@ -25,6 +25,11 @@ export function startTimer () {
   if (!needsRecheck(Config.push)) clearTimeout(recheckTimer)
 }
 
+export function stopTimer () {
+  task.stopTimer()
+  clearTimeout(recheckTimer)
+}
+
 // 所有待确认用户共用一次复查，和定时、手动轮询共用执行锁。
 function scheduleRecheck (ids, sampledAt) {
   clearTimeout(recheckTimer)

@@ -36,19 +36,19 @@ export default class App {
 
   static reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
     if (Version.BotName === 'Karin') {
-      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(() => {})
+      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(error => logger.error('Steam 回复消息失败', error.status || error.code || error.message))
     } else {
       return e.reply(msg, options.quote, { at: options.at }).then(res => {
         if (options.recallMsg) {
           setTimeout(() => {
             if (e.group?.recallMsg) {
-              e.group.recallMsg(res.message_id)?.catch?.(() => {})
+              e.group.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error.status || error.code || error.message))
             } else if (e.friend?.recallMsg) {
-              e.friend.recallMsg(res.message_id)?.catch?.(() => {})
+              e.friend.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error.status || error.code || error.message))
             }
           }, options.recallMsg * 1000)
         }
-      }).catch(() => {})
+      }).catch(error => logger.error('Steam 回复消息失败', error.status || error.code || error.message))
     }
   }
 

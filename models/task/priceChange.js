@@ -5,7 +5,7 @@ import { sendCard } from './pushCards.js'
 import { logger } from '#lib'
 import { createTask } from './scheduler.js'
 
-export const { startTimer, callback } = createTask('降价推送', cfg => cfg.priceChange && cfg.priceChangeTime, check)
+export const { startTimer, stopTimer, callback } = createTask('降价推送', cfg => cfg.priceChange && cfg.priceChangeTime, check)
 
 async function check () {
   const subscriptions = _.groupBy(await db.priceChangePush.getAll(), 'appid')

@@ -7,7 +7,7 @@ import { readMany } from './cache.js'
 
 const retryKey = 'steam-plugin:user-inventory-retry:'
 
-export const { startTimer, callback } = createTask('库存推送', cfg => cfg.userInventoryChange && cfg.userInventoryTime, check)
+export const { startTimer, stopTimer, callback } = createTask('库存推送', cfg => cfg.userInventoryChange && cfg.userInventoryTime, check)
 
 async function check () {
   const subscriptions = _.groupBy(await db.push.getAll({ inventory: true }), 'steamId')

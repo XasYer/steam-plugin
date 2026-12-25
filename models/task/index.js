@@ -13,6 +13,14 @@ export function startTask () {
   priceChange.startTimer()
 }
 
+export function stopTask () {
+  play.stopTimer()
+  familyInventory.stopTimer()
+  userInventory.stopTimer()
+  userWishlist.stopTimer()
+  priceChange.stopTimer()
+}
+
 export async function runNow () {
   const cfg = Config.push
   const tasks = [

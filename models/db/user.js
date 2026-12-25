@@ -44,13 +44,12 @@ await table.sync()
  */
 export async function add (userId, steamId) {
   userId = String(userId)
-  const res = await table.create({
-    userId,
-    steamId
-  }).then(result => result?.dataValues)
-  // 更换绑定为新的steamId
-  await set(userId, steamId, true)
-  return res
+  steamId = String(steamId)
+  return sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
+    await table.update({ isBind: false }, { where: { userId, isBind: true }, transaction })
+    const user = await table.create({ userId, steamId, isBind: true }, { transaction })
+    return user.dataValues
+  })
 }
 
 /**
@@ -61,86 +60,40 @@ export async function add (userId, steamId) {
  */
 export async function set (userId, steamId, isBind = true) {
   userId = String(userId)
-  // 开启一个事务
-  const transaction = await sequelize.transaction()
-  try {
+  steamId = String(steamId)
+  return sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
+    const target = await table.findOne({ where: { userId, steamId }, transaction })
+    if (!target) return [0]
     if (isBind) {
-      // 先将之前绑定的steamId解除绑定
-      const data = await getAllByUserId(userId)
-      const bind = data.find(item => item.isBind)
-      if (bind) {
-        await table.update({
-          isBind: false
-        }, {
-          transaction,
-          where: {
-            userId: bind.userId,
-            steamId: bind.steamId
-          }
-        })
-      }
+      await table.update({ isBind: false }, { where: { userId, isBind: true }, transaction })
     }
-    const res = await table.update({
-      isBind
-    }, {
-      transaction,
-      where: {
-        userId,
-        steamId
-      }
-    })
-    transaction.commit()
-    return res
-  } catch (error) {
-    transaction.rollback()
-    throw error
-  }
+    return table.update({ isBind }, { where: { userId, steamId }, transaction })
+  })
 }
 
 /**
  * 删除userId的steamId
  * @param {string} userId
  * @param {string} steamId
- * @returns {Promise<UserColumns|null>}
+ * @returns {Promise<number>}
  */
 export async function del (userId, steamId) {
   userId = String(userId)
-  const transaction = await sequelize.transaction()
-  const data = await getAllByUserId(userId)
-  try {
-    // 如果删除的是绑定的steamId，则将其他steamId设为绑定
-    const bind = data.find(item => item.isBind)
-    if (bind.steamId === steamId) {
-      const notBindItem = data.find(item => !item.isBind)
-      if (notBindItem) {
-        await table.update({
-          isBind: true
-        }, {
-          where: {
-            userId,
-            steamId: notBindItem.steamId
-          },
-          transaction
-        })
-      }
+  steamId = String(steamId)
+  return sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
+    const target = await table.findOne({ where: { userId, steamId }, transaction })
+    if (!target) return 0
+    await table.destroy({ where: { userId, steamId }, transaction })
+    if (target.isBind) {
+      const replacement = await table.findOne({ where: { userId }, order: [['id', 'ASC']], transaction })
+      if (replacement) await replacement.update({ isBind: true }, { transaction })
     }
-    const res = await table.destroy({
-      where: {
-        userId,
-        steamId
-      },
-      transaction
-    })
     // 删除steamId对应的所有推送数据
     await delBySteamId(steamId, transaction)
     await statsDel(steamId, transaction)
-    await familyInventoryDel(bind.userId, steamId, undefined, undefined, transaction)
-    await transaction.commit()
-    return res
-  } catch (error) {
-    await transaction.rollback()
-    throw error
-  }
+    await familyInventoryDel(userId, steamId, undefined, undefined, transaction)
+    return 1
+  })
 }
 
 /**
