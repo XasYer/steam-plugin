@@ -199,8 +199,8 @@ export default class App {
             { key: 'communityProxy', title: '社区反代' }
           ]
           for (const i of keyMap) {
-            const url = Config.steam[i.key]
-            if (url && message) {
+            for (const url of utils.request.parseProxyList(Config.steam[i.key])) {
+              if (!message) break
               message = message.replaceAll(url, `${i.title}地址`)
               try {
                 const parsed = new URL(url)

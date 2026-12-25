@@ -1,14 +1,18 @@
 import { utils } from '#models'
 import { Config } from '#components'
 
+const communityDefaultURL = 'https://steamcommunity.com/'
+
 export function getBaseURL () {
-  const url = 'https://steamcommunity.com/'
-  if (Config.steam.commonProxy) {
-    return Config.steam.commonProxy.replace('{{url}}', url)
-  } else if (Config.steam.communityProxy) {
-    return Config.steam.communityProxy.replace(/\/$/, '')
-  } else {
-    return url
+  return utils.request.getBaseURL(communityDefaultURL, 'communityProxy')
+}
+
+function communityOptions (extra = {}) {
+  return {
+    baseURL: getBaseURL(),
+    defaultBaseURL: communityDefaultURL,
+    proxyField: 'communityProxy',
+    ...extra
   }
 }
 
@@ -42,12 +46,11 @@ export function getBaseURL () {
  * }|string>}
  */
 export async function miniprofile (friendCode, json = false) {
-  return utils.request.get(`miniprofile/${friendCode}${json ? '/json' : ''}`, {
-    baseURL: getBaseURL(),
+  return utils.request.get(`miniprofile/${friendCode}${json ? '/json' : ''}`, communityOptions({
     params: {
       t: Date.now()
     }
-  })
+  }))
 }
 
 /**
@@ -56,11 +59,10 @@ export async function miniprofile (friendCode, json = false) {
  * @returns {Promise<Array<{ review: string }>>}
  */
 export async function getNegativeReviews (appid) {
-  const page = await utils.request.get(`app/${appid}/negativereviews/`, {
-    baseURL: getBaseURL(),
+  const page = await utils.request.get(`app/${appid}/negativereviews/`, communityOptions({
     params: { browsefilter: 'toprated' },
     responseType: 'text'
-  })
+  }))
   if (typeof page !== 'string') return []
   const cards = page.matchAll(/<div class="apphub_CardTextContent">\s*<div class="date_posted">[\s\S]*?<\/div>([\s\S]*?)<\/div>/g)
   const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
