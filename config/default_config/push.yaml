@@ -80,11 +80,11 @@ pushCooldown: 0
 # more api please wait or issue/pr...
 pushApi: 2
 
-# 推送模式
-# 1: 文字推送 一条消息就是一个群友 xxx正在玩xxx
-# 2: 图片推送 一张图片展示所有群友 会展示游戏的header图片
-# 3: 仿steam风格的播报图片 只会展示头像和游戏名 不会展示游戏的header图片和时间 
-pushMode: 1
+# 推送统一发送图片，渲染器沿用 other.yaml 的 renderType（1 为 Puppeteer，2 为 Canvas）。
+# 根据游玩、换游戏、上下线、群友动态、降价和入库等内容自动排版。
+# 同一玩家的游戏和状态变化合并展示，多人同时开始同一款游戏时共用封面。
+# 群友动态每页最多 12 人，降价每页最多 8 款。个人库存、家庭库存和愿望单沿用
+# other.yaml 中的 hiddenLength 和 itemLength，推送图片每行最多排 3 款以保证群聊内可读。
 
 # Steam Web API 使用条款
 # https://steamcommunity.com/dev/apiterms

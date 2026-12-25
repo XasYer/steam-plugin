@@ -1,7 +1,8 @@
 import _ from 'lodash'
 import { db, utils } from '#models'
-import { logger, segment } from '#lib'
-import { Config, Render } from '#components'
+import { logger } from '#lib'
+import { Config } from '#components'
+import { activityPages, sendCard } from './pushCards.js'
 import { createTask } from './scheduler.js'
 import { readMany, writeMany } from './cache.js'
 import { getChanges } from './playState.js'
@@ -120,21 +121,37 @@ async function sendNotices (deliveries, cfg, now, cooldown, values) {
     const notices = getNotices(delivery, cfg, now, cooldown)
     if (!notices.length) continue
     const groupKey = JSON.stringify([botId, groupId])
-    if (!groups.has(groupKey)) groups.set(groupKey, { groupId, botId, start: [], end: [], state: [] })
-    const group = groups.get(groupKey)
-    for (const { type, item, sent } of notices) {
-      const user = type === 'state' ? delivery.status : delivery.play
-      user.avatar ??= await utils.bot.getUserAvatar(botId, user.userId, groupId)
-      const detail = `${user.nickname}(${player.personaname})`
-      const game = makeItem(type, item, user.avatar, detail, player)
-      group[type].push({ game, sent })
+    if (!groups.has(groupKey)) groups.set(groupKey, { groupId, botId, actors: new Map() })
+    const { actors } = groups.get(groupKey)
+    for (const { channel, items, sent } of notices) {
+      const { userId, nickname } = delivery[channel]
+      const key = JSON.stringify([userId, player.steamid])
+      if (!actors.has(key)) {
+        const avatar = userId == '0' ? '' : await utils.bot.getUserAvatar(botId, userId, groupId)
+        const user = {
+          name: nickname || player.personaname || player.steamid,
+          avatar: avatar || (Config.other.steamAvatar ? player.avatarfull : '')
+        }
+        const { playTime, onlineTime } = delivery.change.state
+        actors.set(key, { user, playTime, onlineTime, items: {}, callbacks: [] })
+      }
+      const actor = actors.get(key)
+      Object.assign(actor.items, items)
+      if (sent) actor.callbacks.push(sent)
     }
   }
+
   for (const group of groups.values()) {
-    try {
-      await sendGroup(group)
-    } catch (error) {
-      logger.error(`群 ${group.groupId} 游玩和状态推送失败`, error.message)
+    for (const { card, actors } of activityPages([...group.actors.values()])) {
+      try {
+        if (!await sendCard(group, card)) continue
+        // 仅确认本页的消息，其他页失败时仍可重试。
+        for (const actor of actors) {
+          for (const sent of actor.callbacks) sent()
+        }
+      } catch (error) {
+        logger.error(`群 ${group.groupId} 游玩和状态推送失败`, error.message)
+      }
     }
   }
   // 按实际发送结果保存冷却和待发送内容，稳定状态下无需重复写入。
@@ -146,56 +163,4 @@ async function sendNotices (deliveries, cfg, now, cooldown, values) {
     if (next !== values.get(key)) saved.push([key, next])
   }
   await writeMany(saved, cooldown + 86400)
-}
-
-function makeItem (type, item, avatar, detail, player) {
-  const duration = item.duration && utils.formatDuration(item.duration)
-  const since = duration ? `距离上次 ${duration}` : ''
-  if (type === 'state') {
-    return {
-      name: detail,
-      detail: since,
-      desc: `已${utils.steam.getPersonaState(item.state)}`,
-      image: avatar || (Config.other.steamAvatar ? player.avatarfull : ''),
-      isAvatar: true,
-      descBgColor: utils.steam.getStateColor(item.state)
-    }
-  }
-  return {
-    name: item.name,
-    appid: item.appid,
-    detail,
-    desc: type === 'start' ? since : (duration ? `时长: ${duration}` : '时长未知'),
-    image: utils.steam.getHeaderImgUrlByAppid(item.appid, 'apps', item.header),
-    avatar,
-    type
-  }
-}
-
-const titles = { start: '开始玩游戏的群友', end: '结束玩游戏的群友', state: '在线状态改变的群友' }
-
-async function sendGroup (group) {
-  const { botId, groupId } = group
-  const mode = Number(Config.push.pushMode)
-  const types = Object.keys(titles).filter(type => group[type].length)
-  if (mode === 2 || mode === 3) {
-    const data = types.map(type => ({ title: titles[type], games: group[type].map(i => i.game) }))
-    const path = mode === 2 ? 'inventory/index' : 'game/game'
-    const img = await Render.render(path, { data })
-    if (!img || typeof img === 'string' || await utils.bot.sendGroupMsg(botId, groupId, img) === false) return
-    for (const type of types) {
-      for (const item of group[type]) item.sent?.()
-    }
-    return
-  }
-
-  for (const type of types) {
-    for (const { game, sent } of group[type]) {
-      const text = type === 'state'
-        ? `[Steam] ${game.name} ${game.desc} \n${game.detail}`
-        : `[Steam] ${game.detail} ${type === 'start' ? '正在玩' : '已结束游玩'} ${game.name}\n${game.desc}`
-      const msg = [game.image ? segment.image(game.image) : '', text]
-      if (await utils.bot.sendGroupMsg(botId, groupId, msg) !== false) sent?.()
-    }
-  }
 }

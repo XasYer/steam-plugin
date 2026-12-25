@@ -1,0 +1,55 @@
+// 取色失败仍展示原图。浏览器直接加载远程素材，无需安装 Canvas 原生模块。
+document.addEventListener('load', event => {
+  const img = event.target
+  if (!img.dataset?.tone) return
+  const card = img.closest('main')
+  const cover = img.dataset.tone === 'cover'
+  try {
+    const colors = pushPalette(img, cover, (width, height) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      return canvas
+    })
+    if (!colors) return
+    for (const [key, value] of Object.entries(colors)) card.style.setProperty('--' + key, value)
+  } catch (error) {
+    // 跨域素材不允许读取像素时保留模板默认配色。
+    if (error.name !== 'SecurityError') throw error
+  }
+}, true)
+
+document.addEventListener('error', event => {
+  const img = event.target
+  if (!(img instanceof HTMLImageElement)) return
+  if (img.hasAttribute('crossorigin')) {
+    img.removeAttribute('crossorigin')
+    img.removeAttribute('data-tone')
+    img.src = img.src
+  } else if (img.src.startsWith('https://shared.akamai.steamstatic.com/')) {
+    img.src = img.src.replace('shared.akamai.steamstatic.com', 'shared.fastly.steamstatic.com')
+  } else {
+    img.remove()
+  }
+}, true)
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 图片过慢时保留 Steam 图标，避免一张图卡住整群的推送。
+  setTimeout(() => {
+    for (const img of [...document.images]) {
+      if (img.complete) continue
+      img.removeAttribute('src')
+      img.remove()
+    }
+  }, 12000)
+})
+
+window.addEventListener('load', () => {
+  for (const title of document.querySelectorAll('h1, .prices b, .prices del')) {
+    const size = parseFloat(getComputedStyle(title).fontSize)
+    if (title.scrollWidth > title.clientWidth) {
+      const fit = size * (title.clientWidth - 2) / title.scrollWidth
+      title.style.fontSize = (title.tagName === 'H1' ? Math.max(29, fit) : fit) + 'px'
+    }
+  }
+})

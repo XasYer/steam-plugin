@@ -81,7 +81,7 @@ export const cfgSchema = {
           { label: 'puppeteer', value: 1 },
           { label: 'canvas', value: 2 }
         ],
-        desc: '生成图片方式 1: puppeteer 2: canvas (暂时只支持游戏列表)'
+        desc: '游戏列表、库存和推送图片使用的渲染器，1 为 Puppeteer，2 为 Canvas'
       },
       renderScale: {
         title: '渲染精度',
@@ -477,26 +477,6 @@ export const cfgSchema = {
           { label: '随机', value: 4 }
         ],
         desc: '推送消息的api 请查看default_config/push.yaml的注释'
-      },
-      pushMode: {
-        title: '推送模式',
-        key: '推送模式',
-        type: 'number',
-        def: 1,
-        component: 'RadioGroup',
-        options: [
-          { label: '文字推送', value: 1 },
-          { label: '图片推送', value: 2 },
-          { label: 'steam风格图片', value: 3 }
-        ],
-        input: (n) => {
-          if (n >= 1 && n <= 3) {
-            return n * 1
-          } else {
-            return 1
-          }
-        },
-        desc: '推送模式 1: 文字推送 2: 图片推送 3: steam风格图片'
       },
       randomBot: {
         title: '随机推送Bot',

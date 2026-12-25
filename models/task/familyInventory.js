@@ -11,7 +11,7 @@ export const { startTimer, callback } = createTask('家庭库存推送', cfg => 
 
 async function check () {
   const subscriptions = await db.familyInventoryPush.getAll()
-  await pushTimedGames(subscriptions, redisKey, '家庭库存新增', getItems, getGames)
+  await pushTimedGames(subscriptions, redisKey, 'family', getItems, getGames)
 }
 
 async function getItems ({ userId, steamId }) {
@@ -45,6 +45,6 @@ async function getGames (items) {
     time,
     image: utils.steam.getHeaderImgUrlByAppid(appid),
     detail: moment.unix(time).format('YYYY-MM-DD HH:mm:ss'),
-    desc: `来自: ${names.get(owner) || owner || '未知'}`
+    desc: `来自 ${names.get(owner) || owner || '未知'}`
   }))
 }

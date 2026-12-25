@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import { api, db, utils } from '#models'
-import { Config, Render } from '#components'
+import { Config } from '#components'
+import { sendCard } from './pushCards.js'
 import { logger } from '#lib'
 import { createTask } from './scheduler.js'
 
@@ -36,12 +37,11 @@ async function check () {
   for (const { botId, groupId, games, ids } of groups.values()) {
     try {
       if (!await utils.bot.isBotOnline(botId, groupId)) continue
-      const img = await Render.render('inventory/index', {
-        data: [{ title: 'Steam降价推送', games }]
-      })
-      if (!img || typeof img === 'string') throw new Error('降价图片生成失败')
-      const sent = await utils.bot.sendGroupMsg(botId, groupId, img)
-      if (sent !== false) await db.priceChangePush.updateLastTime(ids, Math.floor(Date.now() / 1000))
+      for (let i = 0; i < games.length; i += 8) {
+        const page = games.slice(i, i + 8)
+        const sent = await sendCard({ botId, groupId }, { kind: 'sale', games: page })
+        if (sent) await db.priceChangePush.updateLastTime(ids.slice(i, i + page.length), Math.floor(Date.now() / 1000))
+      }
     } catch (error) {
       logger.error(`群 ${groupId} 降价推送失败`, error.message)
     }

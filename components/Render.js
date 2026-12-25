@@ -1,4 +1,4 @@
-import _ from 'lodash'
+import { pushLayout } from '../models/pushLayout.js'
 import { join } from 'path'
 import { puppeteer } from '#lib'
 import { canvas, utils } from '#models'
@@ -51,7 +51,10 @@ const Render = {
       },
       ...params
     }
-    if (path === 'inventory/gallery') {
+    if (path === 'push/index') {
+      data.layout = pushLayout(params.card, Config.other.renderScale)
+      if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
+    } else if (path === 'inventory/gallery') {
       const games = await prepareGames(params.games, true)
       const columns = columnCount(games.length)
       if (Config.other.renderType == 2) {
@@ -87,28 +90,6 @@ const Render = {
       if (Config.other.renderType == 2) {
         return canvas.inventory.render(params.data, minLength)
       }
-    } else if (path === 'game/game') {
-      params.data = params.data.map(i => _.sortBy(i.games, 'name')).flat()
-      if (Config.other.renderType == 2) {
-        return canvas.game.render(params.data)
-      } else {
-        return this.simpleRender(path, params)
-      }
-    }
-    const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
-    return img || Config.tips.makeImageFailedTips
-  },
-  async simpleRender (path, params) {
-    path = path.replace(/.html$/, '')
-    const data = {
-      tplFile: `${Version.pluginPath}/resources/${path}.html`,
-      pluResPath: `${Version.pluginPath}/resources/`,
-      saveId: path.split('/').pop(),
-      imgType: 'jpeg',
-      pageGotoParams: {
-        waitUntil: 'load'
-      },
-      ...params
     }
     const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
     return img || Config.tips.makeImageFailedTips

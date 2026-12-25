@@ -48,7 +48,7 @@ async function checkUser (steamId, targets, pending) {
       name,
       image: utils.steam.getHeaderImgUrlByAppid(appid)
     }))
-    if (items.length && !await sendGames(target, '库存新增', items)) {
+    if (items.length && !await sendGames(target, 'inventory', items)) {
       retry[target.id] = items.map(item => item.appid)
     }
   }

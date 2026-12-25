@@ -25,9 +25,10 @@ export function getNotices ({ last, change, progress, play, status }, cfg, now, 
 
   function collect (channel, updated, value, items) {
     if (!cooldown) {
-      for (const [type, item] of Object.entries(items)) {
-        if (enabled[type]) notices.push({ type, item })
+      for (const type of Object.keys(items)) {
+        if (!enabled[type]) delete items[type]
       }
+      if (Object.keys(items).length) notices.push({ channel, items })
       return
     }
     const record = progress[channel] || {}
@@ -61,20 +62,17 @@ export function getNotices ({ last, change, progress, play, status }, cfg, now, 
     }
     progress[channel] = record
     if (!pending.bypass && cooling(record, now, cooldown)) return
-    for (const [type, item] of Object.entries(pending.items)) {
-      notices.push({
-        type,
-        item,
-        sent () {
-          delete pending.items[type]
-          if (Object.keys(pending.items).length) return
-          record.at = Math.floor(Date.now() / 1000)
-          record.value = value
-          record.game = pending.game
-          delete record.pending
-        }
-      })
-    }
+    // 开始与结束合成一张换游戏卡片，整张图发送成功后再确认。
+    notices.push({
+      channel,
+      items: pending.items,
+      sent () {
+        record.at = Math.floor(Date.now() / 1000)
+        record.value = value
+        record.game = pending.game
+        delete record.pending
+      }
+    })
   }
 
   const items = {}

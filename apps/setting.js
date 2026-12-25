@@ -29,6 +29,11 @@ const rule = {
         // 设置模式
         let val = regRet[2] || ''
 
+        // 避免旧版子项被当作游玩推送总开关。
+        if (regRet[1] === '推送' && /^模式/.test(val.trim())) {
+          return '推送已统一为图片，使用 #steam设置图片1 选择 Puppeteer，#steam设置图片2 选择 Canvas'
+        }
+
         if (/apiKey/i.test(regRet[1])) {
           e.msg = e.msg.replace('设置', '添加')
           return false

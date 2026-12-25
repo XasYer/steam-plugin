@@ -1,38 +1,24 @@
 import _ from 'lodash'
-import { Config, Render } from '#components'
 import { utils } from '#models'
-import { logger, redis, segment } from '#lib'
+import { logger, redis } from '#lib'
+import { collectionCard, sendCard } from './pushCards.js'
 
 /** 单群发送失败不影响其他群。按退群开关跳过的消息不补发。 */
-export async function sendGames (target, title, games) {
-  const { botId, groupId } = target
+export async function sendGames (target, kind, games) {
+  const { botId, groupId, userId } = target
   try {
     const name = await utils.bot.getPushUserName(target)
     if (name === false) return utils.bot.isBotOnline(botId, groupId)
-    if (Config.push.pushMode == 1) {
-      for (const game of games) {
-        const text = game.detail
-          ? `\n${game.name}\n时间: ${game.detail}\n${game.desc}`
-          : ` ${game.name}`
-        const msg = [segment.image(game.image), `[Steam] ${name}的${title}:${text}`]
-        if (await utils.bot.sendGroupMsg(botId, groupId, msg) === false) return false
-      }
-    } else {
-      const img = await Render.render('inventory/index', {
-        data: [{ title: `${name}的${title}`, games: games.map(game => ({ ...game })) }]
-      })
-      if (!img || typeof img === 'string') throw new Error('图片生成失败')
-      if (await utils.bot.sendGroupMsg(botId, groupId, img) === false) return false
-    }
-    return true
+    const avatar = userId == '0' ? '' : await utils.bot.getUserAvatar(botId, userId, groupId)
+    return await sendCard(target, collectionCard(kind, name, avatar, games))
   } catch (error) {
-    logger.error(`群 ${groupId} ${title}推送失败`, error.message)
+    logger.error(`群 ${groupId} ${kind} 推送失败`, error.message)
     return false
   }
 }
 
 // 正常时沿用原有时间戳。部分群发送失败时，额外保留这些订阅的上次成功时间。
-export async function pushTimedGames (subscriptions, prefix, title, getItems, getGames) {
+export async function pushTimedGames (subscriptions, prefix, kind, getItems, getGames) {
   for (const [steamId, targets] of Object.entries(_.groupBy(subscriptions, 'steamId'))) {
     const key = prefix + steamId
     try {
@@ -54,7 +40,7 @@ export async function pushTimedGames (subscriptions, prefix, title, getItems, ge
       for (const target of targets) {
         const from = since(target)
         const pending = from === earliest ? games : games.filter(game => game.time > from)
-        if (pending.length && !await sendGames(target, title, pending)) {
+        if (pending.length && !await sendGames(target, kind, pending)) {
           retry[target.id] = from
         }
       }
@@ -62,7 +48,7 @@ export async function pushTimedGames (subscriptions, prefix, title, getItems, ge
       if (failed === targets.length) continue
       await redis.set(key, failed ? JSON.stringify({ time: now, retry }) : String(now))
     } catch (error) {
-      logger.error(`Steam ${steamId} ${title}检查失败`, error.message)
+      logger.error(`Steam ${steamId} ${kind}检查失败`, error.message)
     }
   }
 }

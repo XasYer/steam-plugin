@@ -27,12 +27,13 @@ const renderTimes = new WeakMap()
  * 加载图片
  * @param {any} source
  * @param {import('@napi-rs/canvas').LoadImageOptions} options
+ * @param {AbortSignal} [signal] 整批图片共用的请求截止时间
  * @returns {Promise<import('@napi-rs/canvas').Image>}
  */
-export const loadImage = async (source, options = {}) => {
+export const loadImage = async (source, options = {}, signal) => {
   try {
     if (source?.startsWith?.('http')) {
-      const buffer = (await axios.get(source, { responseType: 'arraybuffer', timeout: 5000 })).data
+      const buffer = (await axios.get(source, { responseType: 'arraybuffer', timeout: 5000, signal })).data
       return await canvasPKG.loadImage(buffer, options)
     } else {
       return await canvasPKG.loadImage(source, options)
@@ -57,11 +58,11 @@ function drawSlot (ctx, image, { x, y, width, height, radius }) {
 }
 
 // 共享迭代器限制并发。解码后立即绘制，加载失败时自定义绘制函数可补上占位图。
-export async function drawImages (ctx, slots, draw = drawSlot) {
+export async function drawImages (ctx, slots, draw = drawSlot, signal) {
   const queue = slots.values()
   async function worker () {
     for (const slot of queue) {
-      const image = slot.source ? await loadImage(slot.source) : null
+      const image = slot.source && !signal?.aborted ? await loadImage(slot.source, {}, signal) : null
       draw(ctx, image, slot)
     }
   }

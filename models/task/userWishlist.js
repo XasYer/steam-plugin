@@ -9,7 +9,7 @@ export const { startTimer, callback } = createTask('愿望单推送', cfg => cfg
 
 async function check () {
   const subscriptions = await db.push.getAll({ wishlist: true })
-  await pushTimedGames(subscriptions, redisKey, '愿望单新增', getItems, getGames)
+  await pushTimedGames(subscriptions, redisKey, 'wishlist', getItems, getGames)
 }
 
 async function getItems ({ steamId }) {

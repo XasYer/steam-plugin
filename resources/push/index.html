@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}push/index.css">
+  {{if card.row}}<script src="{{pluResPath}}push/palette.cjs"></script>{{/if}}
+  <script src="{{pluResPath}}push/images.js"></script>
+</head>
+<body style="transform:scale({{layout.scale}})">
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="steam" viewBox="0 0 38 38">
+      <circle cx="19" cy="19" r="19" fill="currentColor"/>
+      <path fill="var(--bg)" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+      <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+      <path fill="var(--bg)" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/>
+    </symbol>
+  </svg>
+  <main id="container" class="{{card.kind}}" style="width:{{layout.width}}px;height:{{layout.height}}px">
+    {{if card.kind === 'hero' || card.kind === 'compact'}}
+      {{set row = card.row}}
+      {{if row.image}}
+        <div class="art thumb">
+          <svg><use href="#steam"/></svg>
+          <img {{if card.kind === 'hero'}}data-tone="cover" crossorigin="anonymous"{{/if}} src="{{row.image}}" alt="">
+        </div>
+      {{else}}
+        <svg class="mark"><use href="#steam"/></svg>
+        <b class="time">{{row.time}}</b>
+      {{/if}}
+      <div class="face thumb">
+        <svg><use href="#steam"/></svg>
+        {{if row.users[0].avatar}}<img {{if card.kind === 'compact'}}data-tone="avatar" crossorigin="anonymous"{{/if}} src="{{row.users[0].avatar}}" alt="">{{/if}}
+      </div>
+      {{if card.kind === 'hero'}}
+        <div class="identity">
+          <b>{{row.names}}</b><i class="{{row.type === 'start' ? 'bars' : 'stop'}}"></i><strong>{{row.action}}</strong>
+        </div>
+        <h1>{{row.title}}</h1>
+        <div class="detail"><svg><use href="#steam"/></svg>{{row.detail}}</div>
+      {{else}}
+        <i class="dot {{row.online || row.type === 'switch' ? 'on' : ''}}"></i>
+        <div class="identity"><b>{{row.names}}</b>{{row.action}}</div>
+        {{if row.previous}}
+          <div class="change"><b>{{row.previous}}</b><span>→</span><strong>{{row.title}}</strong></div>
+        {{else}}
+          <div class="detail">{{row.detail}}</div>
+        {{/if}}
+      {{/if}}
+    {{else if card.kind === 'group'}}
+      <header>
+        <svg><use href="#steam"/></svg><b>群友动态</b><span>{{card.count}}</span>
+        <svg class="clock"><use href="#clock"/></svg><strong>{{card.time}}</strong>
+      </header>
+      {{each card.rows row}}
+      <section class="activity {{row.type}}">
+        <div class="avatars">
+          {{each row.users user}}
+          <div class="person">
+            <div class="face thumb">
+              <svg><use href="#steam"/></svg>
+              {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
+            </div>
+            {{if user.status}}<i class="dot {{user.status === '已上线' ? 'on' : ''}}"></i>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        <div class="event">
+          <div class="identity">
+            <b>{{row.names}}</b>{{if row.type === 'start'}}<i class="bars"></i>{{/if}}{{row.action}}
+          </div>
+          {{if row.previous}}
+          <div class="change"><b>{{row.previous}}</b><span>→</span><strong>{{row.title}}</strong></div>
+          {{else}}
+          <div class="game">
+            <b>{{row.title}}</b>
+            {{if row.elapsed}}<svg class="clock"><use href="#clock"/></svg><span>{{row.elapsed}}</span>{{/if}}
+          </div>
+          {{/if}}
+        </div>
+        <div class="art thumb">
+          <svg><use href="#steam"/></svg>
+          {{if row.image}}<img src="{{row.image}}" alt="">{{/if}}
+        </div>
+      </section>
+      {{/each}}
+      <div class="states">
+        {{each card.states row}}
+        <div class="state {{if row.elapsed}}timed{{/if}}">
+          <div class="face thumb">
+            <svg><use href="#steam"/></svg>
+            {{if row.users[0].avatar}}<img src="{{row.users[0].avatar}}" alt="">{{/if}}
+          </div>
+          <b>{{row.names}}</b><i class="dot {{if row.online}}on{{/if}}"></i>{{row.action}}
+          {{if row.elapsed}}<small>{{row.detail}}</small>{{/if}}
+        </div>
+        {{/each}}
+      </div>
+    {{else if card.kind === 'sale'}}
+      {{each card.games game}}
+      <section class="offer">
+        <div class="art thumb">
+          <svg><use href="#steam"/></svg>
+          {{if game.image}}<img src="{{game.image}}" alt="">{{/if}}
+        </div>
+        <div class="product"><b>{{game.name || 'AppID ' + game.appid}}</b><strong>降价了</strong></div>
+        <div class="prices">
+          <strong>−{{game.price.discount}}%</strong><b>{{game.price.current}}</b><del>{{game.price.original}}</del>
+        </div>
+        {{if game.desc}}<div class="deadline"><svg class="clock"><use href="#clock"/></svg>{{game.desc}}</div>{{/if}}
+      </section>
+      {{/each}}
+    {{else}}
+      <header>
+        <div class="face thumb">
+          <svg><use href="#steam"/></svg>
+          {{if card.avatar}}<img src="{{card.avatar}}" alt="">{{/if}}
+        </div>
+        <b>{{card.name}}</b>的{{card.title}}<strong>{{card.count}}</strong>
+      </header>
+      <div class="games {{if card.columns === 1}}single{{/if}}" style="--cover:{{layout.coverWidth}}px;--height:{{layout.coverHeight}}px;--row:{{layout.rowHeight}}px">
+        {{each card.games game}}
+        <div class="tile">
+          <div class="art thumb">
+            <svg><use href="#steam"/></svg>
+            {{if game.image}}<img src="{{game.image}}" alt="">{{/if}}
+          </div>
+          <div class="caption">
+            <b>{{game.name}}</b>
+            {{if game.desc}}<span>{{game.desc}}</span>{{/if}}
+            {{if game.detail}}<span>{{game.detail}}</span>{{/if}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    {{/if}}
+  </main>
+</body>
+</html>
