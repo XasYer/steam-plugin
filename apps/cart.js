@@ -30,8 +30,14 @@ const rule = {
       if (info.is_free && modifyType === 'add') {
         return `${info.name}是免费游戏哦, 直接入库吧`
       }
+      if (!info.best_purchase_option) {
+        return `${info.name || appid}暂时没有可购买的选项哦~`
+      }
       const appType = info.best_purchase_option.packageid ? 'packageid' : 'bundleid'
-      const packageid = appType === 'packageid' ? info.best_purchase_option.packageid : info.best_purchase_option.bundleid
+      const packageid = info.best_purchase_option[appType]
+      if (!packageid) {
+        return `${info.name || appid}暂时没有可购买的选项哦~`
+      }
       // 先检查有没有在购物车中
       const cart = await api.IAccountCartService.GetCart(accessToken, country)
       const item = cart.line_items?.find(i => i[appType] === packageid)
@@ -50,7 +56,7 @@ const rule = {
         if (!item) {
           // 加入购物车
           const res = await api.IAccountCartService.AddItemsToCart(accessToken, { [appType]: packageid }, country)
-          if (res.cart.line_items?.some(i => i.packageid === packageid)) {
+          if (res.cart?.line_items?.some(i => i[appType] === packageid)) {
             return `已添加${info.name}到购物车~`
           } else {
             return `添加${info.name}到购物车失败...`

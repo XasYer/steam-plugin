@@ -1,6 +1,7 @@
 import { App, Config, Render } from '#components'
 import lodash from 'lodash'
-import { setting } from '#models'
+import { redis } from '#lib'
+import { setting, task } from '#models'
 
 const keys = lodash.chain(setting.getCfgSchemaMap())
   .map(i => i.key)
@@ -39,18 +40,13 @@ const rule = {
           return false
         }
 
-        const toggleKeys = [
-          '随机Bot',
-          '推送api'
-        ]
-        const key = (() => {
-          for (const i of toggleKeys) {
-            if (new RegExp(i, 'i').test(regRet[1])) {
-              return i
-            }
-          }
-          return regRet[1]
-        })()
+        const lowerMap = Object.fromEntries(
+          Object.entries(cfgSchemaMap).map(([k, v]) => [k.toLowerCase(), k])
+        )
+        const key = lowerMap[regRet[1].toLowerCase()]
+        if (!key) {
+          return true
+        }
 
         if (key == '全部') {
           val = !/关闭/.test(val)
@@ -63,6 +59,7 @@ const rule = {
               }
             }
           }
+          if (!Config.other.watchFile) task.startTask()
         } else {
           const cfgSchema = cfgSchemaMap[key]
           if (cfgSchema.type !== 'array') {
@@ -76,6 +73,9 @@ const rule = {
               val = val.trim() || cfgSchema.def
             }
             Config.modify(cfgSchema.fileName, cfgSchema.cfgKey, val)
+            if (cfgSchema.fileName === 'push' && !Config.other.watchFile) {
+              task.startTask()
+            }
           }
         }
       }
@@ -145,20 +145,24 @@ const rule = {
         }
         if (type === 'add') {
           if (data.some(i => i == id)) {
-            return `${id}已经在列表中了~`
+            return '该 apiKey 已经在列表中了~'
           } else {
             data.push(id)
             Config.modify('steam', 'apiKey', data)
-            return `已将${id}添加到apikey列表了~现在的apikey列表是:\n${data.join('\n') || '空'}`
+            return e.group_id
+              ? `已添加 apiKey（当前共 ${data.length} 个），请私聊查看完整列表~`
+              : `已将${id}添加到apikey列表了~现在的apikey列表是:\n${data.join('\n') || '空'}`
           }
         } else {
           const index = data.findIndex(i => i == id)
           if (index === -1) {
-            return `${id}不在apikey列表中~`
+            return '该 apiKey 不在列表中~'
           } else {
             data.splice(index, 1)
             Config.modify('steam', 'apiKey', data)
-            return `已将${id}移出apikey列表了~现在的apikey列表是:\n${data.join('\n') || '空'}`
+            return e.group_id
+              ? `已移出该 apiKey（当前剩余 ${data.length} 个），请私聊查看完整列表~`
+              : `已将${id}移出apikey列表了~现在的apikey列表是:\n${data.join('\n') || '空'}`
           }
         }
       }

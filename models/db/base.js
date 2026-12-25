@@ -15,6 +15,7 @@ const sequelize = new Sequelize({
 })
 
 await sequelize.authenticate()
+await sequelize.query('PRAGMA busy_timeout = 5000')
 
 export {
   Op,

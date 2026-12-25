@@ -100,9 +100,11 @@ const rule = {
         return `提示：约 ${Math.round(question.answer / 1000) * 1000} 人（取整）`
       }
       if (question.mode === 'price') {
-        return `提示：约 ${Math.round(question.answer / 1000) * 10}（以十为单位取整）`
+        const rounded = Math.round(question.answer / 1000) * 10
+        return rounded > 0 ? `提示：约 ${rounded}（以十为单位取整）` : '提示：价格在 10 以内'
       }
-      return `提示：${question.detail || '游戏类型未知'}，名称开头：${[...question.answers[0]][0]}`
+      const firstChar = question.answers?.[0] ? [...question.answers[0]][0] : '未知'
+      return `提示：${question.detail || '游戏类型未知'}，名称开头：${firstChar}`
     }
   },
   end: {

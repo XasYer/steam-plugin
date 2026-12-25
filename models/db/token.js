@@ -130,16 +130,18 @@ export async function getAllByUserId (userId) {
  * 删除accessToken
  * @param {string} userId
  * @param {string} steamId
+ * @param {import('sequelize').Transaction?} [transaction]
  * @returns
  */
-export async function del (userId, steamId) {
+export async function del (userId, steamId, transaction) {
   userId = String(userId)
   steamId = String(steamId)
   return await table.destroy({
     where: {
       userId,
       steamId
-    }
+    },
+    transaction
   })
 }
 

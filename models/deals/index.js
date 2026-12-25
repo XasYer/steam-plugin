@@ -1,11 +1,23 @@
 import axios from 'axios'
 import moment from 'moment'
 import _ from 'lodash'
+import { HttpProxyAgent } from 'http-proxy-agent'
+import { HttpsProxyAgent } from 'https-proxy-agent'
 import { api, db, group, utils } from '#models'
 import { Config, Render } from '#components'
+import { logger } from '#lib'
+
+function proxyConfig () {
+  if (!Config.steam.proxy) return {}
+  return {
+    httpAgent: new HttpProxyAgent(Config.steam.proxy),
+    httpsAgent: new HttpsProxyAgent(Config.steam.proxy)
+  }
+}
 
 async function gamerPowerGiveaways () {
   const res = await axios.get('https://www.gamerpower.com/api/giveaways', {
+    ...proxyConfig(),
     params: { platform: 'steam', type: 'game' },
     timeout: 15000,
     validateStatus: status => status === 200 || status === 201
@@ -89,6 +101,7 @@ export async function externalLow (price) {
   if (!key) return null
   try {
     const client = axios.create({
+      ...proxyConfig(),
       baseURL: 'https://api.isthereanydeal.com',
       timeout: 10000,
       params: { key }
@@ -103,7 +116,8 @@ export async function externalLow (price) {
     return Number.isInteger(cents) && cents >= 0
       ? { cents, day: low.timestamp?.slice(0, 10), source: 'IsThereAnyDeal · Steam' }
       : null
-  } catch {
+  } catch (error) {
+    logger.debug('ITAD 历史低价查询失败', price.appid, error.response?.status || error.code || error.message)
     return null
   }
 }

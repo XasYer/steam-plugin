@@ -197,7 +197,12 @@ export const cfgSchema = {
         title: 'ITAD API Key',
         key: 'itadKey',
         type: 'string',
+        secret: true,
         def: '',
+        input: value => {
+          const text = String(value || '').trim()
+          return /^(?:关闭|清空|删除|无|0)?$/.test(text) ? '' : text
+        },
         desc: '可选，用于查询 IsThereAnyDeal 所在地区 Steam 商店历史最低价'
       }
     }
@@ -413,14 +418,22 @@ export const cfgSchema = {
         key: '优惠推送间隔',
         type: 'string',
         def: '0 0 */3 * * *',
-        desc: '喜加一、史低、目标价与共同愿望单优惠检查间隔，支持 cron 或分钟数，留空关闭'
+        input: value => {
+          const text = String(value || '').trim()
+          return /^(?:关闭|清空|禁用|0)$/.test(text) ? '' : (text || '0 0 */3 * * *')
+        },
+        desc: '喜加一、史低、目标价与共同愿望单优惠检查间隔，支持 cron 或分钟数，设为关闭可停用'
       },
       communityReportTime: {
         title: '群报告采集时间',
         key: '群报告时间',
         type: 'string',
         def: '0 0 21 * * *',
-        desc: '每日群库存快照采集及周报/月报播报时间，支持 cron，留空关闭'
+        input: value => {
+          const text = String(value || '').trim()
+          return /^(?:关闭|清空|禁用|0)$/.test(text) ? '' : (text || '0 0 21 * * *')
+        },
+        desc: '每日群库存快照采集及周报/月报播报时间，支持 cron，设为关闭可停用'
       },
       userInventoryChange: {
         title: '库存变化推送',

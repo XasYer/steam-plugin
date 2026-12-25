@@ -41,7 +41,7 @@
         {{/if}}
         {{else if cfgItem.type ==='string'}}
         {{if cfg[cfgKey]}}
-        <div class="cfg-status">{{cfgGroupKey === 'steam' ? '已设置' : cfg[cfgKey]}}</div>
+        <div class="cfg-status">{{cfgGroupKey === 'steam' || cfgItem.secret ? '已设置' : cfg[cfgKey]}}</div>
         {{else}}
         <div class="cfg-status status-off">未设置</div>
         {{/if}}

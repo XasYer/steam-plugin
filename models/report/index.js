@@ -4,7 +4,8 @@ import { api, db, group, utils } from '#models'
 import { Config, Render } from '#components'
 
 export function compareSnapshots (before, after) {
-  const previous = new Map(before.map(game => [String(game.appid), game]))
+  const beforeList = typeof before === 'string' ? JSON.parse(before) : (before || [])
+  const previous = new Map(beforeList.map(game => [String(game.appid), game]))
   const gains = []
   const added = []
   for (const game of after) {

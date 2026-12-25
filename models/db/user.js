@@ -1,6 +1,7 @@
 import { delBySteamId } from './push.js'
 import { sequelize, DataTypes } from './base.js'
 import { del as statsDel } from './stats.js'
+import { del as tokenDel } from './token.js'
 import { del as familyInventoryDel } from './familyInventoryPush.js'
 
 /**
@@ -88,10 +89,11 @@ export async function del (userId, steamId) {
       const replacement = await table.findOne({ where: { userId }, order: [['id', 'ASC']], transaction })
       if (replacement) await replacement.update({ isBind: true }, { transaction })
     }
-    // 删除steamId对应的所有推送数据
+    // 删除steamId对应的所有推送数据及授权信息
     await delBySteamId(steamId, transaction)
     await statsDel(steamId, transaction)
     await familyInventoryDel(userId, steamId, undefined, undefined, transaction)
+    await tokenDel(userId, steamId, transaction)
     return 1
   })
 }
