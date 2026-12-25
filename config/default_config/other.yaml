@@ -47,3 +47,7 @@ watchFile: true
 # 可通过下面这个接口查看部分地区代码
 # https://api.steampowered.com/IStoreTopSellersService/GetCountryList/v1/?language=schinese
 countryCode: CN
+
+# IsThereAnyDeal API Key（可选），用于查询所在地区 Steam 商店历史低价
+# https://isthereanydeal.com/apps/my/
+itadApiKey: ''

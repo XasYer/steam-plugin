@@ -192,6 +192,13 @@ export const cfgSchema = {
         type: 'string',
         def: 'CN',
         desc: '设置默认地区代码,有些游戏有锁区,影响搜索,排行榜,价格格式等,常用:CN中国 US美国'
+      },
+      itadApiKey: {
+        title: 'ITAD API Key',
+        key: 'itadKey',
+        type: 'string',
+        def: '',
+        desc: '可选，用于查询 IsThereAnyDeal 所在地区 Steam 商店历史最低价'
       }
     }
   },
@@ -400,6 +407,13 @@ export const cfgSchema = {
         type: 'string',
         def: '0 5 12 * * ?',
         desc: '库存推送时间间隔 可以是cron 也可以是数字 单位分钟'
+      },
+      communityDealTime: {
+        title: '优惠订阅检查间隔',
+        key: '优惠推送间隔',
+        type: 'string',
+        def: '0 0 */3 * * *',
+        desc: '喜加一、史低、目标价与共同愿望单优惠检查间隔，支持 cron 或分钟数，留空关闭'
       },
       userInventoryChange: {
         title: '库存变化推送',

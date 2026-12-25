@@ -144,7 +144,8 @@ class Config {
    *  blackBotList: string[],
    *  whiteBotList: string[],
    *  blackGroupList: string[],
-   *  whiteGroupList: string[]
+   *  whiteGroupList: string[],
+   *  communityDealTime: number|string
    * }}
    */
   get push () {
@@ -166,7 +167,8 @@ class Config {
    *  priority: number,
    *  requireHashTag: boolean,
    *  watchFile: boolean,
-   *  countryCode: string
+   *  countryCode: string,
+   *  itadApiKey: string
    * }}
    */
   get other () {
