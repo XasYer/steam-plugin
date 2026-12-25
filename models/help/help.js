@@ -225,6 +225,14 @@ export const helpList = [
       {
         title: '#steam答题排行',
         desc: '查看本群今日答题积分排行榜'
+      },
+      {
+        title: '#steam群周报',
+        desc: '查看最近7天群友游玩与库存变化报告，支持#steam群月报'
+      },
+      {
+        title: '#steam开启群报告推送',
+        desc: '管理员开启或关闭每日快照采集与周期报告推送'
       }
     ]
   },

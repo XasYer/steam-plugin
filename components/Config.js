@@ -91,7 +91,8 @@ class Config {
    *  whiteBotList: string[],
    *  blackGroupList: string[],
    *  whiteGroupList: string[],
-   *  communityDealTime: number|string
+   *  communityDealTime: number|string,
+   *  communityReportTime: number|string
    * }}
    */
   get push () {
