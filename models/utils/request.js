@@ -131,8 +131,9 @@ async function getKey (keys = Config.steam.apiKey) {
 
   const keyNowUses = retKeys.map(k => `${redisUseKey}${now}:${k}`)
   const keyUses = await redis.mGet(keyNowUses)
-  const count = Math.min(...keyUses.map(i => i || 0))
-  const keyIndex = keyUses.findIndex(k => Number(k) === count) || 0
+  const counts = keyUses.map(i => Number(i) || 0)
+  const count = Math.min(...counts)
+  const keyIndex = Math.max(0, counts.indexOf(count))
   const key = retKeys[keyIndex]
   return { retKeys, retKey: key }
 }

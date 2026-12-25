@@ -23,8 +23,12 @@ const rule = {
       if (!textId) {
         return await bind.getBindSteamIdsImg(e.self_id, uid, e.group_id, userBindAll)
       }
-      const index = Number(textId) <= userBindAll.length ? Number(textId) - 1 : -1
+      const num = Number(textId)
+      const index = num >= 1 && num <= userBindAll.length ? num - 1 : -1
       const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
+      if (!steamId) {
+        return '请输入有效的 SteamID 或好友码哦~'
+      }
       // 检查steamId是否被绑定
       const bindInfo = await db.user.getBySteamId(steamId)
       if (bindInfo) {
@@ -60,8 +64,12 @@ const rule = {
       // 如果是主人可以at其他用户进行绑定
       const uid = utils.bot.getAtUid(e.isMaster ? e.at : '', e.user_id)
       const userBindAll = await db.user.getAllByUserId(uid)
-      const index = Number(textId) <= userBindAll.length ? Number(textId) - 1 : -1
+      const num = Number(textId)
+      const index = num >= 1 && num <= userBindAll.length ? num - 1 : -1
       const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
+      if (!steamId) {
+        return '请输入有效的 SteamID 或好友码哦~'
+      }
       // 检查steamId是否被绑定
       const bindInfo = await db.user.getBySteamId(steamId)
       if (bindInfo) {

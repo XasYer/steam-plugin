@@ -11,14 +11,18 @@ const steamIdOffset = 76561197960265728n
  * @returns {string} steamID
  */
 export function getSteamId (id) {
-  if (!id) {
+  if (!id || !/^\d+$/.test(String(id))) {
     return false
   }
-  id = BigInt(id)
-  if (id < steamIdOffset) {
-    id = id + steamIdOffset
+  const value = BigInt(id)
+  if (value <= 0n) {
+    return false
   }
-  return id.toString()
+  const steamId = value < steamIdOffset ? value + steamIdOffset : value
+  if (steamId < steamIdOffset || steamId > 18446744073709551615n) {
+    return false
+  }
+  return steamId.toString()
 }
 
 /**
@@ -107,14 +111,17 @@ export function getPersonaState (state) {
  * @property {string} ip_confirmer - 与 Access Token 关联的 IP 地址（确认者）。
  */
 export function decodeAccessTokenJwt (jwt) {
+  if (typeof jwt !== 'string') return false
   const parts = jwt.split('.')
   if (parts.length != 3) {
     return false
   }
-
-  const standardBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-
-  return JSON.parse(Buffer.from(standardBase64, 'base64').toString('utf8'))
+  try {
+    const standardBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(Buffer.from(standardBase64, 'base64').toString('utf8'))
+  } catch {
+    return false
+  }
 }
 
 /**

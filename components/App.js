@@ -190,8 +190,9 @@ export default class App {
           } else {
             logger.error(error)
           }
-          let message = error.message
+          let message = String(error.message || '')
           const keyMap = [
+            { key: 'proxy', title: '代理' },
             { key: 'apiProxy', title: 'api反代' },
             { key: 'storeProxy', title: 'store反代' },
             { key: 'commonProxy', title: '通用反代' },
@@ -199,12 +200,19 @@ export default class App {
           ]
           for (const i of keyMap) {
             const url = Config.steam[i.key]
-            if (url && error.message) {
+            if (url && message) {
+              message = message.replaceAll(url, `${i.title}地址`)
               try {
-                const { host } = new URL(url)
-                message = message.replace(host, `${i.title}地址`)
-              } catch (error) { /* ignore */ }
+                const parsed = new URL(url)
+                if (parsed.username) message = message.replaceAll(parsed.username, '***')
+                if (parsed.password) message = message.replaceAll(parsed.password, '***')
+                if (parsed.host) message = message.replaceAll(parsed.host, `${i.title}地址`)
+              } catch { /* ignore */ }
             }
+          }
+          const secrets = [...(Config.steam.apiKey || []), Config.other.itadApiKey].filter(Boolean)
+          for (const secret of secrets) {
+            if (message) message = message.replaceAll(String(secret), '***')
           }
           App.reply(e, `出错辣! ${message}`, { quote: true })
           res = true
