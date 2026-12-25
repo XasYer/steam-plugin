@@ -1,0 +1,116 @@
+@font-face { font-family: MiSans; src: url("../common/font/MiSans-Normal.ttf"); }
+@font-face { font-family: MiSans; font-weight: 700; src: url("../common/font/MiSans-Bold.ttf"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 920px; font: 22px/1.25 MiSans, sans-serif; transform-origin: 0 0; }
+main { position: relative; overflow: hidden; white-space: nowrap; color: var(--ink); }
+.day { --ink: #142d49; --bg: #dcf6fe; --sub: #385a76; --muted: #5f748c; --border: #fff;
+  background: radial-gradient(circle 382px at 214px -30px,#cdfafdc9,transparent),linear-gradient(#e6f5ff,#eff5fb 320px); }
+.night { --ink: #f4f8ff; --bg: #1e3554; --sub: #c3d5f1; --muted: #bbcee7; --border: #14223b;
+  background: radial-gradient(circle 382px at 214px -30px,#274a7bd7,transparent),linear-gradient(#101c33,#0e182b 320px); }
+img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+svg, strong, .face, .portrait, .game, .last { flex-shrink: 0; }
+.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+b, .names span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+h1, .summary, .caption, .player, h2, .member, .stats, .stats>div, strong { display: flex; align-items: center; }
+header { height: 185px; position: relative; overflow: hidden; }
+.banner { image-rendering: pixelated; left: 200px; width: 720px; height: 192px; }
+h1 { position: absolute; left: 36px; top: 36px; font-size: 44px; gap: 17px; }
+h1 svg { width: 50px; height: 50px; }
+.summary { position: absolute; top: 115px; left: 38px; height: 32px; font-size: 23px; color: var(--sub); }
+.summary svg { margin-right: 11px; }
+.summary i { width: 6px; height: 6px; background: currentColor; border-radius: 50%; margin: 0 17px; }
+.summary strong { font-size: 26px; color: var(--ink); margin: 0 6px; }
+.summary strong:first-of-type { margin-left: 0; color: #68efb8; }
+.page { position: absolute; right: 32px; top: 16px; text-align: center; min-width: 111px; font-size: 20px;
+  line-height: 35px; border-radius: 14px; background: #101c33cc; color: #f4f8ff; }
+.face, .cover { position: relative; display: grid; place-items: center; overflow: hidden; background: #254159; --bg: #254159; }
+.face svg, .cover svg { position: absolute; width: 56%; height: 56%; color: #89abc5; }
+.face { border-radius: 50%; width: 100%; height: 100%; }
+.face.loaded { background: transparent; }
+.face.loaded svg { display: none; }
+.face img { inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
+
+/* 游戏封面和同款玩家 */
+article { position: absolute; border-radius: 20px; overflow: hidden; background: linear-gradient(125deg,var(--base) 45%,#1a283e); }
+.cover { height: 197px; }
+.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 65px,var(--base) 197px); }
+.caption { position: absolute; left: 18px; right: 18px; top: 152px; justify-content: space-between; gap: 16px; font-size: 30px; }
+.caption strong { gap: 7px; height: 36px; border-radius: 12px; font-size: 20px; padding: 0 9px; background: #051522cf; color: var(--accent); }
+.bars {
+  width: 26px; height: 23px;
+  background: linear-gradient(currentColor,currentColor) left center / 3px 9px,
+    linear-gradient(currentColor,currentColor) 25% center / 3px 19px,
+    linear-gradient(currentColor,currentColor) center / 3px 14px,
+    linear-gradient(currentColor,currentColor) 75% center / 3px 23px,
+    linear-gradient(currentColor,currentColor) right center / 3px 11px;
+  background-repeat: no-repeat;
+}
+.player { position: absolute; gap: 10px; }
+.player .face { width: 44px; height: 44px; box-shadow: 0 0 0 2px #ffffff88; }
+.wide { background: var(--base); }
+.wide .cover { width: 426px; height: 248px; margin-left: auto; mask-image: linear-gradient(90deg,transparent 2px,#000 140px); }
+.wide .cover img { object-position: right center; }
+.wide .cover::after { background: none; }
+.wide .cover.fade { height: 174px; }
+.wide .cover.fade::after { background: linear-gradient(transparent 100px,var(--base)); }
+.wide .caption { display: block; left: 27px; top: 28px; font-size: 33px; width: 377px; }
+.wide .caption.short { top: 50px; }
+.wide .caption strong { margin-top: 6px; font-size: 22px; background: none; padding: 0; }
+article.compact { border-radius: 16px; }
+.compact .cover { height: var(--cover); }
+.compact .cover::after { background: linear-gradient(transparent 60%,var(--base)); }
+.compact .caption { top: var(--cover); left: 13px; right: 13px; height: 33px; font-size: var(--title); }
+.compact .player { gap: 9px; font-size: 19px; color: #d4e1f3; }
+.compact .player .face { width: 36px; height: 36px; }
+
+/* 头像和昵称 */
+section { position: absolute; left: 32px; width: 856px; }
+h2 { height: 73px; gap: 15px; font-size: 29px; padding: 6px 3px 0; }
+h2 span { font-size: 21px; color: var(--muted); font-weight: 400; }
+h2::after { content: ''; flex: 1; height: 1px; background: #cadbe9; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); }
+.member { position: relative; height: 94px; padding: 0 20px; gap: 16px; min-width: 0; }
+.portrait { position: relative; width: 60px; height: 60px; }
+.portrait::after { content: ''; position: absolute; width: 16px; height: 16px; bottom: 1px; right: 0;
+  border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 3px var(--border); }
+.names { flex: 1; min-width: 0; font-size: 25px; }
+.names span { margin-top: 3px; font-size: 19px; color: var(--muted); }
+.others h2 { font-size: 27px; gap: 13px; }
+.others h2::after { background: #b2cce344; }
+.others .icon { color: var(--muted); width: 28px; height: 28px; }
+.others strong { justify-content: center; width: 46px; height: 34px; font-size: 21px; border-radius: 17px; color: #c1d8f4; background: #253952; }
+.others .grid { grid-template-columns: repeat(4, 217px); }
+.others .member { height: 98px; padding: 0 9px; gap: 20px; }
+.others .portrait { width: 58px; height: 58px; }
+.others .portrait::before { content: ''; position: absolute; inset: -4px; border: 2px solid var(--dot); border-radius: 50%; opacity: .62; }
+.others .names span { color: var(--dot); font-size: 20px; font-weight: 700; }
+
+/* 按状态分组的成员列表 */
+.stats, .day .grid { background: #fff; border-radius: 20px; }
+.stats { height: 102px; margin: 0 32px; color: var(--muted); font-weight: 700; }
+.stats>div { flex: 1; height: 48px; padding: 0 23px; gap: 12px; }
+.stats>div + div { border-left: 1px solid #d6e2ef; }
+.stats i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; }
+.stats svg { width: 30px; height: 30px; }
+.stats b { font-size: 34px; color: var(--ink); margin-left: auto; }
+.stats.dense>div { display: grid; grid-template-columns: 48px 1fr; gap: 0 12px; height: 60px; padding: 0 18px; font-size: 19px; }
+.stats.dense i { grid-row: span 2; }
+.stats.dense b { margin-left: 0; font-size: 28px; }
+.day .grid { position: relative; display: block; }
+.day .member { position: absolute; }
+.split::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: #d6e2ef; }
+.rule::after { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: #d6e2ef; }
+.game { position: relative; height: 60px; border-radius: 11px; overflow: hidden; background: #254159; }
+.game b { position: relative; line-height: 60px; color: #fff; padding: 0 5px; text-align: center; background: linear-gradient(#03102280,#031022e6); }
+.last { font-size: 20px; color: var(--muted); }
+.badge { justify-content: center; width: 96px; gap: 7px; height: 36px; border-radius: 12px; font-size: 21px; }
+.badge svg { width: 20px; height: 20px; }
+.member.compact { display: grid; grid-template-columns: 52px minmax(0,1fr); grid-template-rows: 28px 34px; align-content: center; padding: 0 14px; gap: 4px 12px; }
+.compact .portrait { width: 52px; height: 52px; grid-row: span 2; }
+.compact .names { display: flex; align-items: baseline; gap: 8px; font-size: 22px; }
+.compact .names b:not(:only-child) { max-width: 55%; flex-shrink: 0; }
+.compact .names span { margin: 0; font-size: 16px; }
+.compact .game { height: 34px; border-radius: 9px; }
+.compact .game b { line-height: 34px; font-size: 19px; }
+.compact .last { font-size: 18px; }
+.compact .badge { width: 79px; height: 30px; border-radius: 10px; font-size: 18px; gap: 4px; }

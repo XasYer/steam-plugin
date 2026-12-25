@@ -2,49 +2,12 @@ import { join } from 'node:path'
 import pushPalette from '../../resources/push/palette.cjs'
 import { Config, Version } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
-import { icon, steamMark, text } from './drawing.js'
+import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
 
 function gradient (ctx, width, ...stops) {
   const fill = ctx.createLinearGradient(0, 0, width, 0)
   for (const [position, color] of stops) fill.addColorStop(position, color)
   return fill
-}
-
-function box (ctx, x, y, w, h, color, radius = 0) {
-  ctx.fillStyle = color
-  if (!radius) return ctx.fillRect(x, y, w, h)
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, radius)
-  ctx.fill()
-}
-
-function photo (ctx, image, { x, y, w, h, r = 0 }) {
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
-  ctx.clip()
-  if (image) {
-    const k = Math.max(w / image.width, h / image.height)
-    const sw = w / k
-    const sh = h / k
-    ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, x, y, w, h)
-  } else {
-    box(ctx, x, y, w, h, '#254159')
-    const size = Math.min(w, h) * 0.56
-    steamMark(ctx, x + (w - size) / 2, y + (h - size) / 2, '#89abc5', '#254159', size)
-  }
-  ctx.restore()
-}
-
-function avatar (ctx, image, x, y, size, border, radius = size / 2) {
-  box(ctx, x - 2, y - 2, size + 4, size + 4, border, radius + 2)
-  photo(ctx, image, { x, y, w: size, h: size, r: radius })
-}
-
-function statusDot (ctx, x, y, color, border, radius = 7, gap = 3) {
-  const outer = radius + gap
-  box(ctx, x - outer, y - outer, outer * 2, outer * 2, border, outer)
-  box(ctx, x - radius, y - radius, radius * 2, radius * 2, color, radius)
 }
 
 function statusBadge (ctx, label, x, centerY, tone, large = false) {
@@ -58,11 +21,6 @@ function statusBadge (ctx, label, x, centerY, tone, large = false) {
   ctx.strokeStyle = tone.color + '40'
   ctx.stroke()
   text(ctx, label, x + padding, centerY + size * 0.36, size, tone.color, width, 'Bold')
-}
-
-function bars (ctx, x, y, color) {
-  const heights = [9, 19, 14, 23, 11]
-  heights.forEach((h, i) => box(ctx, x + i * 5.5, y - h / 2, 3.2, h, color, 2))
 }
 
 function drawHero (ctx, row, cover, face, tone) {

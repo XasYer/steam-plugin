@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}group/index.css">
+  <script src="{{pluResPath}}push/images.js"></script>
+</head>
+<body style="transform:scale({{layout.scale}})">
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="steam" viewBox="0 0 38 38">
+      <circle cx="19" cy="19" r="19" fill="currentColor"/>
+      <path fill="var(--bg)" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+      <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+      <path fill="var(--bg)" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 24 24">
+      <path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/>
+    </symbol>
+    <symbol id="group" viewBox="0 0 24 24">
+      <path d="M3 21V19Q3 14 8.5 14Q14 14 14 19V21M15 14Q21 14 21 19V20M8.5 3A4 4 0 1 1 8.49 3M15 3Q19 3 19 7Q19 11 15 11"/>
+    </symbol>
+    <symbol id="playing" viewBox="0 0 24 24">
+      <path d="M8 5Q4 4 3 9L1.6 16Q1.2 20 4 20Q5 20 8 16H16Q19 20 20 20Q23 20 22.4 16L21 9Q20 4 16 5ZM5.5 10.8H10.5M8 8.3V13.3M15.3 11.8h.2M18 9.2h.2"/>
+    </symbol>
+    <symbol id="away" viewBox="0 0 24 24"><path d="M21 15A9.5 9.5 0 0 1 9 3A9.5 9.5 0 1 0 21 15Z"/></symbol>
+    <symbol id="online" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="offline" viewBox="0 0 24 24"><path d="M7 6V18M17 6V18" stroke-width="5"/></symbol>
+    <symbol id="other" viewBox="0 0 24 24"><path d="M4 12h2M11 12h2M18 12h2"/></symbol>
+  </svg>
+  <main id="container" class="{{page.playing ? 'night' : 'day'}}" style="height:{{layout.height}}px">
+    <header>
+      <img class="banner" src="{{pluResPath}}group/{{layout.banner}}" alt="">
+      <h1><svg><use href="#steam"/></svg>{{layout.title}}</h1>
+      <div class="summary">
+        <svg class="icon"><use href="#clock"/></svg><b>{{page.time}}</b><i></i>
+        {{if !page.playing}}
+          <b>{{page.total}} 个 Steam 账号</b>
+        {{else if page.active}}
+          <strong>{{page.active}} 人</strong> 正在玩 <strong>{{page.gameCount}} 款</strong> 游戏
+        {{else}}
+          暂无群友在玩游戏
+        {{/if}}
+      </div>
+      {{if layout.number}}<b class="page">{{layout.number}}</b>{{/if}}
+    </header>
+    {{if page.playing}}
+      {{each layout.cards card}}
+      <article class="{{if card.wide}}wide{{else if card.compact}}compact{{/if}}" style="top:{{card.top}}px;left:{{card.left}}px;width:{{card.width}}px;height:{{card.height}}px;--base:{{card.bg}};--accent:{{card.accent}};{{if card.compact}}--cover:{{card.coverHeight}}px;--title:{{card.titleSize}}px{{/if}}">
+        <div class="cover {{if card.roster}}fade{{/if}}">
+          <svg><use href="#steam"/></svg>
+          {{if card.image}}<img src="{{card.image}}" alt="">{{/if}}
+        </div>
+        <div class="caption {{if card.players.length <= 3 || card.roster}}short{{/if}}">
+          <b>{{card.name}}</b>
+          {{if !card.compact}}<strong style="min-width:{{card.badgeWidth}}px"><i class="bars"></i>{{card.label}}{{if card.wide}}正在玩{{/if}}</strong>{{/if}}
+        </div>
+        {{each card.players player}}
+        <div class="player" style="left:{{player.left}}px;top:{{player.top}}px;width:{{player.width - 3}}px">
+          <div class="face">
+            <svg><use href="#steam"/></svg>
+            {{if player.user.avatar}}<img src="{{player.user.avatar}}" alt="">{{/if}}
+          </div>
+          <b>{{player.user.name}}</b>
+        </div>
+        {{/each}}
+      </article>
+      {{/each}}
+      {{if layout.others.length}}
+      <section class="others" style="top:{{layout.top}}px">
+        <h2><svg class="icon"><use href="#group"/></svg>未在游戏中<strong>{{layout.others.length}}</strong></h2>
+        <div class="grid">
+          {{each layout.others user}}
+          <div class="member" style="--dot:{{user.tone.light}}">
+            <div class="portrait">
+              <div class="face">
+                <svg><use href="#steam"/></svg>
+                {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
+              </div>
+            </div>
+            <div class="names"><b>{{user.name}}</b><span>{{user.tone.label}}</span></div>
+          </div>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+    {{else}}
+      {{if layout.showStats}}
+      <div class="stats {{if layout.dense}}dense{{/if}}">
+        {{each page.stats item}}
+        <div>
+          <i style="background:{{item.tone.bg}};color:{{item.tone.ink}}"><svg class="icon"><use href="#{{item.key}}"/></svg></i>
+          <span>{{item.tone.label}}</span><b>{{item.count}}</b>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+      {{each layout.sections section}}
+      <section style="top:{{section.top}}px">
+        <h2>{{section.title}}<span>{{section.cells.length}} 人</span></h2>
+        <div class="grid" style="height:{{section.height}}px">
+          {{each section.cells cell}}
+          {{set user = cell.user}}
+          <div class="member {{if cell.compact}}compact{{/if}} {{if cell.left}}split{{/if}} {{if cell.top}}rule{{/if}}" style="--dot:{{user.tone.color}};left:{{cell.left}}px;top:{{cell.top}}px;width:{{cell.width}}px;height:{{section.rowHeight}}px">
+            <div class="portrait">
+              <div class="face">
+                <svg><use href="#steam"/></svg>
+                {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
+              </div>
+            </div>
+            <div class="names">
+              <b>{{user.name}}</b>
+              {{if user.name !== user.steamName}}<span>{{user.steamName}}</span>{{/if}}
+            </div>
+            {{if user.game}}
+              <div class="game" style="width:{{cell.coverWidth}}px">
+                {{if user.game.image}}<img src="{{user.game.image}}" alt="">{{/if}}
+                <b>{{user.game.name}}</b>
+              </div>
+            {{else if user.state === 'offline'}}
+              <span class="last">{{user.last || user.tone.label}}</span>
+            {{else}}
+              <strong class="badge" style="background:{{user.tone.bg}};color:{{user.tone.ink}}">
+                <svg class="icon"><use href="#{{user.state}}"/></svg>{{user.tone.label}}
+              </strong>
+            {{/if}}
+          </div>
+          {{/each}}
+        </div>
+      </section>
+      {{/each}}
+    {{/if}}
+  </main>
+</body>
+</html>

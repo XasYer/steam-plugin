@@ -1,6 +1,7 @@
 import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
 import _ from 'lodash'
+import { groupPages } from '../models/group.js'
 
 task.startTask()
 
@@ -250,9 +251,8 @@ const rule = {
     fnc: async e => {
       const isAll = e.msg.includes('全部')
       let list = []
-      // TODO: 是否开启全部群友状态查询
       if (isAll) {
-        list = await db.push.getAll({ }, false)
+        list = await db.push.getAll({}, false)
         if (!list.length) {
           return Config.tips.noSteamIdTips
         }
@@ -267,56 +267,14 @@ const rule = {
           return '本群还没有推送用户哦'
         }
       }
-      list = _.uniqBy(list, 'steamId')
-      const userState = await utils.steam.getUserSummaries(list.map(i => i.steamId))
-      if (!userState.length) {
-        return '获取玩家状态失败, 再试一次叭'
+      const playing = e.msg.includes('在玩什么')
+      for await (const page of groupPages(e, list, playing, isAll)) {
+        const image = await Render.render('group/index', { page })
+        if (!image || typeof image === 'string') return image || Config.tips.makeImageFailedTips
+        if (page.index === page.pages) return image
+        await App.reply(e, image, { at: false })
       }
-      const playing = []
-      const notPlaying = []
-      const sort = (i) => {
-        if (i.personastate == 1) {
-          return 0
-        } else if (i.personastate == 0) {
-          return 2
-        } else {
-          return 1
-        }
-      }
-      for (const i of _.sortBy(userState, sort)) {
-        const userInfo = list.find(j => j.steamId == i.steamid)
-        const nickname = isAll ? i.personaname : await utils.bot.getUserName(userInfo.botId, userInfo.userId, e.group_id) || userInfo.userId
-        if (i.gameid) {
-          playing.push({
-            name: i.gameextrainfo,
-            detail: nickname,
-            desc: i.personaname,
-            image: utils.steam.getHeaderImgUrlByAppid(i.gameid)
-          })
-        } else {
-          notPlaying.push({
-            name: nickname,
-            detail: i.personaname,
-            desc: utils.steam.getPersonaState(i.personastate),
-            image: await utils.bot.getUserAvatar(userInfo.botId, userInfo.userId, userInfo.groupId) || (Config.other.steamAvatar ? i.avatarfull : `https://q.qlogo.cn/g?b=qq&s=100&nk=${userInfo.userId}`),
-            isAvatar: true,
-            descBgColor: utils.steam.getStateColor(i.personastate)
-          })
-        }
-      }
-      const data = [
-        {
-          title: '正在玩游戏的群友',
-          desc: `共${playing.length}个`,
-          games: playing
-        },
-        {
-          title: '没有在玩游戏的群友',
-          desc: `共${notPlaying.length}个`,
-          games: notPlaying
-        }
-      ]
-      return await Render.render('inventory/index', { data })
+      return '获取玩家状态失败, 再试一次叭'
     }
   },
   run: {

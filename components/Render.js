@@ -1,4 +1,5 @@
 import { pushLayout } from '../models/pushLayout.js'
+import { groupLayout } from '../models/groupLayout.js'
 import { join } from 'path'
 import { puppeteer } from '#lib'
 import { canvas, utils } from '#models'
@@ -51,7 +52,10 @@ const Render = {
       },
       ...params
     }
-    if (path === 'push/index') {
+    if (path === 'group/index') {
+      data.layout = groupLayout(params.page, Config.other.renderScale)
+      if (Config.other.renderType == 2) return canvas.group.render(params.page, data.layout)
+    } else if (path === 'push/index') {
       data.layout = pushLayout(params.card, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
     } else if (path === 'inventory/gallery') {

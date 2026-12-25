@@ -1,5 +1,47 @@
 import { canvasPKG } from './canvas.js'
 
+export function box (ctx, x, y, w, h, color, radius = 0) {
+  ctx.fillStyle = color
+  if (!radius) return ctx.fillRect(x, y, w, h)
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, radius)
+  ctx.fill()
+}
+
+export function photo (ctx, image, { x, y, w, h, r = 0, alignX = 0.5 }) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
+  ctx.clip()
+  if (image) {
+    const k = Math.max(w / image.width, h / image.height)
+    const sw = w / k
+    const sh = h / k
+    ctx.drawImage(image, (image.width - sw) * alignX, (image.height - sh) / 2, sw, sh, x, y, w, h)
+  } else {
+    box(ctx, x, y, w, h, '#254159')
+    const size = Math.min(w, h) * 0.56
+    steamMark(ctx, x + (w - size) / 2, y + (h - size) / 2, '#89abc5', '#254159', size)
+  }
+  ctx.restore()
+}
+
+export function avatar (ctx, image, x, y, size, border, radius = size / 2) {
+  box(ctx, x - 2, y - 2, size + 4, size + 4, border, radius + 2)
+  photo(ctx, image, { x, y, w: size, h: size, r: radius })
+}
+
+export function statusDot (ctx, x, y, color, border, radius = 7, gap = 3) {
+  const outer = radius + gap
+  box(ctx, x - outer, y - outer, outer * 2, outer * 2, border, outer)
+  box(ctx, x - radius, y - radius, radius * 2, radius * 2, color, radius)
+}
+
+export function bars (ctx, x, y, color) {
+  const heights = [9, 19, 14, 23, 11]
+  heights.forEach((h, i) => box(ctx, x + i * 5.5, y - h / 2, 3.2, h, color, 2))
+}
+
 export function text (ctx, value, x, y, size, color, width, font = 'MiSans') {
   ctx.font = `${size}px ${font}`
   ctx.fillStyle = color
@@ -38,6 +80,10 @@ export function steamMark (ctx, x, y, foreground, background, size = 38) {
 }
 
 const paths = {
+  group: 'M3 21V19Q3 14 8.5 14Q14 14 14 19V21M15 14Q21 14 21 19V20M8.5 3A4 4 0 1 1 8.49 3M15 3Q19 3 19 7Q19 11 15 11',
+  playing: 'M8 5Q4 4 3 9L1.6 16Q1.2 20 4 20Q5 20 8 16H16Q19 20 20 20Q23 20 22.4 16L21 9Q20 4 16 5ZM5.5 10.8H10.5M8 8.3V13.3M15.3 11.8h.2M18 9.2h.2',
+  away: 'M21 15A9.5 9.5 0 0 1 9 3A9.5 9.5 0 1 0 21 15Z',
+  other: 'M4 12h2M11 12h2M18 12h2',
   pin: 'M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10Z',
   clock: 'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14',
   friend: 'M16 21V19Q16 15 12 15H6Q2 15 2 19V21M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7ZM16 10H23M19.5 6.5V13.5',
