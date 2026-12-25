@@ -93,3 +93,17 @@ export async function GetPlayerBans (steamIds) {
   })
   return batches.flat()
 }
+
+/**
+ * 将 Steam 个人主页自定义 URL（vanityurl）解析为 64 位 SteamID
+ * @param {string} vanityurl
+ * @returns {Promise<string|null>}
+ */
+export async function ResolveVanityURL (vanityurl) {
+  const res = await utils.request.get('ISteamUser/ResolveVanityURL/v1', {
+    params: {
+      vanityurl: String(vanityurl).trim()
+    }
+  })
+  return res.response?.success === 1 ? String(res.response.steamid) : null
+}

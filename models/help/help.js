@@ -12,7 +12,7 @@ export const helpList = [
       },
       {
         title: '#steam绑定',
-        desc: '绑定steamid或好友码'
+        desc: '支持 SteamID、好友码或个人主页链接绑定'
       },
       {
         title: '#steam解除绑定',
@@ -345,6 +345,10 @@ export const helpList = [
       {
         title: '#steam主动推送',
         desc: '主动触发推送流程'
+      },
+      {
+        title: '#steamKey状态',
+        desc: '查看多 API Key 脱敏负载、冷却与动态并发状态'
       },
       {
         title: '#steam清除退群用户数据',
