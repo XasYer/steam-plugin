@@ -105,7 +105,7 @@ export default class YamlReader {
    * @param {string} key - 参数键名
    * @param {any} value - 新的参数值
    */
-  set (key, value) {
+  set (key, value, save = true) {
     const keys = key.split('.')
     const lastKey = keys.pop()
     let current = this.document
@@ -120,7 +120,7 @@ export default class YamlReader {
     const node = current.get(lastKey, true)
     if (YAML.isSeq(node) && Array.isArray(value)) setList(this.document, node, value)
     else current.set(lastKey, value)
-    this.write()
+    if (save) this.write()
   }
 
   /**
@@ -145,9 +145,16 @@ export default class YamlReader {
   }
 
   /**
-     * 将更新后的Document对象写入YAML文件中。
+     * 原子写入YAML文件，防止并发或中途崩溃导致配置损坏清空。
      */
   write () {
-    fs.writeFileSync(this.filePath, stringify(this.document, this.source), 'utf8')
+    const target = fs.existsSync(this.filePath) ? fs.realpathSync(this.filePath) : this.filePath
+    const tmp = `${target}.${randomUUID()}.tmp`
+    try {
+      fs.writeFileSync(tmp, stringify(this.document, this.source), 'utf8')
+      fs.renameSync(tmp, target)
+    } finally {
+      fs.rmSync(tmp, { force: true })
+    }
   }
 }

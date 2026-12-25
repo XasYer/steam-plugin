@@ -340,8 +340,20 @@ export function getStateColor (state) {
   }
 }
 
+const gameInfoMemoryCache = new Map()
+const gameInfoMemoryTtlMs = 30 * 60 * 1000
+const gameInfoMemoryMax = 2000
+
+function setMemoryGameInfo (id, info) {
+  if (gameInfoMemoryCache.size >= gameInfoMemoryMax && !gameInfoMemoryCache.has(id)) {
+    const oldest = gameInfoMemoryCache.keys().next().value
+    if (oldest !== undefined) gameInfoMemoryCache.delete(oldest)
+  }
+  gameInfoMemoryCache.set(id, { info, expiresAt: Date.now() + gameInfoMemoryTtlMs })
+}
+
 /**
- * 从数据库中获取游戏中文名
+ * 从内存与数据库中获取游戏中文名及封面元数据
  * @param {string[]} appids
  * @returns {Promise<{[appid: string]: import('models/db/game').GameColumns}>}
  */
@@ -351,17 +363,35 @@ export async function getGameSchineseInfo (appids) {
     return {}
   }
   try {
+    const nowMs = Date.now()
+    const appInfo = {}
+    const missMemory = []
+    for (const id of appids) {
+      const cached = gameInfoMemoryCache.get(id)
+      if (cached && cached.expiresAt > nowMs) {
+        appInfo[id] = cached.info
+      } else {
+        if (cached) gameInfoMemoryCache.delete(id)
+        missMemory.push(id)
+      }
+    }
+    if (!missMemory.length) return appInfo
+
     // 先从数据库中找出对应的游戏名
-    const appInfo = await db.game.get(appids)
-    const cacheAppids = Object.keys(appInfo)
+    const dbInfo = await db.game.get(missMemory)
+    Object.assign(appInfo, dbInfo)
+    const cacheAppids = Object.keys(dbInfo)
     // 找到没有被缓存的appid
-    const noCacheAppids = _.difference(appids, cacheAppids)
+    const noCacheAppids = _.difference(missMemory, cacheAppids)
     // 找到缓存超过3天的appid
     const now = moment().unix()
     const cacheExpiredAppids = cacheAppids.filter(i => {
-      const lastUpdatedTime = moment(appInfo[i].updatedAt).unix()
+      const lastUpdatedTime = moment(dbInfo[i].updatedAt).unix()
       return (now - lastUpdatedTime) > 3 * 24 * 60 * 60
     })
+    for (const id of _.difference(cacheAppids, cacheExpiredAppids)) {
+      setMemoryGameInfo(id, dbInfo[id])
+    }
     const hasCacheAppids = [...noCacheAppids, ...cacheExpiredAppids]
     if (hasCacheAppids.length) {
       // 获取游戏名
@@ -392,7 +422,10 @@ export async function getGameSchineseInfo (appids) {
           await db.game.set(i.appid, i)
         }
       }
-      Object.assign(appInfo, _.keyBy(cache, 'appid'))
+      for (const item of cache) {
+        appInfo[item.appid] = item
+        setMemoryGameInfo(item.appid, item)
+      }
     }
     return appInfo
   } catch (error) {
