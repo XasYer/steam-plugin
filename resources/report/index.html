@@ -1,0 +1,185 @@
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" href="{{pluResPath}}report/index.css">
+<style>
+  body, #container { width: {{width}}px; }
+</style>
+<script>
+  function useBackup (image, slow = false) {
+    const fallback = image.dataset.fallback
+    if (!slow && fallback && fallback !== image.src) {
+      image.removeAttribute('data-fallback')
+      image.src = fallback
+    } else if (image.src.startsWith('https://shared.akamai.steamstatic.com/')) {
+      image.src = image.src.replace('shared.akamai.steamstatic.com', 'shared.fastly.steamstatic.com')
+      image.removeAttribute('data-fallback')
+    } else if (!slow) {
+      image.remove()
+    }
+  }
+
+  document.addEventListener('error', event => {
+    if (event.target.classList?.contains('cover') || event.target.classList?.contains('avatar')) {
+      useBackup(event.target)
+    }
+  }, true)
+
+  document.addEventListener('load', event => {
+    const image = event.target
+    if (image.classList?.contains('avatar')) {
+      image.parentElement?.classList.add('loaded')
+      return
+    }
+    if (!image.classList?.contains('cover')) return
+    const card = image.closest('.card')
+    const canvas = card?.querySelector('canvas')
+    if (!canvas) return
+    const tint = canvas.getContext('2d')
+    tint.imageSmoothingQuality = 'high'
+    tint.drawImage(image, 0, 0, 1, 1)
+  }, true)
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const { width, height } = document.getElementById('container').getBoundingClientRect()
+    const scale = Math.min(1, 16000 / Math.max(width, height), Math.sqrt(16000000 / (width * height)))
+    if (scale < 1) document.body.style.transform += ' scale(' + scale + ')'
+
+    const media = document.querySelectorAll('.cover, .avatar')
+    setTimeout(() => {
+      for (const image of media) {
+        if (image.isConnected && !image.complete) useBackup(image, true)
+      }
+    }, 12000)
+    setTimeout(() => {
+      for (const image of media) {
+        if (image.isConnected && !image.complete) {
+          image.removeAttribute('src')
+          image.remove()
+        }
+      }
+    }, 20000)
+  })
+</script>
+{{/block}}
+
+{{block 'main'}}
+<div class="report {{if columns === 1}}compact{{else if columns === 2}}narrow{{/if}}">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 38 38">
+        <g id="steam-mark">
+          <circle cx="19" cy="19" r="19" fill="currentColor"/>
+          <path fill="#152f32" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+          <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+          <path fill="#152f32" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+        </g>
+      </svg>
+      STEAM
+    </div>
+    <h1><span>{{title}}</span></h1>
+    {{if badge}}<b>{{badge}}</b>{{/if}}
+  </header>
+
+  {{if summary || note}}
+  <div class="summary">
+    <span>{{summary}}</span>
+    {{if note}}<span>{{note}}</span>{{/if}}
+  </div>
+  {{/if}}
+
+  {{if metrics && metrics.length}}
+  <div class="metrics">
+    {{each metrics item}}
+    <div class="metric">
+      <span class="label">{{item.label}}</span>
+      <strong>{{item.value}}</strong>
+      {{if item.sub}}<small>{{item.sub}}</small>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{if notes && notes.length}}
+  <div class="notes">
+    {{each notes line}}
+    <div class="note-line">{{line}}</div>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{each sections section}}
+  <section class="block">
+    {{if section.title}}
+    <div class="section-head">
+      <h2>{{section.title}}</h2>
+      {{if section.desc}}<span>{{section.desc}}</span>{{/if}}
+    </div>
+    {{/if}}
+
+    {{if !section.items || !section.items.length}}
+    <div class="empty">{{section.empty || '暂无数据'}}</div>
+    {{else if section.layout === 'rows'}}
+    <div class="rows">
+      {{each section.items item}}
+      <div class="row">
+        {{if item.rank}}<span class="rank">{{item.rank}}</span>{{/if}}
+        {{if !item.noImg}}
+        <div class="{{if item.isAvatar}}face{{else}}mini-art{{/if}}">
+          <svg viewBox="0 0 38 38"><use href="#steam-mark"/></svg>
+          {{if item.image}}<img class="{{if item.isAvatar}}avatar{{else}}cover{{/if}}" src="{{item.image}}" data-fallback="{{item.fallback}}" alt="">{{/if}}
+        </div>
+        {{/if}}
+        <div class="row-main">
+          <div class="row-title">{{item.name}}</div>
+          {{if item.detail}}<div class="row-detail">{{item.detail}}</div>{{/if}}
+          {{if item.percent != null}}
+          <div class="bar"><i style="width:{{item.percent}}%"></i></div>
+          {{/if}}
+        </div>
+        <div class="row-side">
+          {{if item.value}}<strong>{{item.value}}</strong>{{/if}}
+          {{if item.sub}}<span>{{item.sub}}</span>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <div class="cards">
+      {{each section.items item}}
+      <div class="card">
+        <div class="art">
+          <svg viewBox="0 0 38 38"><use href="#steam-mark"/></svg>
+          {{if item.image}}<img class="cover" src="{{item.image}}" data-fallback="{{item.fallback}}" alt="">{{/if}}
+        </div>
+        <div class="details">
+          <canvas width="1" height="1"></canvas>
+          <div class="card-title">
+            <h3>{{item.name || 'App ' + item.appid}}</h3>
+            {{if item.rank}}<b>{{item.rank}}</b>{{/if}}
+          </div>
+          {{if item.price && item.price.discount}}
+          <div class="price-line">
+            <span class="discount">-{{item.price.discount}}%</span>
+            <b>{{item.price.current}}</b>
+            <del>{{item.price.original}}</del>
+          </div>
+          {{else if item.detail}}
+          <div class="card-detail">{{item.detail}}</div>
+          {{else if item.appid}}
+          <div class="card-detail">AppID&nbsp; {{item.appid}}</div>
+          {{/if}}
+          <div class="card-foot">
+            <span class="desc">{{item.desc}}</span>
+            {{if item.accent}}<span class="accent">{{item.accent}}</span>{{/if}}
+          </div>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </section>
+  {{/each}}
+</div>
+{{/block}}
