@@ -157,7 +157,6 @@ class Config {
    *  hiddenLength: number,
    *  itemLength: number,
    *  steamAvatar: boolean,
-   *  infoMode: number,
    *  log: boolean,
    *  rollGameCount: number,
    *  statsCount: number,

@@ -92,83 +92,39 @@ const rule = {
       steamId: true
     },
     fnc: async (e, { steamId, uid }) => {
-      // https://steamcommunity.com/profiles/${steamId}/
-      // https://steamcommunity.com/miniprofile/${utils.steam.getFriendCode(steamId)}/json
-      let mode = Config.other.infoMode
-      if (mode == 3) {
-        if (['porxy', 'commonProxy', 'communityProxy'].some(i => Config.steam[i])) {
-          const friendCode = utils.steam.getFriendCode(steamId)
-          const html = await api.community.miniprofile(friendCode, false)
-          const bg = await api.IPlayerService.GetProfileItemsEquipped(steamId)
-          return await Render.simpleRender('info/steam', {
-            html: html.replace(/<video[\s\S]*video>/, '')
-              .replace(
-                /<img src="https:\/\/avatars.cloudflare.steamstatic.com\/(.+)_medium.jpg"/,
-                Config.other.steamAvatar
-                  ? '<img src="https://avatars.steamstatic.com/$1_full.jpg"'
-                  : `<img src="${await utils.bot.getUserAvatar(e.self_id, uid, e.group_id)}"`
-              )
-              .replace(/srcset="[\s\S]+?"/, ''),
-            background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large)
-          })
-        }
-        mode = 2
-      }
-      const data = await api.ISteamUser.GetPlayerSummaries(steamId)
-      if (!data.length) {
+      const [info] = await api.ISteamUser.GetPlayerSummaries(steamId)
+      if (!info) {
         return `没有获取到${steamId}的信息, 看看有没有输错?`
       }
-      const info = data.pop()
       if (info.communityvisibilitystate !== 3) {
         return `${info.personaname}个人资料未公开`
       }
-      if (mode == 2) {
-        const [bg, level] = await Promise.all([
-          api.IPlayerService.GetProfileItemsEquipped(steamId).catch(() => ({})),
-          api.IPlayerService.GetSteamLevel(steamId).catch(() => null)
-        ])
-        const avatar = utils.steam.getStaticUrl(bg.animated_avatar?.image_small) || info.avatarfull
-        const created = info.timecreated && moment.unix(info.timecreated)
-        const options = {
-          steamId: info.steamid,
-          level,
-          background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large || bg.mini_profile_background?.image_small),
-          frame: utils.steam.getStaticUrl(bg.avatar_frame?.image_small),
-          avatar: Config.other.steamAvatar ? avatar : await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
-          staticAvatar: Config.other.steamAvatar ? info.avatarfull : '',
-          name: info.personaname,
-          status: utils.steam.getPersonaState(info.personastate),
-          gameId: info.gameid,
-          gameName: info.gameextrainfo,
-          friendCode: utils.steam.getFriendCode(info.steamid),
-          createTime: created ? created.format('YYYY-MM-DD HH:mm:ss') : '',
-          years: created ? moment().diff(created, 'years') : 0,
-          lastTime: (info.lastlogoff && info.personastate === 0) ? moment.unix(info.lastlogoff).format('YYYY-MM-DD HH:mm:ss') : '',
-          country: info.loccountrycode ? getLoccountryCode(info.loccountrycode) : '',
-          backgroundWebm: utils.steam.getStaticUrl(bg.mini_profile_background?.movie_webm),
-          toGif: Config.gif.infoGif
-        }
 
-        return await Render.render('info/index', options)
-      } else {
-        const avatarBuffer = Config.other.steamAvatar ? await utils.getImgUrlBuffer(info.avatarfull) : ''
-        const msg = []
-        avatarBuffer && msg.push(segment.image(avatarBuffer), '\n')
-        msg.push([
-          `好友代码: ${utils.steam.getFriendCode(info.steamid)}`,
-          `steamId: ${info.steamid}`,
-          `用户名称: ${info.personaname}`,
-          `当前状态: ${utils.steam.getPersonaState(info.personastate)}`,
-          info.lastlogoff ? `最后下线: ${moment.unix(info.lastlogoff).format('YYYY-MM-DD HH:mm:ss')}` : '',
-          `注册时间: ${moment.unix(info.timecreated).format('YYYY-MM-DD HH:mm:ss')}`,
-          info.loccountrycode ? `账号地区: ${getLoccountryCode(info.loccountrycode)}` : ''
-        ].filter(Boolean).join('\n'))
-        if (info.gameid) {
-          const icon = utils.steam.getHeaderImgUrlByAppid(info.gameid)
-          msg.push('\n', segment.image(icon), `\n正在游玩: ${info.gameextrainfo}`)
-        }
-        return msg
-      }
+      const [bg, level] = await Promise.all([
+        api.IPlayerService.GetProfileItemsEquipped(steamId).catch(() => ({})),
+        api.IPlayerService.GetSteamLevel(steamId).catch(() => null)
+      ])
+      const avatar = utils.steam.getStaticUrl(bg.animated_avatar?.image_small) || info.avatarfull
+      const created = info.timecreated && moment.unix(info.timecreated)
+      return Render.render('info/index', {
+        steamId: info.steamid,
+        level,
+        background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large || bg.mini_profile_background?.image_small),
+        frame: utils.steam.getStaticUrl(bg.avatar_frame?.image_small),
+        avatar: Config.other.steamAvatar ? avatar : await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
+        staticAvatar: Config.other.steamAvatar ? info.avatarfull : '',
+        name: info.personaname,
+        status: utils.steam.getPersonaState(info.personastate),
+        gameId: info.gameid,
+        gameName: info.gameextrainfo,
+        friendCode: utils.steam.getFriendCode(info.steamid),
+        createTime: created ? created.format('YYYY-MM-DD HH:mm:ss') : '',
+        years: created ? moment().diff(created, 'years') : 0,
+        lastTime: (info.lastlogoff && info.personastate === 0) ? moment.unix(info.lastlogoff).format('YYYY-MM-DD HH:mm:ss') : '',
+        country: info.loccountrycode ? getLoccountryCode(info.loccountrycode) : '',
+        backgroundWebm: utils.steam.getStaticUrl(bg.mini_profile_background?.movie_webm),
+        toGif: Config.gif.infoGif
+      })
     }
   }
 }

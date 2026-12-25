@@ -136,28 +136,6 @@ export const cfgSchema = {
         input: (n) => Math.max(1, n * 1 || 10),
         desc: '群统计数据数量 (由steam-plugin统计)'
       },
-      infoMode: {
-        title: 'steam状态发送模式',
-        key: '状态模式',
-        type: 'number',
-        def: 2,
-        min: 1,
-        max: 3,
-        input: (n) => {
-          if (n >= 1 && n <= 3) {
-            return n * 1
-          } else {
-            return 2
-          }
-        },
-        component: 'RadioGroup',
-        options: [
-          { label: '文字', value: 1 },
-          { label: '仿steam风格图片', value: 2 },
-          { label: 'steam风格图片(需要社区反代)', value: 3 }
-        ],
-        desc: 'steam状态发送消息的模式 1: 文字 2: 仿steam风格图片 3: steam风格图片(需要社区反代)'
-      },
       inventoryMode: {
         title: 'steam库存发送模版',
         key: '库存模式',
