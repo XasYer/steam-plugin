@@ -6,7 +6,7 @@ import { formatHours, summarizeLibrary, summarizePrices } from './index.js'
 
 export async function buildLibraryReport (e, steamId, uid) {
   const games = await api.IPlayerService.GetOwnedGames(steamId)
-  if (!games.length) return Config.tips.inventoryEmptyTips
+  if (!games.length) return `${Config.tips.inventoryEmptyTips}\n（若已购买游戏却无法读取，请在 Steam 隐私设置中公开「游戏详情」，发送 #steam绑定帮助 查看步骤）`
 
   const stats = summarizeLibrary(games)
   const [items, username, token] = await Promise.all([

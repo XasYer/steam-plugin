@@ -99,7 +99,12 @@ export default class App {
       })
       cls.prototype[name] = async (e) => {
         if (cfg.apiKey !== false && !Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
-          await App.reply(e, '没有配置apiKey不能调用Steam Web API哦\n先到https://steamcommunity.com/dev/apikey 申请一下apiKey\n然后使用 #steam添加apiKey + 申请到的apiKey\n之后再使用吧', { at: false })
+          await App.reply(e, [
+            '还没有配置 Steam Web API Key，暂时无法调用 Steam 接口哦~',
+            '1. 前往 https://steamcommunity.com/dev/apikey 申请 Key',
+            '2. 建议私聊 Bot 发送：#steam添加apiKey 你的Key（支持添加多个 Key 自动负载均衡）',
+            '注：#steam喜加一、#steam史低、#steam新手引导 无需 API Key 即可直接使用'
+          ].join('\n'), { at: false })
           return true
         }
         const key = `${name}:${e.user_id}`

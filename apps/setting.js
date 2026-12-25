@@ -1,7 +1,7 @@
 import { App, Config, Render } from '#components'
 import lodash from 'lodash'
 import { redis } from '#lib'
-import { setting, task } from '#models'
+import { setting, task, utils } from '#models'
 
 const keys = lodash.chain(setting.getCfgSchemaMap())
   .map(i => i.key)
@@ -104,6 +104,9 @@ const rule = {
           : isBot ? 'whiteBotList' : 'whiteGroupList'
         const data = Config.push[target]
         if (regRet[3] || !regRet[1]) {
+          if (data.length >= 15) {
+            return utils.bot.replySmart(e, [`${regRet[2]}名单列表（共 ${data.length} 项）：`, ...data], { title: `${regRet[2]}名单列表`, forceForward: true })
+          }
           return `${regRet[2]}名单列表:\n${data.join('\n') || '空'}`
         }
         const type = regRet[1] === '添加' ? 'add' : 'del'
