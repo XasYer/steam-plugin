@@ -228,24 +228,54 @@ export async function sendGroupMsg (botId, gid, msg) {
 }
 
 /**
-   * 制作并发送转发消息
+   * 制作并发送转发消息（适配器不支持时自动回退普通文本回复）
    * @param {any} e
-   * @param {any} msg
+   * @param {any[]} msg
+   * @param {string} [title]
    */
-export async function makeForwardMsg (e, msg) {
+export async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
+  const list = Array.isArray(msg) ? msg.filter(Boolean) : [msg].filter(Boolean)
+  if (!list.length) return ''
   try {
     if (Version.BotName === 'Karin') {
-      msg = msg.map(i => typeof i === 'string' ? segment.text(i) : i)
-      msg = common.makeForward(msg, e.selfId, e.bot.account.name)
-      return await e.bot.sendForwardMsg(e.contact, msg)
-    } else {
-      msg = await common.makeForwardMsg(e, msg)
-      return await e.reply(msg)
+      const nodes = list.map(i => typeof i === 'string' ? segment.text(i) : i)
+      const forward = common.makeForward(nodes, e.selfId, e.bot?.account?.name || title)
+      return await e.bot.sendForwardMsg(e.contact, forward)
+    }
+    if (typeof common?.makeForwardMsg === 'function') {
+      const forward = await common.makeForwardMsg(e, list, title)
+      if (forward) return await e.reply(forward)
     }
   } catch (error) {
-    logger.error('发送转发消息失败', error)
-    return ''
+    logger.warn('发送转发消息失败，回退普通文本回复', error.message)
   }
+  const fallback = list.map(item => typeof item === 'string' ? item : String(item)).join('\n\n')
+  return await e.reply(fallback)
+}
+
+/**
+ * 智能回复：短内容直接发文本，长内容或多段引导自动折叠为合并转发消息避免刷屏。
+ * @param {any} e
+ * @param {string|string[]} content
+ * @param {{ title?: string, thresholdLines?: number, thresholdChars?: number, forceForward?: boolean }} [options]
+ * @returns {Promise<boolean|string>}
+ */
+export async function replySmart (e, content, {
+  title = 'Steam 助手引导',
+  thresholdLines = 8,
+  thresholdChars = 260,
+  forceForward = false
+} = {}) {
+  const blocks = (Array.isArray(content) ? content : [content]).map(item => String(item || '').trim()).filter(Boolean)
+  if (!blocks.length) return true
+  const joined = blocks.join('\n\n')
+  const lineCount = joined.split('\n').length
+  const shouldForward = forceForward || (blocks.length >= 2 && (lineCount > thresholdLines || joined.length > thresholdChars))
+  if (shouldForward) {
+    await makeForwardMsg(e, blocks, title)
+    return true
+  }
+  return joined
 }
 
 /**

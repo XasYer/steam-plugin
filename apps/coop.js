@@ -25,11 +25,11 @@ const rule = {
           ? members.filter(member => [String(target), String(e.user_id)].includes(String(member.userId)))
           : members
         if (selected.length < 2) {
-          return '至少需要两名群友绑定 Steam 哦，也可以 @ 一位群友比较游戏库~'
+          return '至少需要两名群友绑定 Steam 哦（可 @ 一位群友比较，发送 #steam绑定帮助 查看绑定教程）~'
         }
         const visible = await group.getMemberLibraries(selected)
         if (visible.length < 2) {
-          return '至少需要两个公开可读的游戏库才能比较哦~'
+          return '至少需要两个公开可读的游戏库才能比较哦（请在 Steam 隐私设置中公开「游戏详情」）~'
         }
         const games = group.aggregateOwnedGames(visible).filter(game => game.owners.length >= 2)
         if (!games.length) {
@@ -65,7 +65,7 @@ const rule = {
     fnc: async e => group.runSingleFlight(`coop:${e.group_id}`, async () => {
       const members = await group.getGroupMembers(e.self_id, e.group_id)
       if (members.length < 2) {
-        return '至少需要两名群友绑定 Steam 才能推荐开黑哦~'
+        return '至少需要两名群友绑定 Steam 才能推荐开黑哦（发送 #steam绑定帮助 查看绑定教程）~'
       }
       const visible = await group.getMemberLibraries(members)
       const statuses = await api.ISteamUser.GetPlayerSummaries(visible.map(member => member.steamId)).catch(() => [])

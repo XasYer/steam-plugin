@@ -1,5 +1,5 @@
 import { App } from '#components'
-import { db, deals, group } from '#models'
+import { db, deals, group, utils } from '#models'
 
 const appInfo = {
   id: 'deals',
@@ -13,7 +13,18 @@ const rule = {
       apiKey: false,
       tips: true
     },
-    fnc: async () => deals.formatGiveaways(await deals.giveaways())
+    fnc: async e => {
+      const items = await deals.giveaways()
+      if (!items.length) return '暂时没有检测到 Steam 限时赠送游戏哦~'
+      if (items.length >= 3) {
+        const nodes = [
+          `共检测到 ${items.length} 款 Steam 限时免费 / 赠 Key 活动（领取条件与地区限制以页面为准）：`,
+          ...items.slice(0, 15).map((item, i) => `${i + 1}. ${item.name}\n来源：${item.source}\n截止：${item.end || '待确认'}\n${item.link}`)
+        ]
+        return utils.bot.replySmart(e, nodes, { title: `Steam 喜加一（共 ${items.length} 款）`, forceForward: true })
+      }
+      return deals.formatGiveaways(items)
+    }
   },
   historyLow: {
     reg: App.getReg('(?:史低|历史最低价)\\s+(.+)'),
@@ -131,12 +142,17 @@ const rule = {
     fnc: async e => {
       const rows = (await db.subscription.list({ groupId: String(e.group_id) }))
         .filter(row => ['targetPrice', 'low', 'giveaway', 'wishlist'].includes(row.kind))
-      if (!rows.length) return '本群还没有优惠订阅哦~'
+      if (!rows.length) {
+        return '本群还没有优惠订阅哦~\n管理员可发 #steam订阅史低 游戏名、#steam订阅价格 30 游戏名 或 #steam开启喜加一推送'
+      }
       const lines = rows.map(row => {
         if (row.kind === 'targetPrice') return `${row.config.name} · ≤ ${group.formatMoney(row.config.cents, row.config.currency)}（${row.target}）`
         if (row.kind === 'low') return `${row.config.name} · 史低（${row.target}）`
         return row.kind === 'giveaway' ? '喜加一推送' : '共同愿望单优惠推送'
       })
+      if (lines.length >= 6) {
+        return utils.bot.replySmart(e, [`本群共有 ${lines.length} 项优惠订阅：`, ...lines], { title: '本群 Steam 优惠订阅列表', forceForward: true })
+      }
       return ['本群优惠订阅', ...lines].join('\n')
     }
   }

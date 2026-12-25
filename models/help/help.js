@@ -3,6 +3,14 @@ export const helpList = [
     group: '需要绑定steamid或好友码后才能使用',
     list: [
       {
+        title: '#steam新手引导',
+        desc: '折叠转发完整的新手上路与隐私设置指南'
+      },
+      {
+        title: '#steam绑定帮助',
+        desc: '查看好友码、主页链接和隐私公开教程'
+      },
+      {
         title: '#steam',
         desc: '查看已绑定的steamId'
       },

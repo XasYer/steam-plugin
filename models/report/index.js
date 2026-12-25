@@ -64,7 +64,7 @@ export async function buildGroupReport (botId, groupId, days, captured) {
 
   const period = days === 7 ? '周' : '月'
   if (!selectedBaselines.size) {
-    return `群${period}报已建立首批库存快照~ 已读取 ${readable.length}/${members.length} 位群友，下次有效快照即可统计新增游玩数据`
+    return `群${period}报已建立首批库存快照~ 已读取 ${readable.length}/${members.length} 位群友，下次有效快照即可统计新增游玩数据（群管理员可发送 #steam开启群报告推送 开启每日自动采集）`
   }
 
   const baselineRows = await db.report.getSnapshotsByKeys(
