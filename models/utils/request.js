@@ -226,6 +226,34 @@ export default async function request (url, options = {}, retry = { count: 0, ke
   }
 }
 
+/** 获取脱敏后的多 API Key 负载与健康状态（绝不返回完整明文 Key）。 */
+export async function getKeyStatus () {
+  const keys = uniqueKeys()
+  const day = moment().format('YYYY-MM-DD')
+  if (keys.length) await syncKeyStats(keys, day)
+  const nowMs = Date.now()
+  const items = keys.map(key => {
+    const until = cooldownUntil.get(key) || 0
+    const coolingSeconds = until > nowMs ? Math.ceil((until - nowMs) / 1000) : 0
+    const mask = key.length > 10 ? `${key.slice(0, 4)}...${key.slice(-4)}` : `${key.slice(0, 2)}***`
+    return {
+      mask,
+      inFlight: inFlight.get(key) || 0,
+      uses: localUses.get(key) || 0,
+      coolingSeconds
+    }
+  })
+  const healthy = items.filter(item => item.coolingSeconds === 0).length
+  return {
+    day,
+    total: items.length,
+    healthy,
+    cooling: items.length - healthy,
+    concurrency: getApiConcurrency(),
+    keys: items
+  }
+}
+
 /**
  * get 请求方法
  * @param {string} url

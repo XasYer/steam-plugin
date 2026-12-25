@@ -26,6 +26,25 @@ export function getSteamId (id) {
 }
 
 /**
+ * 支持 64 位 SteamID、好友码、/profiles/<id> 及 /id/<vanity> 个人主页链接解析
+ * @param {string} input
+ * @returns {Promise<string|false>}
+ */
+export async function resolveSteamIdInput (input) {
+  const text = String(input || '').trim()
+  if (!text) return false
+  if (/^\d+$/.test(text)) return getSteamId(text)
+  const profileMatch = text.match(/steamcommunity\.com\/profiles\/(\d+)/i)
+  if (profileMatch) return getSteamId(profileMatch[1])
+  const vanityMatch = text.match(/steamcommunity\.com\/id\/([^/?#]+)/i)
+  if (vanityMatch) {
+    const resolved = await api.ISteamUser.ResolveVanityURL(decodeURIComponent(vanityMatch[1])).catch(() => null)
+    return resolved ? getSteamId(resolved) : false
+  }
+  return false
+}
+
+/**
  * 将steamID转换成好友码
  * @param {string} steamId
  * @returns {string}

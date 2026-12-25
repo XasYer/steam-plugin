@@ -14,7 +14,7 @@ const rule = {
     fnc: async e => await bind.getBindSteamIdsImg(e.self_id, utils.bot.getAtUid(e.at, e.user_id), e.group_id)
   },
   bind: {
-    reg: App.getReg('(?:[切更]换)?(?:绑定|bind)\\s*(\\d+)?'),
+    reg: App.getReg('(?:[切更]换)?(?:绑定|bind)\\s*(\\d+|(?:https?://)?steamcommunity\\.com/\\S+)?\\s*'),
     fnc: async e => {
       // 如果是主人可以at其他用户进行绑定
       const uid = utils.bot.getAtUid(e.isMaster ? e.at : '', e.user_id)
@@ -23,11 +23,12 @@ const rule = {
       if (!textId) {
         return await bind.getBindSteamIdsImg(e.self_id, uid, e.group_id, userBindAll)
       }
-      const num = Number(textId)
+      const isDigits = /^\d+$/.test(textId)
+      const num = isDigits ? Number(textId) : -1
       const index = num >= 1 && num <= userBindAll.length ? num - 1 : -1
-      const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
+      const steamId = index >= 0 ? userBindAll[index].steamId : await utils.steam.resolveSteamIdInput(textId)
       if (!steamId) {
-        return '请输入有效的 SteamID 或好友码哦~'
+        return '请输入有效的 SteamID、好友码或 Steam 个人主页链接哦~'
       }
       // 检查steamId是否被绑定
       const bindInfo = await db.user.getBySteamId(steamId)
@@ -54,21 +55,22 @@ const rule = {
     }
   },
   unbind: {
-    reg: App.getReg('(?:强制)?(?:解除?绑定?|unbind|取消绑定)\\s*(\\d+)?'),
+    reg: App.getReg('(?:强制)?(?:解除?绑定?|unbind|取消绑定)\\s*(\\d+|(?:https?://)?steamcommunity\\.com/\\S+)?\\s*'),
     fnc: async e => {
       const textId = rule.unbind.reg.exec(e.msg)[1]
       if (!textId) {
-        return '要和SteamID或好友码一起发送哦'
+        return '要和 SteamID、好友码或个人主页链接一起发送哦~'
       }
       const isForce = e.msg.includes('强制') && e.isMaster
       // 如果是主人可以at其他用户进行绑定
       const uid = utils.bot.getAtUid(e.isMaster ? e.at : '', e.user_id)
       const userBindAll = await db.user.getAllByUserId(uid)
-      const num = Number(textId)
+      const isDigits = /^\d+$/.test(textId)
+      const num = isDigits ? Number(textId) : -1
       const index = num >= 1 && num <= userBindAll.length ? num - 1 : -1
-      const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
+      const steamId = index >= 0 ? userBindAll[index].steamId : await utils.steam.resolveSteamIdInput(textId)
       if (!steamId) {
-        return '请输入有效的 SteamID 或好友码哦~'
+        return '请输入有效的 SteamID、好友码或 Steam 个人主页链接哦~'
       }
       // 检查steamId是否被绑定
       const bindInfo = await db.user.getBySteamId(steamId)
