@@ -36,21 +36,15 @@ export async function getGroupMembers (botId, groupId) {
 
 /** 批量读取群成员的公开游戏库，跳过私密或空库账号。 */
 export async function getMemberLibraries (members) {
-  const result = []
-  for (const batch of _.chunk(members, 4)) {
-    const settled = await Promise.allSettled(
-      batch.map(async member => ({
-        ...member,
-        games: await api.IPlayerService.GetOwnedGames(member.steamId)
-      }))
-    )
-    for (const item of settled) {
-      if (item.status === 'fulfilled' && item.value.games.length) {
-        result.push(item.value)
-      }
+  const results = await utils.request.mapConcurrent(members, utils.request.getApiConcurrency(), async member => {
+    try {
+      const games = await api.IPlayerService.GetOwnedGames(member.steamId)
+      return games.length ? { ...member, games } : null
+    } catch {
+      return null
     }
-  }
-  return result
+  })
+  return results.filter(Boolean)
 }
 
 /** 解析 AppID、Steam 商店链接或游戏关键词为 AppID。 */

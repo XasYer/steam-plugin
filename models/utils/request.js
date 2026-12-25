@@ -13,8 +13,19 @@ const redis429Key = `${redisKey}:429key:`
 // key使用次数前缀
 const redisUseKey = `${redisKey}:useKey:`
 
+const cooldownMs = 10 * 60 * 1000
+const syncIntervalMs = 30 * 1000
+
 let cachedProxy = ''
 let cachedAgents = {}
+
+// 内存态负载跟踪：实时分散并发请求，避免多请求同时命中同一个 key，并消除每次请求的 N 次 Redis 串行查询。
+const inFlight = new Map()
+const cooldownUntil = new Map()
+const localUses = new Map()
+let usageDay = ''
+let lastSyncAt = 0
+let rrCursor = 0
 
 /** 按代理地址缓存复用 Agent，避免每次请求重复创建实例。 */
 export function getProxyAgents () {
@@ -27,26 +38,133 @@ export function getProxyAgents () {
   return cachedAgents
 }
 
+function uniqueKeys (keys = Config.steam.apiKey) {
+  return [...new Set((keys || []).map(k => String(k || '').trim()).filter(Boolean))]
+}
+
+function isCooling (key, nowMs = Date.now()) {
+  const until = cooldownUntil.get(key)
+  if (!until) return false
+  if (until <= nowMs) {
+    cooldownUntil.delete(key)
+    return false
+  }
+  return true
+}
+
+/** 按当前可用 API Key 数量动态计算并发度；多 Key 自动提升吞吐，429 冷却时自动回落。 */
+export function getApiConcurrency ({ min = 4, perKey = 2, max = 16 } = {}) {
+  const keys = uniqueKeys()
+  const nowMs = Date.now()
+  const healthy = keys.filter(k => !isCooling(k, nowMs)).length
+  const effective = healthy || keys.length || 1
+  return Math.max(min, Math.min(max, effective * perKey))
+}
+
+/** 滑动窗口并发池：任意请求完成即立刻拉起下一项，避免分块等待慢尾请求。 */
+export async function mapConcurrent (items, concurrency, worker) {
+  const list = Array.isArray(items) ? items : [...items]
+  if (!list.length) return []
+  const limit = Math.max(1, Math.min(list.length, Math.trunc(concurrency) || 1))
+  const results = new Array(list.length)
+  let next = 0
+  async function run () {
+    while (next < list.length) {
+      const index = next++
+      results[index] = await worker(list[index], index)
+    }
+  }
+  await Promise.all(Array.from({ length: limit }, run))
+  return results
+}
+
+async function syncKeyStats (keys, day) {
+  const nowMs = Date.now()
+  if (usageDay !== day) {
+    localUses.clear()
+    usageDay = day
+    lastSyncAt = 0
+  }
+  const hasUnknown = keys.some(k => !localUses.has(k))
+  if (!hasUnknown && nowMs - lastSyncAt < syncIntervalMs) return
+  lastSyncAt = nowMs
+
+  try {
+    const readBatch = list => redis.mGet ? redis.mGet(list) : Promise.all(list.map(k => redis.get(k)))
+    const [useValues, coolValues] = await Promise.all([
+      readBatch(keys.map(k => `${redisUseKey}${day}:${k}`)),
+      readBatch(keys.map(k => `${redis429Key}${k}`))
+    ])
+    keys.forEach((k, i) => {
+      const remote = Number(useValues?.[i]) || 0
+      const current = localUses.get(k) || 0
+      localUses.set(k, Math.max(current, remote))
+      if (coolValues?.[i] && !isCooling(k, nowMs)) {
+        cooldownUntil.set(k, nowMs + 60 * 1000)
+      }
+    })
+  } catch { /* Redis 不可用时退化为纯内存均衡 */ }
+}
+
+async function acquireKey (keys, tried, day) {
+  const all = uniqueKeys(keys)
+  if (!all.length) return { key: '', total: 0 }
+  if (all.length === 1) {
+    const only = all[0]
+    if (tried.has(only)) return { key: '', total: 1 }
+    return { key: only, total: 1 }
+  }
+
+  await syncKeyStats(all, day)
+  const nowMs = Date.now()
+  const untried = all.filter(k => !tried.has(k))
+  if (!untried.length) return { key: '', total: all.length }
+
+  const healthy = untried.filter(k => !isCooling(k, nowMs))
+  const pool = healthy.length ? healthy : untried
+
+  // 优先级：当前并发数最少 -> 今日使用量最少 -> 轮询游标分散，杜绝并发同时扎堆单个 Key。
+  const start = rrCursor % pool.length
+  let chosen = pool[start]
+  let chosenFlight = inFlight.get(chosen) || 0
+  let chosenUses = localUses.get(chosen) || 0
+
+  for (let offset = 1; offset < pool.length; offset++) {
+    const candidate = pool[(start + offset) % pool.length]
+    const flight = inFlight.get(candidate) || 0
+    const uses = localUses.get(candidate) || 0
+    if (flight < chosenFlight || (flight === chosenFlight && uses < chosenUses)) {
+      chosen = candidate
+      chosenFlight = flight
+      chosenUses = uses
+    }
+  }
+  rrCursor = (rrCursor + 1) % 1000000
+  localUses.set(chosen, chosenUses + 1)
+  return { key: chosen, total: all.length }
+}
+
 /**
  * 通用请求方法
  * @param {string} url
  * @param {import('axios').AxiosRequestConfig} options
  * @returns {Promise<import('axios').AxiosResponse<any>>}
  */
-export default async function request (url, options = {}, retry = { count: 0, keys: Config.steam.apiKey }) {
+export default async function request (url, options = {}, retry = { count: 0, keys: Config.steam.apiKey, tried: new Set() }) {
   const steamApi = (() => {
-    const url = 'https://api.steampowered.com'
+    const target = 'https://api.steampowered.com'
     if (Config.steam.commonProxy) {
-      return Config.steam.commonProxy.replace('{{url}}', url)
+      return Config.steam.commonProxy.replace('{{url}}', target)
     } else if (Config.steam.apiProxy) {
       return Config.steam.apiProxy.replace(/\/$/, '')
     } else {
-      return url
+      return target
     }
   })()
-  // 最大重试次数
-  const maxRetry = Math.max(Math.ceil(Config.steam.apiKey.length * 1.5), 3)
 
+  const allKeys = uniqueKeys(retry.keys)
+  const tried = retry.tried || new Set()
+  const maxRetry = Math.min(Math.max(allKeys.length - 1, 0), 8)
   const baseURL = options.baseURL ?? steamApi
   logger.info(`开始请求api: ${url}`)
 
@@ -55,45 +173,57 @@ export default async function request (url, options = {}, retry = { count: 0, ke
 
   const start = Date.now()
   let key = ''
-  let keys = []
   const needKeyFlag = baseURL === steamApi && !options.params?.access_token
   if (needKeyFlag) {
-    let { retKeys, retKey } = await getKey(retry.keys)
-    key = retKey
-    keys = retKeys
-    if (retKeys.length > 1) {
+    const picked = await acquireKey(allKeys, tried, now)
+    key = picked.key
+    if (key && picked.total > 1) {
       logger.info(`获取请求的key: ${key.slice(0, 5)}...${key.slice(-5)}`)
     }
   }
-  return await axios.request({
-    url,
-    baseURL,
-    ...getProxyAgents(),
-    ...options,
-    params: {
-      key: key || undefined,
-      l: 'schinese',
-      cc: Config.other.countryCode,
-      language: 'schinese',
-      ...options.params
-    },
-    timeout: Config.steam.timeout * 1000
-  }).then(res => {
+
+  if (key) {
+    inFlight.set(key, (inFlight.get(key) || 0) + 1)
+  }
+
+  try {
+    const res = await axios.request({
+      url,
+      baseURL,
+      ...getProxyAgents(),
+      ...options,
+      params: {
+        key: key || undefined,
+        l: 'schinese',
+        cc: Config.other.countryCode,
+        language: 'schinese',
+        ...options.params
+      },
+      timeout: Config.steam.timeout * 1000
+    })
     logger.info(`请求api成功: ${url}, 耗时: ${Date.now() - start}ms`)
-    // 缓存使用的key
-    if (key) { incr(`${redisUseKey}${now}:${key}`, 7) }
+    if (key) incr(`${redisUseKey}${now}:${key}`, 7)
     return res.data
-  }).catch(err => {
-    if (err.status === 429 && keys.length > 1 && key && retry.count < maxRetry) {
-      // 十分钟内不使用相同的key
-      redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 })
-      retry.count++
-      retry.keys = keys.filter(k => k !== key)
-      logger.error(`请求api失败: ${url}, 状态码: ${err.status}, 更换apiKey开始重试第${retry.count}次`)
-      return request(url, options, retry)
+  } catch (err) {
+    const status = err.status ?? err.response?.status
+    if (status === 429 && key) {
+      cooldownUntil.set(key, Date.now() + cooldownMs)
+      redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 }).catch(() => {})
+      tried.add(key)
+      if (retry.count < maxRetry && allKeys.some(k => !tried.has(k))) {
+        const nextCount = retry.count + 1
+        logger.error(`请求api失败: ${url}, 状态码: ${status}, 更换apiKey开始重试第${nextCount}次`)
+        return request(url, options, { count: nextCount, keys: allKeys, tried })
+      }
     }
     throw err
-  })
+  } finally {
+    if (key) {
+      const left = (inFlight.get(key) || 1) - 1
+      if (left <= 0) inFlight.delete(key)
+      else inFlight.set(key, left)
+    }
+  }
 }
 
 /**
@@ -120,35 +250,6 @@ export async function post (url, options = {}) {
     ...options,
     method: 'POST'
   })
-}
-
-async function getKey (keys = Config.steam.apiKey) {
-  const retKeys = []
-  const now = moment().format('YYYY-MM-DD')
-  if (keys.length > 1) {
-    for (const key of keys) {
-      if (!await redis.exists(`${redis429Key}${key}`)) {
-        retKeys.push(key)
-      }
-    }
-    if (retKeys.length === 0) {
-      retKeys.push(keys[0])
-    }
-  } else {
-    retKeys.push(...keys)
-  }
-
-  if (retKeys.length <= 1) {
-    return { retKeys, retKey: retKeys[0] }
-  }
-
-  const keyNowUses = retKeys.map(k => `${redisUseKey}${now}:${k}`)
-  const keyUses = await redis.mGet(keyNowUses)
-  const counts = keyUses.map(i => Number(i) || 0)
-  const count = Math.min(...counts)
-  const keyIndex = Math.max(0, counts.indexOf(count))
-  const key = retKeys[keyIndex]
-  return { retKeys, retKey: key }
 }
 
 function incr (key, day = 3) {
