@@ -1,202 +1,199 @@
 import _ from 'lodash'
 import { utils } from '#models'
-import { Version } from '#components'
-import { drawImages, drawBackgroundColor, createCanvas, toImage, shortenText } from './canvas.js'
+import { Config, Version } from '#components'
+import { canvasPKG, drawImages, createCanvas, toImage } from './canvas.js'
+import { steamMark, text } from './drawing.js'
+
+function box (ctx, x, y, w, h, color, radius = 0) {
+  ctx.fillStyle = color
+  if (!radius) return ctx.fillRect(x, y, w, h)
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, radius)
+  ctx.fill()
+}
+
+function strokeBox (ctx, x, y, w, h, color, radius = 0) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, radius)
+  ctx.stroke()
+}
+
+function drawSlotImage (ctx, image, { x, y, width, height, radius, isAvatar }) {
+  if (isAvatar) {
+    box(ctx, x - 2, y - 2, width + 4, height + 4, 'rgba(255, 255, 255, 0.35)', radius + 2)
+  }
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, width, height, radius)
+  ctx.clip()
+  if (image) {
+    const scale = Math.max(width / image.width, height / image.height)
+    const sw = width / scale
+    const sh = height / scale
+    ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, x, y, width, height)
+  } else {
+    box(ctx, x, y, width, height, '#1d393d')
+    const size = Math.min(width, height) * 0.54
+    steamMark(ctx, x + (width - size) / 2, y + (height - size) / 2, '#8aa8a7', '#1d393d', size)
+  }
+  ctx.restore()
+}
 
 export async function render (data, lineItemCount) {
-  // 每一项的宽高间距
-  const gameWidth = 468
-  const gameHeight = 93
-  const spacing = 10
+  if (!canvasPKG) return Config.tips.makeImageFailedTips
+  const cols = Math.max(1, lineItemCount || 1)
+  const margin = 36
+  const gameWidth = 440
+  const gameHeight = 104
+  const gap = 14
+  const canvasWidth = margin * 2 + cols * gameWidth + (cols - 1) * gap
+  const contentWidth = canvasWidth - margin * 2
+  const totalCount = _.sumBy(data, s => s.games?.length || 0)
 
-  // 总行数
-  const lineTotal = _.sum(data.map(i => Math.ceil(i.games.length / lineItemCount)))
-  // 额外高度
-  const extraHeight = _.sumBy(data, i => i.desc.length * 30 + 50) + 30
+  // 预计算各分区与卡片位置
+  let y = 94
+  const sections = []
+  const images = []
+  for (const [sIdx, section] of data.entries()) {
+    const sec = { section, sIdx, y, descLines: section.desc || [], cards: [] }
+    if (sIdx > 0) y += 44
+    if (sec.descLines.length) y += sec.descLines.length * 26 + 8
+    const games = section.games || []
+    let index = 1
+    for (const rowItems of _.chunk(games, cols)) {
+      rowItems.forEach((item, colIdx) => {
+        const x = margin + colIdx * (gameWidth + gap)
+        sec.cards.push({ item, index, x, y })
+        if (!item.noImg) {
+          const source = item.image || (item.appid ? utils.steam.getHeaderImgUrlByAppid(item.appid) : '')
+          const w = item.isAvatar ? 62 : 132
+          const h = 62
+          images.push({
+            source,
+            x: x + 14,
+            y: y + 28,
+            width: w,
+            height: h,
+            radius: item.isAvatar ? 31 : 10,
+            isAvatar: Boolean(item.isAvatar)
+          })
+        }
+        index++
+      })
+      y += gameHeight + gap
+    }
+    sections.push(sec)
+    y += 14
+  }
+  const canvasHeight = y + 62
 
-  // 创建画布
-  // 宽度为 (每项的宽+间距)*每行个数 + 左间距
-  const canvasWidth = (gameWidth + spacing) * lineItemCount + spacing
-  // 高度为 (每项的高+间距)*行数 + 额外高度
-  const canvasHeight = (gameHeight + spacing) * lineTotal + extraHeight
+  const scale = Math.min(1, 65000 / Math.max(canvasWidth, canvasHeight), Math.sqrt(24000000 / (canvasWidth * canvasHeight)))
+  const { ctx, canvas } = createCanvas(Math.ceil(canvasWidth * scale), Math.ceil(canvasHeight * scale))
+  ctx.scale(scale, scale)
+  ctx.imageSmoothingQuality = 'high'
 
-  // 计算居中坐标
-  const centerX = canvasWidth / 2
-
-  const { ctx, canvas } = createCanvas(canvasWidth, canvasHeight)
-
-  // 设置背景颜色
-  ctx.fillStyle = '#ffffff'
+  // 统一深青灰渐变背景
+  const background = ctx.createLinearGradient(0, 0, canvasWidth, canvasHeight)
+  background.addColorStop(0, '#152f32')
+  background.addColorStop(0.55, '#162325')
+  background.addColorStop(1, '#242526')
+  ctx.fillStyle = background
   ctx.fillRect(0, 0, canvasWidth, canvasHeight)
 
-  // 设置字体和颜色
-  ctx.font = '20px MiSans'
-  ctx.fillStyle = '#000000'
+  // 顶部 STEAM 品牌栏
+  const right = canvasWidth - margin
+  steamMark(ctx, margin, 26, '#fcf5e9', '#152f32', 40)
+  text(ctx, 'STEAM', margin + 50, 58, 28, '#fcf5e9', 118, 'Bold')
+  ctx.textAlign = 'right'
+  const countW = text(ctx, `共 ${totalCount} 项`, right, 57, 20, '#ade6d2', 180, 'Bold')
+  ctx.textAlign = 'left'
+  box(ctx, margin + 174, 34, 1, 24, '#73918d')
+  text(ctx, data[0]?.title || 'Steam 列表', margin + 194, 57, 24, '#fcf5e9', right - (margin + 194) - countW - 20, 'Bold')
+  box(ctx, margin, 78, contentWidth, 1, 'rgba(255, 255, 255, 0.12)')
 
-  const images = []
-  let startY = 0
-
-  for (const g of data) {
-    startY += 40
-    // title
-    ctx.save()
-    ctx.font = 'bold 24px MiSans'
-    ctx.textAlign = 'center'
-    ctx.fillText(g.title, centerX, startY)
-    ctx.restore()
-
-    // desc
-    if (g.desc.length) {
-      for (const desc of g.desc) {
-        startY += 30
-        ctx.save()
-        ctx.font = 'bold 20px MiSans'
-        ctx.textAlign = 'center'
-        ctx.fillText(desc, centerX, startY)
-        ctx.restore()
-      }
+  for (const sec of sections) {
+    let cursorY = sec.y
+    if (sec.sIdx > 0) {
+      text(ctx, sec.section.title || '', margin, cursorY + 22, 22, '#fcf5e9', contentWidth, 'Bold')
+      box(ctx, margin, cursorY + 34, contentWidth, 1, 'rgba(255, 255, 255, 0.1)')
+      cursorY += 44
+    }
+    for (const line of sec.descLines) {
+      text(ctx, line, margin, cursorY + 18, 17, '#bbceca', contentWidth)
+      cursorY += 26
     }
 
-    let y = startY + spacing
-    let index = 1
+    for (const { item, index, x, y: cardY } of sec.cards) {
+      box(ctx, x, cardY, gameWidth, gameHeight, 'rgba(255, 255, 255, 0.055)', 14)
+      strokeBox(ctx, x, cardY, gameWidth, gameHeight, 'rgba(173, 230, 210, 0.13)', 14)
 
-    for (const items of _.chunk(g.games, lineItemCount)) {
-      // 每行居中，末行不满时仍按实际数量计算。
-      const rowWidth = (gameWidth + spacing) * items.length - spacing
-      let x = (canvasWidth - rowWidth) / 2
+      // 顶部序号与 AppID
+      text(ctx, String(index).padStart(2, '0'), x + 14, cardY + 20, 13, '#ade6d2', 40, 'Bold')
+      if (item.appid) {
+        ctx.textAlign = 'right'
+        text(ctx, `AppID ${item.appid}`, x + gameWidth - 14, cardY + 20, 13, '#9bb5b0', 160)
+        ctx.textAlign = 'left'
+      }
 
-      // 绘制当前行的元素
-      for (const i of items) {
-        ctx.save()
+      let leftX = x + 14
+      if (!item.noImg) leftX += (item.isAvatar ? 62 : 132) + 12
 
-        const nameY = y + 24
-        const detailY = y + 52
-        const descY = y + 79
-
-        let currentX = x
-
-        // 边框
-        ctx.strokeStyle = '#ccc'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.roundRect(currentX, y, gameWidth, gameHeight, 10)
-        ctx.stroke()
-
-        // 内边距10
-        currentX += 10
-
-        // 最大内容宽度 20内间距
-        let maxContentWidth = gameWidth - 20
-
-        // 只记录图片位置，先绘制不依赖网络的内容。
-        if (!i.noImg) {
-          const source = i.image || utils.steam.getHeaderImgUrlByAppid(i.appid)
-          const imgWidth = i.isAvatar ? 72 : 156
-          if (source) {
-            images.push({ source, x: currentX, y: y + 10, width: imgWidth, height: 72, radius: 10 })
-          }
-          // 图片右边距5
-          currentX += imgWidth + 5
-          maxContentWidth -= (imgWidth + 5)
-        }
-
-        // 价格
-        if (i.price) {
-          const priceXOffset = 385 + x
-          const maxPriceWidth = 70
-          maxContentWidth -= maxPriceWidth
-          ctx.font = '20px MiSans'
-          if (i.price.discount) {
-            // 打折的话原价格加删除线
-            const originalWidth = ctx.measureText(i.price.original).width
-            ctx.fillStyle = '#999'
-            ctx.fillText(i.price.original, priceXOffset, nameY)
-            // 删除线
-            ctx.strokeStyle = '#999'
-            // 删除线宽度
-            ctx.lineWidth = 1
-            ctx.beginPath()
-            const lineOffset = -7
-            ctx.moveTo(priceXOffset, nameY + lineOffset)
-            ctx.lineTo(priceXOffset + originalWidth, nameY + lineOffset)
-            ctx.stroke()
-
-            // 折扣率的背景色
-            drawBackgroundColor(ctx, '#beee11', priceXOffset, detailY, maxPriceWidth, 20, 10)
-
-            // 折扣率
-            ctx.fillStyle = '#333'
-            ctx.fillText(`-${i.price.discount}%`, priceXOffset, detailY)
-            ctx.font = 'blob 20px MiSans'
-            ctx.fillText(i.price.current, priceXOffset, descY)
-          } else {
-            ctx.fillText(i.price.original, priceXOffset, nameY)
-          }
-        }
-
-        // name
-        ctx.font = 'bold 20px MiSans'
-        ctx.fillText(shortenText(ctx, i.name, maxContentWidth), currentX, nameY)
-
-        // detail
-        ctx.font = '20px MiSans'
-        const detail = shortenText(ctx, i.detail ? String(i.detail) : '', maxContentWidth)
-        if (i.detailPercent) {
-          ctx.fillStyle = '#999999'
-          ctx.fillRect(currentX, detailY - 18, maxContentWidth * (i.detailPercent / 100), 20)
-        }
-
-        ctx.fillStyle = '#666'
-        ctx.fillText(detail, currentX, detailY)
-
-        // desc
-        const desc = shortenText(ctx, i.desc || '', maxContentWidth)
-
-        if (i.descBgColor) {
-          drawBackgroundColor(ctx, i.descBgColor, currentX, descY, ctx.measureText(desc).width + 10, 20, 10)
-          ctx.fillStyle = '#ffffff'
+      let rightReserve = 14
+      if (item.price) {
+        rightReserve = 96
+        const px = x + gameWidth - 14
+        ctx.textAlign = 'right'
+        if (item.price.discount) {
+          const badge = `-${item.price.discount}%`
+          ctx.font = '13px Bold'
+          const bw = ctx.measureText(badge).width + 12
+          box(ctx, px - bw, cardY + 30, bw, 20, '#a4d007', 5)
+          text(ctx, badge, px - 6, cardY + 45, 13, '#132208', bw, 'Bold')
+          text(ctx, item.price.current || '', px, cardY + 70, 17, '#fcf5e9', 88, 'Bold')
+          const origW = text(ctx, item.price.original || '', px, cardY + 90, 13, '#9bb5b0', 88)
+          box(ctx, px - origW, cardY + 85, origW, 1, '#9bb5b0')
         } else {
-          ctx.fillStyle = '#999'
+          text(ctx, item.price.original || '', px, cardY + 64, 17, '#fcf5e9', 88, 'Bold')
         }
-
-        ctx.fillText(desc, currentX, descY)
-
-        // 序号
-        ctx.font = '12px MiSans'
-        const indexText = `No. ${index}`
-        const indexWidth = ctx.measureText(indexText).width
-        drawBackgroundColor(ctx, '#ffffff', x + 30, y + 10, indexWidth + 8, 11, 0)
-        ctx.fillStyle = 'black'
-        ctx.fillText(indexText, x + 30, y + 5)
-        index++
-
-        // appid
-        if (i.appid) {
-          ctx.textAlign = 'right'
-          const appidText = `Appid: ${i.appid}`
-          const appidWidth = ctx.measureText(appidText).width
-          drawBackgroundColor(ctx, '#ffffff', x + gameWidth - 30 - appidWidth, y + 10, appidWidth + 8, 11, 0)
-          ctx.fillStyle = 'black'
-          ctx.fillText(appidText, x + gameWidth - 30, y + 5)
-        }
-
-        ctx.restore()
-
-        // 更新 x 坐标
-        x += gameWidth + spacing
+        ctx.textAlign = 'left'
       }
 
-      // 更新 y 坐标
-      y += gameHeight + spacing
+      const maxTextW = Math.max(60, x + gameWidth - rightReserve - leftX)
+      text(ctx, item.name || '', leftX, cardY + 46, 18, '#fffefa', maxTextW, 'Bold')
+
+      if (item.detailPercent) {
+        const pct = Math.max(0, Math.min(100, Number(item.detailPercent) || 0))
+        const pctLabel = item.detail ? String(item.detail) : `${pct}%`
+        const barW = Math.max(40, maxTextW - 56)
+        box(ctx, leftX, cardY + 60, barW, 7, 'rgba(255, 255, 255, 0.12)', 4)
+        if (pct > 0) box(ctx, leftX, cardY + 60, Math.max(8, barW * pct / 100), 7, '#7fd9bb', 4)
+        text(ctx, pctLabel, leftX + barW + 8, cardY + 68, 14, '#ade6d2', 48, 'Bold')
+      } else if (item.detail) {
+        text(ctx, String(item.detail), leftX, cardY + 69, 15, '#c2d6d2', maxTextW)
+      }
+
+      if (item.desc) {
+        const descText = String(item.desc)
+        if (item.descBgColor) {
+          ctx.font = '13px Bold'
+          const chipW = Math.min(maxTextW, ctx.measureText(descText).width + 18)
+          box(ctx, leftX, cardY + 76, chipW, 20, item.descBgColor, 10)
+          text(ctx, descText, leftX + 9, cardY + 91, 13, '#10221c', chipW - 14, 'Bold')
+        } else {
+          text(ctx, descText, leftX, cardY + 91, 14, '#9bb5b0', maxTextW)
+        }
+      }
     }
-    startY = y - spacing
   }
 
-  // 底部文字
-  ctx.font = '20px MiSans'
-  ctx.textAlign = 'center'
-  ctx.fillText(`Created By ${Version.BotName} v${Version.BotVersion} & ${Version.pluginName} v${Version.pluginVersion}`, centerX, startY + 30)
+  // 底部统一版权栏
+  box(ctx, margin, canvasHeight - 52, contentWidth, 1, '#ffffff26')
+  text(ctx, `${Version.pluginName}   /   v${Version.pluginVersion}`, margin, canvasHeight - 18, 15, '#94a8a6')
+  ctx.textAlign = 'right'
+  text(ctx, `${Version.BotName}   v${Version.BotVersion}`, right, canvasHeight - 18, 15, '#94a8a6')
 
-  await drawImages(ctx, images)
+  await drawImages(ctx, images, drawSlotImage, AbortSignal.timeout(15000))
   return toImage(canvas)
 }

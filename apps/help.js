@@ -37,14 +37,11 @@ const rule = {
 
         helpGroup.push(group)
       })
-      const themeData = await helpUtil.helpTheme.getThemeData({
-        colCount: hasToken ? 4 : 3,
-        colWidth: 275
-      })
+      const colCount = hasToken ? 4 : 3
       return await Render.render('help/index', {
         helpGroup,
-        ...themeData,
-        scale: 1.4
+        colCount,
+        scale: 1.3
       })
     }
   }

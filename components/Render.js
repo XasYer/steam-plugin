@@ -111,8 +111,9 @@ const Render = {
         i.games = await prepareGames(i.games, params.schinese)
         return i
       }))
-      const len = minLength === 1 ? 1.4 : minLength
-      data.style = `<style>\n#container,.games{\nwidth: ${len * 370}px;\n}\n</style>`
+      const len = minLength === 1 ? 1.5 : minLength
+      data.totalCount = params.data.reduce((sum, s) => sum + (s.games?.length || 0), 0)
+      data.style = `<style>\nbody, #container { width: ${Math.round(len * 380 + 56)}px; }\n.games { --cols: ${minLength}; }\n</style>`
       if (Config.other.renderType == 2) {
         return canvas.inventory.render(params.data, minLength)
       }

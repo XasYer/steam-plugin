@@ -3,63 +3,117 @@
 {{block 'css'}}
 <link rel="stylesheet" type="text/css" href="{{pluResPath}}inventory/index.css" />
 {{@ style}}
+<script>
+  function useBackup (image, slow = false) {
+    if (image.src.startsWith('https://shared.akamai.steamstatic.com/')) {
+      image.src = image.src.replace('shared.akamai.steamstatic.com', 'shared.fastly.steamstatic.com')
+    } else if (!slow) {
+      image.remove()
+    }
+  }
+  document.addEventListener('error', event => {
+    if (event.target.classList?.contains('thumb-img')) useBackup(event.target)
+  }, true)
+  document.addEventListener('load', event => {
+    if (event.target.classList?.contains('thumb-img')) {
+      event.target.parentElement?.classList.add('loaded')
+    }
+  }, true)
+  document.addEventListener('DOMContentLoaded', () => {
+    const { width, height } = document.getElementById('container').getBoundingClientRect()
+    const scale = Math.min(1, 16000 / Math.max(width, height), Math.sqrt(16000000 / (width * height)))
+    if (scale < 1) document.body.style.transform += ' scale(' + scale + ')'
+    const images = document.querySelectorAll('.thumb-img')
+    setTimeout(() => {
+      for (const image of images) {
+        if (image.isConnected && !image.complete) useBackup(image, true)
+      }
+    }, 10000)
+    setTimeout(() => {
+      for (const image of images) {
+        if (image.isConnected && !image.complete) {
+          image.removeAttribute('src')
+          image.remove()
+        }
+      }
+    }, 18000)
+  })
+</script>
 {{/block}}
 
 {{block 'main'}}
-{{each data item}}
+<div class="steam-list">
+  <div class="brand-bar">
+    <div class="brand">
+      <svg viewBox="0 0 38 38">
+        <g id="steam-mark">
+          <circle cx="19" cy="19" r="19" fill="currentColor"/>
+          <path fill="#152f32" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+          <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+          <path fill="#152f32" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+        </g>
+      </svg>
+      STEAM
+    </div>
+    <span class="brand-title">{{data[0]?.title || 'Steam 列表'}}</span>
+    <span class="brand-count">共 {{totalCount}} 项</span>
+  </div>
 
-<div class="header">
-    <h2>{{item.title}}</h2>
-    {{each item.desc desc}}
-    <h4 class="header-desc">
-        {{desc}}
-    </h4>
-    {{/each}}
-</div>
-<div class="games">
-    {{each item.games i idx}}
-    <div class="game-content">
-        <div class="index">No. {{idx+1}}</div>
+  {{each data item sIdx}}
+  <section class="section">
+    {{if sIdx > 0 || (item.desc && item.desc.length)}}
+    <div class="header">
+      {{if sIdx > 0}}<h2>{{item.title}}</h2>{{/if}}
+      {{each item.desc desc}}
+      <div class="header-desc">{{desc}}</div>
+      {{/each}}
+    </div>
+    {{/if}}
+    <div class="games">
+      {{each item.games i idx}}
+      <div class="game-content">
+        <span class="index">{{idx + 1 < 10 ? '0' + (idx + 1) : idx + 1}}</span>
         {{if i.appid}}
-        <div class="appid">Appid: {{i.appid}}</div>
+        <span class="appid">AppID {{i.appid}}</span>
         {{/if}}
-        <div class="header-img">
-            {{if i.image}}
-            <img src="{{i.image}}" class="{{i.isAvatar ? 'square' : 'rectangle'}}">
-            {{/if}}
+        {{if !i.noImg}}
+        <div class="header-img {{i.isAvatar ? 'avatar-box' : 'cover-box'}}">
+          <svg viewBox="0 0 38 38"><use href="#steam-mark"/></svg>
+          {{if i.image}}
+          <img class="thumb-img" src="{{i.image}}" alt="">
+          {{/if}}
         </div>
-        <div class="game-info overflow game-info-size-{{!i.price? 'large' :'small'}}">
-            <div class="game-title">
-                {{i.name || ''}}
-            </div>
-            <div class="game-detail" {{@i.detailPercent 
-                ? `style="width: ${i.detailPercent}%;background-color: #999999;"` 
-                : '' }}>
-                {{i.detail || ''}}
-            </div>
-            <div class="game-desc" {{@i.descBgColor 
-                ? `style="background-color: ${i.descBgColor};color: white;width: fit-content;border-radius: 5px; padding: 0 5px;"`
-                : ''}}>
-                {{i.desc || ''}}
-            </div>
+        {{/if}}
+        <div class="game-info">
+          <div class="game-title">{{i.name || ''}}</div>
+          {{if i.detailPercent}}
+          <div class="detail-bar-wrap">
+            <div class="detail-bar"><i style="width:{{i.detailPercent}}%"></i></div>
+            <span class="detail-pct">{{i.detail || ''}}</span>
+          </div>
+          {{else if i.detail}}
+          <div class="game-detail">{{i.detail}}</div>
+          {{/if}}
+          {{if i.desc}}
+          <div class="game-desc {{i.descBgColor ? 'status-chip' : ''}}" {{@i.descBgColor ? `style="background:${i.descBgColor};color:#10221c;"` : ''}}>{{i.desc}}</div>
+          {{/if}}
         </div>
         {{if i.price}}
-        <div class="overflow">
-            <div class="{{i.price.discount ? 'through' : ''}}">
-                {{i.price.original || ''}}
-            </div>
-            {{if i.price.discount}}
-            <div class="discount-percent">
-                - {{i.price.discount}}%
-            </div>
-            <div>
-                {{i.price.current}}
-            </div>
-            {{/if}}
+        <div class="price-box">
+          {{if i.price.discount}}
+          <span class="discount-percent">-{{i.price.discount}}%</span>
+          <strong class="price-current">{{i.price.current}}</strong>
+          <del class="through">{{i.price.original || ''}}</del>
+          {{else}}
+          <strong class="price-current">{{i.price.original || ''}}</strong>
+          {{/if}}
         </div>
         {{/if}}
+      </div>
+      {{/each}}
     </div>
-    {{/each}}
+  </section>
+  {{/each}}
 </div>
-{{/each}}
 {{/block}}
