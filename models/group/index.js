@@ -2,6 +2,18 @@ import _ from 'lodash'
 import { api, db, utils } from '#models'
 import { Config } from '#components'
 
+// 群级重型查询并发去重：多人同时触发相同群查询时复用同一次在途执行。
+const inFlightTasks = new Map()
+
+export function runSingleFlight (key, fn) {
+  if (inFlightTasks.has(key)) return inFlightTasks.get(key)
+  const promise = Promise.resolve().then(fn).finally(() => {
+    if (inFlightTasks.get(key) === promise) inFlightTasks.delete(key)
+  })
+  inFlightTasks.set(key, promise)
+  return promise
+}
+
 // Steam 商店支持多人/联机的分类 ID
 const multiplayerCategories = new Set([1, 9, 20, 24, 27, 36, 37, 38, 39, 47, 48, 49])
 

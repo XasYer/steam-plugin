@@ -26,7 +26,8 @@ async function download (url) {
     const { data } = await axios.get(url, {
       responseType: 'arraybuffer',
       timeout: 12000,
-      maxContentLength: 16 * 1024 * 1024
+      maxContentLength: 16 * 1024 * 1024,
+      ...utils.request.getProxyAgents()
     })
     return data
   } catch (err) {

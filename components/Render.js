@@ -4,7 +4,7 @@ import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
 import { displayLimit, gridColumns, gridRows } from '../models/gridColumns.js'
 import { join } from 'path'
-import { puppeteer } from '#lib'
+import { logger, puppeteer } from '#lib'
 import { canvas, utils } from '#models'
 import { Version, Config } from '#components'
 
@@ -51,19 +51,24 @@ const Render = {
       },
       ...params
     }
+    let fallbackCanvas = null
     if (path === 'group/index') {
       data.layout = groupLayout(params.page, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.group.render(params.page, data.layout)
+      fallbackCanvas = () => canvas.group.render(params.page, data.layout)
     } else if (path === 'push/index') {
       data.layout = pushLayout(params.card, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
+      fallbackCanvas = () => canvas.push.render(params.card, data.layout)
     } else if (path === 'inventory/wishlist') {
       data.layout = wishlistLayout(params, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.wishlist.render(params, data.layout)
+      fallbackCanvas = () => canvas.wishlist.render(params, data.layout)
     } else if (path === 'inventory/recent') {
       const games = await prepareGames(params.games, true)
       data.layout = recentLayout({ ...params, games }, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.recent.render(params, data.layout)
+      fallbackCanvas = () => canvas.recent.render(params, data.layout)
     } else if (path === 'report/index') {
       const sections = await Promise.all((params.sections || []).map(async section => {
         const items = section.items || []
@@ -86,6 +91,7 @@ const Render = {
       data.sections = sections
       data.columns = columns
       data.width = columns * 260 + 45
+      fallbackCanvas = () => canvas.report.render(reportData, columns)
     } else if (path === 'inventory/gallery') {
       const games = await prepareGames(params.games, true)
       const columns = gridColumns(games.length)
@@ -111,6 +117,7 @@ const Render = {
         fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
       }))
       data.rows = gridRows(data.games, columns)
+      fallbackCanvas = () => canvas.gallery.render(gallery, columns)
     } else if (path === 'inventory/image') {
       data.columns = gridColumns(params.data.length)
     } else if (path === 'inventory/index') {
@@ -132,8 +139,22 @@ const Render = {
       }
       const len = columns === 1 ? 1.4 : columns
       data.style = `<style>\n#container,.games{\nwidth: ${len * 370}px;\n}\n</style>`
+      fallbackCanvas = () => canvas.inventory.render(data.data, columns)
     }
-    const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
+    let img
+    try {
+      img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
+    } catch (error) {
+      logger.warn(`[图片生成][puppeteer] ${path} 渲染异常`, error.message)
+    }
+    if (!img && fallbackCanvas && canvas.hasCanvas) {
+      try {
+        logger.warn(`[图片生成][puppeteer] ${path} 渲染失败，自动回退至 Canvas`)
+        img = await fallbackCanvas()
+      } catch (error) {
+        logger.error(`[图片生成][canvas] ${path} 回退渲染失败`, error.message)
+      }
+    }
     return img || Config.tips.makeImageFailedTips
   }
 }
