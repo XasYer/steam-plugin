@@ -45,11 +45,11 @@ export async function getUserName (botId, uid, gid) {
     if (gid) {
       const group = bot.pickGroup(toYunzaiId(gid))
       const member = await group.pickMember(uid)
-      const info = member.getInfo ? await member.getInfo(true) : member.info
+      const info = member.getInfo ? await member.getInfo() : member.info || member
       return info?.card || info?.nickname || info?.nick || false
     }
     const user = bot.pickFriend(uid)
-    const info = await user.getInfo?.() || user.info
+    const info = await user.getInfo?.() || user.info || user
     return info?.nickname || false
   } catch {
     return false
