@@ -75,7 +75,169 @@ pnpm install --filter=steam-plugin
 
 ## 功能
 
+[玩家名片](#profile) · [库存和愿望单](#library) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
+
+<details>
+<summary>查看完整帮助图（#steam帮助）</summary>
+
 ![帮助图](./resources/help/help.jpg)
+
+</details>
+
+以下示例由插件使用模拟数据生成。玩家资料、群友动态、游玩时长和价格均为虚构，名片中的好友码和二维码仅供展示。
+
+> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
+
+<a name="profile"></a>
+
+### 玩家名片
+
+发送 `#steam状态` 或 `#steam信息` 查看名片。配色随个人资料背景变化。游戏中会附上游戏名和封面，离线时会显示最后在线时间。
+
+| 在线 | 游戏中 |
+| --- | --- |
+| ![阿橘的在线名片，背景为湖泊和森林](./docs/previews/profile-online.jpg) | ![阿橘正在玩星露谷物语，名片下方显示游戏封面](./docs/previews/profile-playing.jpg) |
+
+<details>
+<summary>查看离线名片和动态头像效果</summary>
+
+名片默认由 Canvas 生成静态图。发送 `#steam设置状态gif开启` 后，插件会用系统中的 FFmpeg 合成动态头像、头像框或背景。没有动态素材或合成失败时，仍会发送静态图。
+
+| 离线 | 动态头像 GIF |
+| --- | --- |
+| ![离线名片显示最后在线时间](./docs/previews/profile-offline.jpg) | ![动态名片中的像素猫会眨眼](./docs/previews/profile-animated.gif) |
+
+</details>
+
+<a name="library"></a>
+
+### 库存和愿望单
+
+`#steam库存` 默认按累计游玩时长排列游戏，卡片配色取自各自的封面。下图使用 `#steam设置每行个数5` 和 `#steam设置隐藏15`，每行显示 5 款，最多显示 15 款。顶部的时长仍按全部 31 款游戏统计。
+
+![五列库存封面墙，展示前 15 款游戏，隐藏其余 16 款](./docs/previews/inventory-wide.jpg)
+
+<details>
+<summary>对比三列封面墙和海报拼贴</summary>
+
+`#steam库存图片` 会按游玩时长调整海报大小。要让 `#steam库存` 默认显示拼贴，发送 `#steam设置库存模式2`。用 `#steam设置库存模式1` 可切回封面墙。
+
+| 三列封面墙，展示前 9 款 | 海报拼贴，展示全部 31 款 |
+| --- | --- |
+| ![三列封面墙列出游戏名、AppID 和时长](./docs/previews/inventory-gallery.jpg) | ![库存海报拼贴中游玩时长较多的游戏占据更大面积](./docs/previews/inventory-posters.jpg) |
+
+</details>
+
+<details>
+<summary>查看最近游玩和愿望单</summary>
+
+`#steam最近游玩` 按近两周的游玩时长排序，每款游戏分别列出累计时长和近两周时长。
+
+![阿橘近两周玩过的 5 款游戏及游玩时长](./docs/previews/recent.jpg)
+
+`#steam愿望单` 列出加入时间、价格和折扣，顶部汇总按当前价格购买全部游戏的花费。
+
+![愿望单中的 6 款游戏及折后总价](./docs/previews/wishlist.jpg)
+
+</details>
+
+<a name="group"></a>
+
+### 群友查询
+
+下面两张图展示同一组 16 位群友。`#steam群友在玩什么` 把玩同一款游戏的人排在一起，人数多的游戏排在前面。`#steam群友状态` 按状态分组，方便对照群昵称和 Steam 名称。两条指令每页最多显示 30 个 Steam 账号。
+
+| `#steam群友在玩什么` | `#steam群友状态` |
+| --- | --- |
+| ![8 位群友正在玩 4 款游戏，其余群友列在下方](./docs/previews/group-playing.jpg) | ![16 位群友按游戏中、在线、离开和离线分组](./docs/previews/group-status.jpg) |
+
+<details>
+<summary>查看无人游玩、单款游戏和多款游戏的布局</summary>
+
+只有一款游戏时，封面会铺满整行。多人同玩的游戏保留大卡片。当页共有 7～12 款游戏时，只有一人在玩的游戏最多排三列，超过 12 款时最多排四列。
+
+| 暂无人游玩 | 3 人同玩一款游戏 |
+| --- | --- |
+| ![无人游玩时仍可查看群友状态](./docs/previews/group-idle.jpg) | ![星露谷物语横幅展示三位玩家](./docs/previews/group-banner.jpg) |
+| **11 款游戏，两款多人同玩** | **16 人各玩一款游戏** |
+| ![两张多人游戏大卡片下方是三列单人游戏](./docs/previews/group-three-columns.jpg) | ![16 款游戏自动排成四列封面墙](./docs/previews/group-compact.jpg) |
+
+</details>
+
+<details>
+<summary>对比 4 人和 30 人的群友状态</summary>
+
+当页不超过 4 人时，每人独占一行。人数较多时，各分区分别排版，超过 8 人的分区使用三列。
+
+| 4 人，单列 | 30 人，分区排版 |
+| --- | --- |
+| ![4 位群友的状态和游戏信息单列展示](./docs/previews/group-small.jpg) | ![30 位群友的状态，游戏中和离线名单各排三列](./docs/previews/group-large.jpg) |
+
+</details>
+
+<a name="activity"></a>
+
+### 游玩和状态推送
+
+在群里发送 `#steam开启游玩推送` 或 `#steam开启状态推送`。两项都开启时，同一次检测到的游戏和上下线变化会合并到一张卡片上。
+
+| 开始游戏，显示开始时间 | 结束游戏，显示本次时长 |
+| --- | --- |
+| ![阿橘上线并开始玩星露谷物语](./docs/previews/push-start.jpg) | ![山茶结束赛博朋克 2077 并离线](./docs/previews/push-end.jpg) |
+
+<details>
+<summary>查看切换游戏和多人动态</summary>
+
+直接换游戏时，卡片会同时显示前后两款游戏的名称。
+
+![白夜从空洞骑士切换到蔚蓝](./docs/previews/push-switch.jpg)
+
+多位群友同时有动态时，每张图最多显示 12 人。同时开始玩同一款游戏的群友共用一张封面。
+
+![6 位群友的动态，其中两人同时开始玩双人成行](./docs/previews/push-group.jpg)
+
+只有上下线变化时，卡片会列出每个人此前离线或本次在线的时长。
+
+![4 位群友的上下线状态和时长](./docs/previews/push-states.jpg)
+
+</details>
+
+<details>
+<summary>查看单人上线和离线的四组昼夜场景</summary>
+
+单人上下线推送会根据上线时间选择场景。同一次上线和离线使用同一场景的日景和夜景。
+
+| 场景 | 上线时显示此前离线时长 | 离线时显示本次在线时长 |
+| --- | --- | --- |
+| 草地 | ![草地日景上线通知](./docs/previews/push-meadow-online.jpg) | ![草地夜景离线通知](./docs/previews/push-meadow-offline.jpg) |
+| 森林 | ![森林日景上线通知](./docs/previews/push-forest-online.jpg) | ![森林夜景离线通知](./docs/previews/push-forest-offline.jpg) |
+| 雪地 | ![雪地日景上线通知](./docs/previews/push-snow-online.jpg) | ![雪地夜景离线通知](./docs/previews/push-snow-offline.jpg) |
+| 海滩 | ![海滩日景上线通知](./docs/previews/push-beach-online.jpg) | ![海滩夜景离线通知](./docs/previews/push-beach-offline.jpg) |
+
+</details>
+
+<a name="notifications"></a>
+
+### 新增和降价推送
+
+这四类推送默认关闭。请先在 `config/config/push.yaml` 中开启对应功能，再在群里发送订阅指令。家庭库存需要先用 `#steam扫码登录`，其余三类是否需要登录取决于配置。
+
+| `#steam开启库存推送` | `#steam开启愿望单推送` |
+| --- | --- |
+| ![个人库存新增的 3 款游戏](./docs/previews/push-inventory.jpg) | ![白夜把蔚蓝加入愿望单的时间](./docs/previews/push-wishlist.jpg) |
+
+<details>
+<summary>查看家庭库存来源和游戏降价详情</summary>
+
+`#steam开启家庭库存推送` 会列出新增游戏、提供共享的家庭成员和入库时间。
+
+![家庭库存新增的 3 款游戏及各自的来源和时间](./docs/previews/push-family.jpg)
+
+按 AppID 订阅降价提醒。例如，分别发送 `#steam添加降价推送 1245620` 和 `#steam添加降价推送 367520` 订阅下图中的两款游戏。每张图最多显示 8 款游戏，列出原价、现价、折扣和优惠结束时间。
+
+![艾尔登法环和空洞骑士的模拟降价通知](./docs/previews/push-sale.jpg)
+
+</details>
 
 ## 联系方式
 
