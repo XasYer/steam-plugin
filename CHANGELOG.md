@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.13.4](https://github.com/XasYer/steam-plugin/compare/v1.13.3...v1.13.4) (2026-12-26)
+
+
+### Performance Improvements
+
+* 为 Steam 上下线推送增加四组昼夜像素场景，优化状态标签并修复头像黑边 ([8f5dfb3](https://github.com/XasYer/steam-plugin/commit/8f5dfb31cd9127561833444e9ca89938dd3b8b1e))
+* 为 Steam 游玩和上下线推送增加状态防抖、异常抖动检测和按群节流 ([b985357](https://github.com/XasYer/steam-plugin/commit/b9853572835a0a5cc5fed05a9f3291815f5386bb))
+* 优化库存封面墙渲染和 Canvas 图片并发加载 ([3bcf8b9](https://github.com/XasYer/steam-plugin/commit/3bcf8b98ba6446ae38e3f980a76fee2a7d46a6b7))
+* 优化推送任务调度、状态缓存和游玩统计 ([e60eb3f](https://github.com/XasYer/steam-plugin/commit/e60eb3fd30e3b73e8f9dbc2a52d68264fded4f18))
+* 优化群友在玩什么和群友状态的图片渲染，支持自适应排版和自动分页 ([73aa8e4](https://github.com/XasYer/steam-plugin/commit/73aa8e4a47fcf0a9ddefa2228ac649f4931dba99))
+* 优化配置文件合并，保留用户设置并同步新版配置项和注释 ([761d61b](https://github.com/XasYer/steam-plugin/commit/761d61bd244682bb236557e2781fc0e181d0c3c2))
+* 精简 Steam 状态查询，仅保留 Canvas 名片模式 ([37a82de](https://github.com/XasYer/steam-plugin/commit/37a82de5969fcfd5050db23eaa45d91dfd7a775f))
+* 统一 Steam 推送图片渲染，按场景自动排版并使用 OKLCH 自适应配色 ([b6793e5](https://github.com/XasYer/steam-plugin/commit/b6793e5be5f5d42e278e753c65e053b94443a1d6))
+* 统一使用 Canvas 渲染 Steam 状态名片并精简 GIF 合成流程 ([efcf3ba](https://github.com/XasYer/steam-plugin/commit/efcf3ba0306c3adde152335804ce5d25a3c2ae35))
+* 获取群成员信息时不再强制刷新，兼容直接返回昵称的群成员和好友对象 ([c5aa5a0](https://github.com/XasYer/steam-plugin/commit/c5aa5a0b1800d56325f4766c96815d470f893072))
+
 ## [1.13.3](https://github.com/XasYer/steam-plugin/compare/v1.13.2...v1.13.3) (2026-12-24)
 
 
