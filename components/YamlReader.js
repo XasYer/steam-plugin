@@ -1,10 +1,87 @@
 import fs from 'fs'
+import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import YAML from 'yaml'
+
+function parseConfig (source, file) {
+  // 迁移时避免长 ID 被 JS 浮点数舍入。错误信息不输出可能带有 apiKey 的原文。
+  // yaml 会在多行注释中保留部分 CR，先统一换行，避免输出时出现重复的 CR。
+  const doc = YAML.parseDocument(source.replaceAll('\r\n', '\n'), { intAsBigInt: true, prettyErrors: false })
+  if (doc.errors.length) throw new Error(`配置文件 ${file} 解析失败，${doc.errors[0].message}`)
+  if (doc.contents && !YAML.isMap(doc.contents)) throw new Error(`配置文件 ${file} 顶层应为键值对`)
+  return doc
+}
+
+function stringify (doc, source) {
+  const result = doc.toString({ lineWidth: 0 })
+  return source.match(/\r?\n/)?.[0] === '\r\n' ? result.replaceAll('\n', '\r\n') : result
+}
+
+// 沿用新版列表节点，保留列表本身以及对应位置上的注释。列表的长度和内容由用户决定。
+function setList (doc, list, values) {
+  list.items = values.map((value, index) => {
+    const item = list.items[index]
+    if (YAML.isScalar(item) && (value === null || typeof value !== 'object')) {
+      item.value = value
+      return item
+    }
+    return doc.createNode(value)
+  })
+}
+
+function mergeValues (doc, map, values) {
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return
+  // 只遍历新版键，缺少的项沿用默认值，已删除的项不会被带回。
+  for (const { key, value: node } of map.items) {
+    if (!Object.hasOwn(values, key.value)) continue
+    const old = values[key.value]
+    if (YAML.isMap(node)) {
+      mergeValues(doc, node, old)
+    } else if (YAML.isSeq(node)) {
+      // 旧版 apiKey 等列表曾使用单个值。
+      if (Array.isArray(old)) setList(doc, node, old)
+      else if (old !== null && old !== '' && typeof old !== 'object') setList(doc, node, [old])
+    } else if (YAML.isScalar(node) && (old === null || typeof old !== 'object')) {
+      node.value = old
+    }
+  }
+}
 
 /**
  * YamlReader类提供了对YAML文件的动态读写功能
  */
 export default class YamlReader {
+  /** 初始化或升级用户配置。注释和顺序以新版为准，即使键名没有变化也要同步。 */
+  static syncConfig (defaultPath, filePath) {
+    const template = fs.readFileSync(defaultPath, 'utf8')
+    const doc = parseConfig(template, defaultPath)
+    if (!doc.contents) throw new Error(`默认配置文件 ${defaultPath} 为空`)
+    if (!fs.existsSync(filePath)) {
+      fs.copyFileSync(defaultPath, filePath)
+      return
+    }
+    const source = fs.readFileSync(filePath, 'utf8')
+    if (source === template) return
+    const current = parseConfig(source, filePath)
+    mergeValues(doc, doc.contents, current.toJS())
+    const result = stringify(doc, source)
+    if (result === source) return
+    // 按运行时的解析方式验证最终文本，允许 1.0 和 1 这样的等价写法。
+    if (!isDeepStrictEqual(YAML.parse(result, { prettyErrors: false }), doc.toJSON())) {
+      throw new Error(`配置文件 ${filePath} 合并校验失败，已保留原文件`)
+    }
+
+    // 同目录写完后再替换，避免逐项更新中断导致旧值丢失。
+    const target = fs.realpathSync(filePath)
+    const temp = `${target}.${randomUUID()}.tmp`
+    try {
+      fs.writeFileSync(temp, result, { mode: fs.statSync(target).mode, flag: 'wx' })
+      fs.renameSync(temp, target)
+    } finally {
+      fs.rmSync(temp, { force: true })
+    }
+  }
+
   /**
      * 创建一个YamlReader实例。
      * @param {string} filePath - 文件路径
@@ -19,8 +96,8 @@ export default class YamlReader {
      * @returns {Document} 包含YAML数据和注释的Document对象
      */
   parseDocument () {
-    const fileContent = fs.readFileSync(this.filePath, 'utf8')
-    return YAML.parseDocument(fileContent)
+    this.source = fs.readFileSync(this.filePath, 'utf8')
+    return parseConfig(this.source, this.filePath)
   }
 
   /**
@@ -40,7 +117,9 @@ export default class YamlReader {
       current = current.get(key)
     }
     // 设置最后一个键的值
-    current.set(lastKey, value)
+    const node = current.get(lastKey, true)
+    if (YAML.isSeq(node) && Array.isArray(value)) setList(this.document, node, value)
+    else current.set(lastKey, value)
     this.write()
   }
 
@@ -69,6 +148,6 @@ export default class YamlReader {
      * 将更新后的Document对象写入YAML文件中。
      */
   write () {
-    fs.writeFileSync(this.filePath, this.document.toString(), 'utf8')
+    fs.writeFileSync(this.filePath, stringify(this.document, this.source), 'utf8')
   }
 }

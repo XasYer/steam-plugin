@@ -10,80 +10,14 @@ const chokidar = await import('chokidar')
 
 class Config {
   constructor () {
-    this.config = {}
-    this.watcher = this.other.watchFile
-      ? new chokidar.FSWatcher({
-        persistent: true,
-        ignoreInitial: true,
-        usePolling: true
-      })
-      : {
-          add: () => {},
-          on: () => {}
-        }
     this.initCfg()
-  }
-
-  /** 初始化配置 */
-  initCfg () {
-    const path = `${Version.pluginPath}/config/config/`
-    if (!fs.existsSync(path)) fs.mkdirSync(path)
-    const pathDef = `${Version.pluginPath}/config/default_config/`
-    const files = fs.readdirSync(pathDef).filter(file => file.endsWith('.yaml'))
-    this.files = files
-    const ignore = []
-    for (const file of files) {
-      if (!fs.existsSync(`${path}${file}`)) {
-        fs.copyFileSync(`${pathDef}${file}`, `${path}${file}`)
-      } else {
-        const config = YAML.parse(fs.readFileSync(`${path}${file}`, 'utf8'))
-        const defaultConfig = YAML.parse(fs.readFileSync(`${pathDef}${file}`, 'utf8'))
-        let isChange = false
-        const saveKeys = []
-        const merge = (defValue, value, prefix = '') => {
-          const defKeys = Object.keys(defValue)
-          const configKeys = Object.keys(value || {})
-          if (defKeys.length !== configKeys.length) {
-            isChange = true
-          }
-          for (const key of defKeys) {
-            switch (typeof defValue[key]) {
-              case 'object':
-                // 其他情况有了再说
-                if (Array.isArray(defValue[key])) {
-                  if (!Array.isArray(value[key])) {
-                    isChange = true
-                    defValue[key] = value[key] ? [value[key]] : defValue[key]
-                  } else {
-                    defValue[key] = value[key]
-                  }
-                  saveKeys.push(`${prefix}${key}`)
-                } else if (!ignore.includes(`${file.replace('.yaml', '')}.${key}`)) {
-                  defValue[key] = merge(defValue[key], value[key], key + '.')
-                }
-                break
-              // eslint-disable-next-line no-fallthrough
-              default:
-                if (!configKeys.includes(key)) {
-                  isChange = true
-                } else {
-                  defValue[key] = value[key]
-                }
-                saveKeys.push(`${prefix}${key}`)
-            }
-          }
-          return defValue
-        }
-        const value = merge(defaultConfig, config)
-        if (isChange) {
-          fs.copyFileSync(`${pathDef}${file}`, `${path}${file}`)
-          for (const key of saveKeys) {
-            this.modify(file.replace('.yaml', ''), key, key.split('.').reduce((obj, key) => obj[key], value))
-          }
-        }
-      }
-      this.watch(`${path}${file}`, file.replace('.yaml', ''), 'config')
-    }
+    if (!this.other.watchFile) return
+    this.watcher = new chokidar.FSWatcher({
+      persistent: true,
+      ignoreInitial: true,
+      usePolling: true
+    })
+    for (const file of this.files) this.watch(`${Version.pluginPath}/config/config/${file}`)
     this.watcher.on('change', path => {
       const name = basename(path).replace('.yaml', '')
       const type = basename(dirname(path))
@@ -94,6 +28,18 @@ class Config {
         task.startTask()
       }
     })
+  }
+
+  /** 先同步配置，再读取 watchFile，避免缓存升级前的配置。 */
+  initCfg () {
+    const path = `${Version.pluginPath}/config/config`
+    const defaults = `${Version.pluginPath}/config/default_config`
+    fs.mkdirSync(path, { recursive: true })
+    this.files = fs.readdirSync(defaults).filter(file => file.endsWith('.yaml'))
+    for (const file of this.files) {
+      YamlReader.syncConfig(`${defaults}/${file}`, `${path}/${file}`)
+    }
+    this.config = {}
   }
 
   /**
@@ -272,7 +218,7 @@ class Config {
 
   /** 监听配置文件 */
   watch (file) {
-    this.watcher.add(file)
+    this.watcher?.add(file)
   }
 
   /**
