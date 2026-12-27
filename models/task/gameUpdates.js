@@ -10,6 +10,7 @@ export function createGameSender (steamId, kind) {
   return async (target, games) => {
     const { botId, groupId, userId } = target
     try {
+      if (utils.bot.isGroupMuted(botId, groupId)) return false
       const nickname = await utils.bot.getPushUserName(target)
       if (nickname === false) return utils.bot.isBotOnline(botId, groupId)
       profile ||= steamProfile(steamId)

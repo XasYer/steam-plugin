@@ -204,6 +204,40 @@ export function getAtUid (at, id) {
 }
 
 /**
+ * 判断机器人在目标群内是否处于禁言状态（单独禁言或非管理员遇全员禁言）
+ * @param {string} botId
+ * @param {string} groupId
+ * @returns {boolean}
+ */
+export function isGroupMuted (botId, groupId) {
+  try {
+    const bot = getBot(botId)
+    if (!bot || Version.BotName === 'Karin' || typeof bot.pickGroup !== 'function') return false
+    const group = bot.pickGroup(toYunzaiId(groupId))
+    if (!group) return false
+    const muteLeft = Number(group.mute_left)
+    if (muteLeft > 0) return true
+    if (group.all_muted && !group.is_admin && !group.is_owner) return true
+    return false
+  } catch {
+    return false
+  }
+}
+
+function isSendSuccess (result) {
+  if (result === false || result == null) return false
+  if (typeof result === 'object') {
+    const hasError = Array.isArray(result.error) ? result.error.length > 0 : Boolean(result.error)
+    const hasData = Array.isArray(result.data) ? result.data.length > 0 : false
+    const hasMsgId = Array.isArray(result.message_id)
+      ? result.message_id.length > 0
+      : Boolean(result.message_id || result.messageId || result.seq)
+    if (hasError && !hasData && !hasMsgId) return false
+  }
+  return true
+}
+
+/**
    * 主动发送群消息
    * @param {string} botId
    * @param {string} gid
@@ -216,11 +250,19 @@ export async function sendGroupMsg (botId, gid, msg) {
     if (!bot) {
       return false
     }
-    if (Version.BotName === 'Karin') {
-      return await Bot.sendMsg(botId, { scene: 'group', peer: gid }, msg)
-    } else {
-      return await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
+    if (isGroupMuted(botId, gid)) {
+      logger.debug(`群 ${gid} 处于禁言状态，跳过主动发送`)
+      return false
     }
+    const result = Version.BotName === 'Karin'
+      ? await Bot.sendMsg(botId, { scene: 'group', peer: gid }, msg)
+      : await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
+    if (!isSendSuccess(result)) {
+      const err = Array.isArray(result?.error) ? result.error[0] : result?.error
+      logger.warn(`群消息发送失败: ${gid}`, err?.message || err?.code || '')
+      return false
+    }
+    return result
   } catch (error) {
     logger.error(`群消息发送失败: ${gid}`, error)
     return false

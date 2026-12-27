@@ -152,6 +152,7 @@ async function sendNotices (deliveries, cfg, now, cooldown, values) {
   }
 
   for (const group of groups.values()) {
+    if (utils.bot.isGroupMuted(group.botId, group.groupId)) continue
     for (const { card, actors } of activityPages([...group.actors.values()])) {
       try {
         if (!await sendCard(group, card)) continue

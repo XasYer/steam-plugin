@@ -9,6 +9,7 @@ export const { startTimer, stopTimer, callback } = createTask('优惠推送', cf
 async function sendMessage (subscription, message) {
   if (!message || message === Config.tips.makeImageFailedTips) return false
   if (!group.checkPushAllowed(subscription.botId, subscription.groupId)) return false
+  if (utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) return false
   if (!await utils.bot.isBotOnline(subscription.botId, subscription.groupId)) return false
   if (!await db.subscription.isCurrent(subscription)) return false
   const result = await utils.bot.sendGroupMsg(subscription.botId, subscription.groupId, message)
@@ -17,6 +18,7 @@ async function sendMessage (subscription, message) {
 
 async function sendSaleAlert (subscription, price, reason, source) {
   if (!group.checkPushAllowed(subscription.botId, subscription.groupId)) return false
+  if (utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) return false
   if (!await utils.bot.isBotOnline(subscription.botId, subscription.groupId)) return false
   if (!await db.subscription.isCurrent(subscription)) return false
 
@@ -65,6 +67,7 @@ async function check () {
         if (!readable) continue
         const known = new Set(previous?.ids || [])
         const fresh = games.filter(game => !known.has(game.signature))
+        if (fresh.length && utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) continue
         if (!fresh.length || await sendMessage(subscription, await deals.renderWishlistDeals('共同愿望单新优惠', { games: fresh, readable, total }))) {
           fresh.forEach(game => known.add(game.signature))
           const nextIds = readable === total

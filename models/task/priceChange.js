@@ -36,7 +36,7 @@ async function check () {
 
   for (const { botId, groupId, games, ids } of groups.values()) {
     try {
-      if (!await utils.bot.isBotOnline(botId, groupId)) continue
+      if (!await utils.bot.isBotOnline(botId, groupId) || utils.bot.isGroupMuted(botId, groupId)) continue
       for (let i = 0; i < games.length; i += 8) {
         const page = games.slice(i, i + 8)
         const sent = await sendCard({ botId, groupId }, { kind: 'sale', games: page })

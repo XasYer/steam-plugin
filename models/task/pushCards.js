@@ -5,6 +5,7 @@ import { utils } from '#models'
 import { displayLimit, gridColumns } from '../gridColumns.js'
 
 export async function sendCard ({ botId, groupId }, card) {
+  if (utils.bot.isGroupMuted(botId, groupId)) return false
   const image = await Render.render('push/index', { card })
   if (!image || typeof image === 'string') throw new Error('推送图片生成失败')
   return await utils.bot.sendGroupMsg(botId, groupId, image) !== false

@@ -9,6 +9,7 @@ export const { startTimer, stopTimer, callback } = createTask('群报告推送',
 async function sendReport (subscription, message) {
   if (!message || message === Config.tips.makeImageFailedTips) return false
   if (!group.checkPushAllowed(subscription.botId, subscription.groupId)) return false
+  if (utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) return false
   if (!await utils.bot.isBotOnline(subscription.botId, subscription.groupId)) return false
   if (!await db.subscription.isCurrent(subscription)) return false
   const result = await utils.bot.sendGroupMsg(subscription.botId, subscription.groupId, message)
@@ -30,6 +31,7 @@ async function check () {
       ]
       for (const period of periods) {
         if (!period.due || state[period.key] === period.id) continue
+        if (utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) continue
         const message = await report.buildGroupReport(subscription.botId, subscription.groupId, period.days, capture)
         if (await sendReport(subscription, message)) {
           state[period.key] = period.id
