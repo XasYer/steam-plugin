@@ -2,13 +2,12 @@ import { utils, api } from '#models'
 import { Render, App, Config } from '#components'
 import _ from 'lodash'
 import { libraryOwner } from '../models/playerNames.js'
+import { displayLimit } from '../models/gridColumns.js'
 
 const appInfo = {
   id: 'inventory',
   name: '库存'
 }
-
-const displayLimit = () => Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
 
 const rule = {
   inventory: {
@@ -29,7 +28,7 @@ const rule = {
       const count = ownedGames.length
       const playtimeForever = _.sumBy(ownedGames, 'playtime_forever') || 0
       const playtime2weeks = _.sumBy(ownedGames, 'playtime_2weeks') || 0
-      const limit = displayLimit()
+      const limit = displayLimit(Config.other.hiddenLength)
       const games = _.orderBy(ownedGames, 'playtime_forever', 'desc').slice(0, limit)
       if (Config.other.inventoryMode == 1 && !e.msg.includes('图片')) {
         return Render.render('inventory/gallery', {
@@ -83,7 +82,7 @@ const rule = {
         username: owner.name, steamName: owner.steamName,
         avatar: avatar || (Config.other.steamAvatar && owner.avatar),
         count: games.length, total: _.sumBy(ranked, 'minutes'),
-        games: ranked.slice(0, displayLimit())
+        games: ranked.slice(0, displayLimit(Config.other.hiddenLength))
       })
     }
   },
@@ -108,7 +107,7 @@ const rule = {
       const shared = familyInventory.apps.filter(game => !game.owner_steamids.includes(steamId))
       if (!shared.length) return '排除自己拥有的游戏后，家庭库存为空'
       const games = _.orderBy(shared, game => game.rt_playtime || 0, 'desc')
-        .slice(0, displayLimit())
+        .slice(0, displayLimit(Config.other.hiddenLength))
         .map(game => ({ appid: game.appid, name: game.name, playtime_forever: game.rt_playtime }))
       return Render.render('inventory/gallery', {
         username: familyInfo.family_group?.name || 'Steam 家庭',
@@ -131,7 +130,7 @@ const rule = {
       }
       // 私密列表只有 AppID，沿用接口顺序，封面和名称由库存模板按需获取。
       const { name: username, steamName } = await libraryOwner(e, options)
-      const games = appids.slice(0, displayLimit()).map(appid => ({ appid }))
+      const games = appids.slice(0, displayLimit(Config.other.hiddenLength)).map(appid => ({ appid }))
       return Render.render('inventory/gallery', {
         username, steamName, title: '的私密库存', hidePlaytime: true,
         summary: `已显示 ${games.length} 款游戏`, order: '按 Steam 列表顺序排列',

@@ -49,11 +49,14 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 window.addEventListener('load', () => {
-  for (const title of document.querySelectorAll('h1, .prices b, .prices del')) {
-    const size = parseFloat(getComputedStyle(title).fontSize)
+  // 先统一测量，避免长列表中每次调整字号都触发重新布局。
+  const updates = []
+  for (const title of document.querySelectorAll('h1, .prices b, .prices del, [data-fit]')) {
     if (title.scrollWidth > title.clientWidth) {
+      const size = parseFloat(getComputedStyle(title).fontSize)
       const fit = size * (title.clientWidth - 2) / title.scrollWidth
-      title.style.fontSize = (title.tagName === 'H1' ? Math.max(29, fit) : fit) + 'px'
+      updates.push([title, title.tagName === 'H1' ? Math.max(29, fit) : fit])
     }
   }
+  for (const [title, size] of updates) title.style.fontSize = size + 'px'
 })

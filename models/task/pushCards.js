@@ -2,7 +2,7 @@ import _ from 'lodash'
 import moment from 'moment'
 import { Render, Config } from '#components'
 import { utils } from '#models'
-import { gridColumns } from '../gridColumns.js'
+import { displayLimit, gridColumns } from '../gridColumns.js'
 
 export async function sendCard ({ botId, groupId }, card) {
   const image = await Render.render('push/index', { card })
@@ -86,7 +86,7 @@ export function * activityPages (actors) {
 
 export function collectionCard (kind, name, avatar, games, steamName) {
   const title = { inventory: '游戏库', family: '家庭库存', wishlist: '愿望单' }[kind]
-  const max = Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
+  const max = displayLimit(Config.other.hiddenLength)
   const visible = games.slice(0, max).map(game => ({
     name: gameName(game), image: game.image, detail: game.detail, desc: game.desc
   }))

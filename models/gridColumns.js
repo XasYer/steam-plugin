@@ -1,9 +1,14 @@
+// 库存、愿望单、通用列表和新增游戏推送共用 hiddenLength。
+export function displayLimit (hiddenLength) {
+  return Math.max(1, Math.trunc(hiddenLength) || 99)
+}
+
 // 按实际进入网格的项目数选列，达到阈值就增加一列。
 export function gridColumns (count) {
   if (count >= 50) return 6
   if (count >= 30) return 5
   if (count >= 18) return 4
-  if (count >= 9) return 3
+  if (count >= 5) return 3
   return count > 1 ? 2 : 1
 }
 

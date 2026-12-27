@@ -1,7 +1,8 @@
 import { pushLayout } from '../models/pushLayout.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
-import { gridColumns, gridRows } from '../models/gridColumns.js'
+import { wishlistLayout } from '../models/wishlistLayout.js'
+import { displayLimit, gridColumns, gridRows } from '../models/gridColumns.js'
 import { join } from 'path'
 import { puppeteer } from '#lib'
 import { canvas, utils } from '#models'
@@ -56,6 +57,9 @@ const Render = {
     } else if (path === 'push/index') {
       data.layout = pushLayout(params.card, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
+    } else if (path === 'inventory/wishlist') {
+      data.layout = wishlistLayout(params, Config.other.renderScale)
+      if (Config.other.renderType == 2) return canvas.wishlist.render(params, data.layout)
     } else if (path === 'inventory/recent') {
       const games = await prepareGames(params.games, true)
       data.layout = recentLayout({ ...params, games }, Config.other.renderScale)
@@ -88,7 +92,7 @@ const Render = {
     } else if (path === 'inventory/image') {
       data.columns = gridColumns(params.data.length)
     } else if (path === 'inventory/index') {
-      const limit = Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
+      const limit = displayLimit(Config.other.hiddenLength)
       data.data = await Promise.all(params.data.map(async item => {
         const desc = Array.isArray(item.desc) ? [...item.desc] : [item.desc].filter(Boolean)
         const list = item.games || []
