@@ -1,11 +1,14 @@
 import { utils, api } from '#models'
 import { Render, App, Config } from '#components'
 import _ from 'lodash'
+import { libraryOwner } from '../models/playerNames.js'
 
 const appInfo = {
   id: 'inventory',
   name: '库存'
 }
+
+const displayLimit = () => Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
 
 const rule = {
   inventory: {
@@ -14,9 +17,11 @@ const rule = {
       tips: true,
       steamId: true
     },
-    fnc: async (e, { steamId, uid }) => {
-      const username = await utils.bot.getUserName(e.self_id, uid, e.group_id) || steamId
-      const ownedGames = await api.IPlayerService.GetOwnedGames(steamId)
+    fnc: async (e, options) => {
+      const [owner, ownedGames] = await Promise.all([
+        libraryOwner(e, options), api.IPlayerService.GetOwnedGames(options.steamId)
+      ])
+      const { name: username, steamName, uid } = owner
       if (!ownedGames.length) {
         return Config.tips.inventoryEmptyTips
       }
@@ -24,11 +29,11 @@ const rule = {
       const count = ownedGames.length
       const playtimeForever = _.sumBy(ownedGames, 'playtime_forever') || 0
       const playtime2weeks = _.sumBy(ownedGames, 'playtime_2weeks') || 0
-      const limit = Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
+      const limit = displayLimit()
       const games = _.orderBy(ownedGames, 'playtime_forever', 'desc').slice(0, limit)
       if (Config.other.inventoryMode == 1 && !e.msg.includes('图片')) {
         return Render.render('inventory/gallery', {
-          username, count, playtimeForever, playtime2weeks, games
+          username, steamName, count, playtimeForever, playtime2weeks, games
         })
       }
 
@@ -46,8 +51,9 @@ const rule = {
       }).filter(Boolean)
       return Render.render('inventory/image', {
         data,
-        avatar: await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
+        avatar: uid ? await utils.bot.getUserAvatar(e.self_id, uid, e.group_id) : Config.other.steamAvatar && owner.avatar,
         username,
+        steamName,
         count,
         playtimeForever: getTime(playtimeForever),
         playtime2weeks: getTime(playtime2weeks),
@@ -61,31 +67,23 @@ const rule = {
       tips: true,
       steamId: true
     },
-    fnc: async (e, { steamId, uid }) => {
-      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id) || steamId
-      const screenshotOptions = {
-        title: '',
-        games: [],
-        desc: ''
-      }
-      const games = await api.IPlayerService.GetRecentlyPlayedGames(steamId)
+    fnc: async (e, options) => {
+      const [owner, games] = await Promise.all([
+        libraryOwner(e, options), api.IPlayerService.GetRecentlyPlayedGames(options.steamId)
+      ])
       if (!games.length) {
         return Config.tips.recentPlayEmptyTips
       }
-      screenshotOptions.games = _.orderBy(games, 'playtime_2weeks', 'desc')
-      screenshotOptions.title = `${nickname} 近期游玩了 ${games.length} 个游戏`
-      let playtimeForever = 0
-      let playtime2weeks = 0
-      screenshotOptions.games = screenshotOptions.games.map(i => {
-        i.desc = `${getTime(i.playtime_forever)} ${i.playtime_2weeks ? `/ ${getTime(i.playtime_2weeks)}` : ''}`
-        playtimeForever += i.playtime_forever
-        i.playtime_2weeks && (playtime2weeks += i.playtime_2weeks)
-        return i
-      })
-      screenshotOptions.desc = `总游戏时长：${getTime(playtimeForever)} / 最近两周游戏时长：${getTime(playtime2weeks)}`
-      return await Render.render('inventory/index', {
-        data: [screenshotOptions],
-        schinese: true
+      // 汇总和占比使用完整数据，只为展示的游戏请求封面和中文名。
+      const ranked = games.map(game => ({
+        ...game, minutes: Math.max(0, Math.trunc(game.playtime_2weeks) || 0)
+      })).sort((a, b) => b.minutes - a.minutes)
+      const avatar = owner.uid && await utils.bot.getUserAvatar(e.self_id, owner.uid, e.group_id)
+      return Render.render('inventory/recent', {
+        username: owner.name, steamName: owner.steamName,
+        avatar: avatar || (Config.other.steamAvatar && owner.avatar),
+        count: games.length, total: _.sumBy(ranked, 'minutes'),
+        games: ranked.slice(0, displayLimit())
       })
     }
   },
@@ -98,31 +96,25 @@ const rule = {
     fnc: async (e, { accessToken, steamId }) => {
       // 先获取家庭共享信息
       const familyInfo = await api.IFamilyGroupsService.GetFamilyGroupForUser(accessToken, steamId)
-      if (!familyInfo.family_groupid) {
+      if (!familyInfo?.family_groupid) {
         return `${steamId}未加入家庭`
       }
       // 获取家庭库存
       const familyInventory = await api.IFamilyGroupsService.GetSharedLibraryApps(accessToken, familyInfo.family_groupid, steamId)
-      if (!familyInventory.apps.length) {
+      if (!familyInventory?.apps?.length) {
         return `${steamId}家庭库存为空`
       }
       // 过滤掉自己库存的游戏
-      const games = familyInventory.apps.filter(i => !i.owner_steamids.includes(steamId)).map(i => ({
-        playtime: i.rt_playtime,
-        desc: getTime(i.rt_playtime),
-        appid: i.appid,
-        name: i.name
-      }))
-      const data = [{
-        title: `${familyInfo.family_group.name} 共有 ${games.length} 个游戏`,
-        desc: [
-          `已排除自己库存的游戏${familyInventory.apps.length - games.length}个`
-        ],
-        games: _.orderBy(games, 'playtime', 'desc')
-      }]
-      return await Render.render('inventory/index', {
-        data,
-        schinese: true
+      const shared = familyInventory.apps.filter(game => !game.owner_steamids.includes(steamId))
+      if (!shared.length) return '排除自己拥有的游戏后，家庭库存为空'
+      const games = _.orderBy(shared, game => game.rt_playtime || 0, 'desc')
+        .slice(0, displayLimit())
+        .map(game => ({ appid: game.appid, name: game.name, playtime_forever: game.rt_playtime }))
+      return Render.render('inventory/gallery', {
+        username: familyInfo.family_group?.name || 'Steam 家庭',
+        title: '的家庭库存',
+        summary: `已排除自己拥有的 ${familyInventory.apps.length - shared.length} 款游戏`,
+        count: shared.length, games
       })
     }
   },
@@ -132,25 +124,18 @@ const rule = {
       tips: true,
       accessToken: true
     },
-    fnc: async (e, { accessToken, steamId }) => {
-      const appids = await api.IAccountPrivateAppsService.GetPrivateAppList(accessToken)
+    fnc: async (e, options) => {
+      const appids = await api.IAccountPrivateAppsService.GetPrivateAppList(options.accessToken)
       if (!appids.length) {
         return '没有偷偷藏小黄油呢'
       }
-      const appInfo = await api.IStoreBrowseService.GetItems(appids)
-      const data = [{
-        title: `${steamId}的私密库存`,
-        games: appids.map(i => {
-          const info = appInfo[i]
-          return {
-            appid: i,
-            name: info.name || ''
-          }
-        })
-      }]
-      return await Render.render('inventory/index', {
-        data,
-        schinese: true
+      // 私密列表只有 AppID，沿用接口顺序，封面和名称由库存模板按需获取。
+      const { name: username, steamName } = await libraryOwner(e, options)
+      const games = appids.slice(0, displayLimit()).map(appid => ({ appid }))
+      return Render.render('inventory/gallery', {
+        username, steamName, title: '的私密库存', hidePlaytime: true,
+        summary: `已显示 ${games.length} 款游戏`, order: '按 Steam 列表顺序排列',
+        count: appids.length, games
       })
     }
   },

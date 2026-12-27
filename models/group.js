@@ -3,7 +3,6 @@ import moment from 'moment'
 import { Config } from '#components'
 import { utils } from '#models'
 
-const pageSize = 30
 const states = {
   playing: { label: '游戏中', color: '#17b981', ink: '#047255', bg: '#d3f7e8' },
   online: { label: '在线', color: '#218df3', ink: '#1063b8', bg: '#dbeefe', light: '#68cfff' },
@@ -66,7 +65,7 @@ function collectAccounts (subscriptions, groupId) {
   return accounts
 }
 
-export async function * groupPages (event, subscriptions, playing, all) {
+export async function groupSnapshot (event, subscriptions, playing, all) {
   const accounts = collectAccounts(subscriptions, event.group_id)
   const players = []
   // 同时兼容直接查询和备用接口，限制单次请求的账号数量。
@@ -84,7 +83,8 @@ export async function * groupPages (event, subscriptions, playing, all) {
     const state = getState(player)
     const user = {
       userId, state, tone: states[state],
-      steamName: player.personaname || id,
+      name: id,
+      steamName: player.personaname?.trim() || '',
       avatar: Config.other.steamAvatar ? player.avatarfull || player.avatarmedium : '',
       last: state === 'offline' ? lastSeen(player.lastlogoff, now) : ''
     }
@@ -106,30 +106,29 @@ export async function * groupPages (event, subscriptions, playing, all) {
   const stats = Object.entries(groups).filter(([, list]) => list.length).map(([key, list]) => ({
     key, tone: states[key], count: list.length
   }))
-  // 先按同款游戏聚合，再按人数排序、分页。每页只加载该页成员的资料。
+  // 请求分批，展示不分页。同一游戏的所有群友始终在同一张卡片中。
   const ranked = _.orderBy([...games.values()], 'count', 'desc')
   const byGame = _.groupBy(groups.playing, user => user.game.appid)
   groups.playing = ranked.flatMap((game, index) => {
     game.rank = index
     return byGame[game.appid]
   })
-  const users = Object.values(groups).flat()
-  const pages = _.chunk(users, pageSize)
+  const members = Object.values(groups).flat()
+  if (!members.length) return
   const lookup = memberLookup(event, all)
-  for (const [i, members] of pages.entries()) {
-    const queue = members.values()
-    async function worker () {
-      for (const user of queue) {
-        const [name, avatar] = await lookup(user.userId)
-        user.name = name || user.steamName
-        user.avatar = avatar || user.avatar || ''
-        delete user.userId
-      }
+  const queue = members.values()
+  async function worker () {
+    for (const user of queue) {
+      const [name, avatar] = await lookup(user.userId)
+      user.name = (name && String(name).trim()) || user.steamName || user.name
+      user.showSteam = !!user.steamName && user.name !== user.steamName
+      user.avatar = avatar || user.avatar || ''
+      delete user.userId
     }
-    await Promise.all(Array.from({ length: Math.min(members.length, 8) }, worker))
-    yield {
-      playing, members, stats, total: users.length, active: groups.playing.length,
-      gameCount: games.size, time: now.format('HH:mm'), index: i + 1, pages: pages.length
-    }
+  }
+  await Promise.all(Array.from({ length: Math.min(members.length, 8) }, worker))
+  return {
+    playing, members, stats, total: members.length, active: groups.playing.length,
+    gameCount: games.size, time: now.format('HH:mm')
   }
 }

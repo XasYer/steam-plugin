@@ -1,36 +1,38 @@
 import { Config, Version } from '#components'
+import { gridRows } from '../gridColumns.js'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { icon, steamMark, text } from './drawing.js'
 
 const cardWidth = 318
-const cardHeight = 260
 const coverHeight = 149
 const gapX = 19
 const gapY = 23
 const margin = 40
 const hours = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-function layout (games, columns) {
+function layout ({ games, hidePlaytime }, columns) {
+  const cardHeight = hidePlaytime ? 230 : 260
   const compact = columns === 1
   const top = compact ? 218 : 152
   const width = margin * 2 + columns * (cardWidth + gapX) - gapX
   const height = top + Math.ceil(games.length / columns) * (cardHeight + gapY) + 64
-  const slots = games.map((game, index) => {
-    const row = Math.floor(index / columns)
-    const count = Math.min(columns, games.length - row * columns)
-    const offset = Math.round((columns - count) * (cardWidth + gapX) / 2)
-    return {
+  let rank = 0
+  const slots = gridRows(games, columns).flatMap((items, row) => {
+    const offset = Math.round((columns - items.length) * (cardWidth + gapX) / 2)
+    return items.map((game, col) => ({
       game,
+      cardHeight,
+      hidePlaytime,
       source: game.image,
-      rank: String(index + 1).padStart(2, '0'),
-      x: margin + offset + index % columns * (cardWidth + gapX),
+      rank: String(++rank).padStart(2, '0'),
+      x: margin + offset + col * (cardWidth + gapX),
       y: top + row * (cardHeight + gapY)
-    }
+    }))
   })
   return { width, height, slots, compact }
 }
 
-function drawPage (ctx, { width, height, compact }, { username, count, games, playtimeForever, playtime2weeks }) {
+function drawPage (ctx, { width, height, compact }, { username, steamName, title, count, summary, order, playtimeForever, playtime2weeks }) {
   const background = ctx.createLinearGradient(0, 0, width, height)
   background.addColorStop(0, '#152f32')
   background.addColorStop(0.55, '#162325')
@@ -45,9 +47,7 @@ function drawPage (ctx, { width, height, compact }, { username, count, games, pl
   text(ctx, 'STEAM', 94, 68, 31, primary, 126, 'Bold')
   ctx.textAlign = 'right'
   const countWidth = text(ctx, `${count} 款游戏`, right, 67, compact ? 19 : 23, '#ade6d2', null, 'Bold')
-  const hidden = count - games.length
-  const order = hidden ? `按累计时长排列  ·  已隐藏 ${hidden} 款` : '按累计时长排列'
-  const stats = `累计 ${hours.format(playtimeForever / 60)} 小时    /    近两周 ${hours.format(playtime2weeks / 60)} 小时`
+  const stats = summary || `累计 ${hours.format(playtimeForever / 60)} 小时    /    近两周 ${hours.format(playtime2weeks / 60)} 小时`
   if (!compact) {
     ctx.fillStyle = '#73918d'
     ctx.fillRect(229, 42, 1, 26)
@@ -55,8 +55,10 @@ function drawPage (ctx, { width, height, compact }, { username, count, games, pl
   ctx.textAlign = 'left'
   const x = compact ? margin : 251
   const y = compact ? 117 : 66
-  const nameWidth = text(ctx, username, x, y, 26, primary, right - x - 115 - (compact ? 0 : countWidth), 'Bold')
-  text(ctx, ' 的游戏库', x + nameWidth, y, 26, primary, null, 'Bold')
+  const room = right - x - (compact ? 0 : countWidth + 18)
+  const nameWidth = text(ctx, username, x, y, 26, primary, (room - 11 - title.length * 26) * (steamName ? 0.46 : 1), 'Bold')
+  const titleWidth = nameWidth + text(ctx, ' ' + title, x + nameWidth, y, 26, primary, null, 'Bold')
+  if (steamName) text(ctx, 'Steam · ' + steamName, x + titleWidth + 15, y, compact ? 16 : 19, secondary, room - titleWidth - 15)
 
   ctx.textAlign = compact ? 'left' : 'right'
   const orderWidth = text(ctx, order, compact ? margin : right, compact ? 186 : 119, compact ? 16 : 19, secondary)
@@ -87,7 +89,7 @@ function coverColor (sample, image) {
   return `rgb(${rgb.map(sum => Math.round(29 + 0.28 * sum / 48))})`
 }
 
-function drawCard (ctx, image, { x, y, game, rank }, sample) {
+function drawCard (ctx, image, { x, y, game, rank, cardHeight, hidePlaytime }, sample) {
   ctx.save()
   ctx.translate(x, y)
   ctx.beginPath()
@@ -114,19 +116,21 @@ function drawCard (ctx, image, { x, y, game, rank }, sample) {
   ctx.textAlign = 'left'
   text(ctx, game.name || `App ${game.appid}`, 16, 186, 23, '#fffefa', 268 - rankWidth, 'Bold')
   text(ctx, `AppID  ${game.appid}`, 17, 211, 15, '#ffffffbc')
-  icon(ctx, 'clock', 16, 224, 19, '#ffffffe0')
-  text(ctx, `${hours.format((game.playtime_forever || 0) / 60)} h`, 43, 241, 18, '#ffffffe6', null, 'Bold')
-  if (game.playtime_2weeks) {
-    ctx.textAlign = 'right'
-    text(ctx, `近两周  ${hours.format(game.playtime_2weeks / 60)} h`, 299, 241, 16, '#b2f5db')
+  if (!hidePlaytime) {
+    icon(ctx, 'clock', 16, 224, 19, '#ffffffe0')
+    text(ctx, `${hours.format((game.playtime_forever || 0) / 60)} h`, 43, 241, 18, '#ffffffe6', null, 'Bold')
+    if (game.playtime_2weeks) {
+      ctx.textAlign = 'right'
+      text(ctx, `近两周  ${hours.format(game.playtime_2weeks / 60)} h`, 299, 241, 16, '#b2f5db')
+    }
   }
   ctx.restore()
 }
 
 export async function render (data, columns) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
-  const page = layout(data.games, columns)
-  // 过大的库存等比缩放，限制画布内存和 JPEG 边长，保留用户指定的行列和展示数量。
+  const page = layout(data, columns)
+  // 过大的库存等比缩放，限制画布内存和 JPEG 边长，保留全部待展示的卡片。
   const scale = Math.min(1, 65000 / Math.max(page.width, page.height), Math.sqrt(24000000 / (page.width * page.height)))
   const { ctx, canvas } = createCanvas(Math.ceil(page.width * scale), Math.ceil(page.height * scale))
   ctx.scale(scale, scale)

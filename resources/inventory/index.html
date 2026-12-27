@@ -9,17 +9,19 @@
 {{each data item}}
 
 <div class="header">
-    <h2>{{item.title}}</h2>
+    <h2{{if item.username}} class="player-title"{{/if}}>{{if item.username}}<span>{{item.username}}</span> {{/if}}{{item.title}}</h2>
+    {{if item.steamName}}<div class="steam-name">Steam · {{item.steamName}}</div>{{/if}}
     {{each item.desc desc}}
     <h4 class="header-desc">
         {{desc}}
     </h4>
     {{/each}}
 </div>
+{{each item.rows row}}
 <div class="games">
-    {{each item.games i idx}}
+    {{each row i}}
     <div class="game-content">
-        <div class="index">No. {{idx+1}}</div>
+        <div class="index">No. {{i.rank}}</div>
         {{if i.appid}}
         <div class="appid">Appid: {{i.appid}}</div>
         {{/if}}
@@ -61,5 +63,6 @@
     </div>
     {{/each}}
 </div>
+{{/each}}
 {{/each}}
 {{/block}}

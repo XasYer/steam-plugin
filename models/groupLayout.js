@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import { gridColumns, gridRows } from './gridColumns.js'
 
 const themes = [
   { accent: '#b0ec8b', bg: '#163431' },
@@ -7,26 +8,56 @@ const themes = [
   { accent: '#ffe291', bg: '#343526' }
 ]
 
-// 单人游戏使用紧凑封面墙，各行的卡片数最多相差一张。
-function compactCards (games, columns, top, cards) {
+// 游戏卡片和密集名单保持各行等宽，末行居中。宽松名单按行均分剩余空间。
+function gridRow (remaining, columns, gap = 0) {
+  const rows = Math.ceil(remaining / columns)
+  const count = columns >= 5 && rows > 2 ? columns : Math.ceil(remaining / rows)
+  const slots = gap > 0 || columns >= 5 ? columns : count
+  const width = (856 + gap) / slots - gap
+  return { count, width, offset: (slots - count) * (width + gap) / 2 }
+}
+
+// 单人游戏使用紧凑封面墙。
+function compactCards (games, top, cards) {
   const gap = 16
+  const columns = gridColumns(games.length)
   while (games.length) {
-    const rows = Math.ceil(games.length / columns)
-    const count = Math.ceil(games.length / rows)
-    const width = (856 + gap) / count - gap
-    const coverHeight = Math.min(154, Math.round(width * 215 / 460))
+    const { count, width, offset } = gridRow(games.length, columns, gap)
+    const coverHeight = Math.round(width * 215 / 460)
     const height = coverHeight + 91
     for (const [i, game] of games.splice(0, count).entries()) {
-      const titleSize = count < 4 ? 24 : Array.from(game.name).length > 8 ? 18 : 21
+      const titleSize = columns === 6 ? 16 : columns === 5 ? 18 : count < 4 ? 24 : Array.from(game.name).length > 8 ? 18 : 21
+      const inset = columns === 6 ? 9 : 14
       cards.push({
-        ...game, compact: true, width, height, top, left: 32 + i * (width + gap),
+        ...game, compact: true, width, height, top, left: 32 + offset + i * (width + gap),
         coverHeight, titleSize,
-        players: [{ user: game.players[0], left: 14, top: coverHeight + 41, width: width - 25 }]
+        players: [{ user: game.players[0], left: inset, top: coverHeight + 41, width: width - 2 * inset + 3 }]
       })
     }
     top += height + gap
   }
   return top
+}
+
+function memberGrid (users, columns, rowHeight) {
+  const rows = Math.ceil(users.length / columns)
+  // 行尾可以扩宽，头像、字号和昵称位置在同一分区内保持一致。
+  const compact = columns >= 3
+  const dense = columns >= 4
+  const cells = []
+  for (let row = 0; row < rows; row++) {
+    const { count, width, offset } = gridRow(users.length - cells.length, columns)
+    for (let col = 0; col < count; col++) {
+      const user = users[cells.length]
+      const stacked = columns === 6 || (columns === 5 && !!user.game)
+      cells.push({
+        user, left: offset + col * width, top: row * rowHeight, width, split: col > 0,
+        compact, dense, stacked,
+        coverWidth: stacked ? width - 20 : compact ? width - (dense ? 76 : 92) : count === 1 ? 320 : 151
+      })
+    }
+  }
+  return { cells, columns, rowHeight, height: rows * rowHeight }
 }
 
 function gameLayout (members) {
@@ -44,28 +75,29 @@ function gameLayout (members) {
   }
   const cards = []
   let top = 188
-  // 只看当前页的款数。跨页游戏按总人数保留大卡和人数标记。
-  const columns = games.size <= 6 ? 2 : games.size <= 12 ? 3 : 4
-  const [pending, singles] = _.partition([...games.values()], game => columns === 2 || game.count > 1)
+  // 多人同玩的游戏保留大卡，单人游戏按剩余款数选择列数。
+  const [pending, singles] = _.partition([...games.values()], game => games.size <= 6 || game.count > 1)
   if (singles.length === 1) pending.push(singles.pop())
   while (pending.length) {
-    // 跨页时上一款游戏剩下的玩家可能更少，两列按本页较长的名单计算高度。
-    const first = Math.ceil(pending[0].players.length / 3)
-    const second = pending[1] ? Math.ceil(pending[1].players.length / 3) : 0
-    const wide = !second || Math.abs(first - second) >= 2
+    // 大卡左侧预留了三个头像位，短名单尽量放在同一行。
+    const perRow = Math.max(3, gridColumns(pending[0].players.length))
+    const first = Math.ceil(pending[0].players.length / perRow)
+    const second = pending[1] ? Math.ceil(pending[1].players.length / perRow) : 0
+    const wide = perRow > 3 || !second || Math.abs(first - second) >= 2
     const lines = wide ? first : Math.max(first, second)
     const roster = wide && lines > 2
     const row = pending.splice(0, wide ? 1 : 2)
     const height = roster ? 186 + lines * 62 : wide ? 248 : 286 + (lines - 1) * 62
     for (const [column, game] of row.entries()) {
       const count = game.players.length
-      const label = (count === game.count ? count : count + '/' + game.count) + '人'
+      const label = count + '人'
       const players = []
-      for (const [i, line] of _.chunk(game.players, 3).entries()) {
-        const width = roster ? 272 : (wide ? 399 : 389) / line.length
+      for (const [i, line] of gridRows(game.players, perRow).entries()) {
+        const width = roster ? 810 / perRow : (wide ? 399 : 389) / line.length
+        const offset = roster ? (perRow - line.length) * width / 2 : 0
         for (const [j, user] of line.entries()) {
           players.push({
-            user, width, left: (wide ? 28 : 17) + j * width,
+            user, width, left: (wide ? 28 : 17) + offset + j * width,
             top: roster ? 180 + i * 62 : wide ? (count <= 3 ? 149 : 127) + i * 58 : 218 + i * 62
           })
         }
@@ -77,9 +109,11 @@ function gameLayout (members) {
     }
     top += height + 22
   }
-  top = compactCards(singles, columns, top, cards)
-  const height = top + (others.length ? 84 + Math.ceil(others.length / 4) * 98 : 0) + 12
-  return { cards, others, top, height }
+  top = compactCards(singles, top, cards)
+  const columns = gridColumns(others.length)
+  const idle = memberGrid(others, columns, columns >= 5 ? 90 : 98)
+  const height = top + (others.length ? 84 + idle.height : 0) + 12
+  return { cards, idle, top, height, countWidth: Math.max(46, String(others.length).length * 14 + 20) }
 }
 
 function statusLayout ({ members, stats }) {
@@ -92,23 +126,16 @@ function statusLayout ({ members, stats }) {
     if (!users.length) continue
     const labels = _.uniq(users.map(user => user.tone.label))
     const title = { playing: '正在玩', offline: '已离线' }[keys[0]] || (labels.length === 3 ? '在线、离开与其他' : labels.join('与'))
-    // 小群给昵称和封面留足空间，长名单按分区独立切换三列。
-    const columns = members.length <= 4 || users.length === 1 ? 1 : users.length > 8 ? 3 : 2
-    const rowHeight = columns === 3 ? 88 : 94
-    const height = Math.ceil(users.length / columns) * rowHeight
-    const cells = users.map((user, i) => {
-      const row = Math.floor(i / columns)
-      const count = Math.min(columns, users.length - row * columns)
-      const width = 856 / count
-      const coverWidth = count === 1 ? 320 : count === 2 ? 151 : width - 92
-      return { user, width, coverWidth, left: i % columns * width, top: row * rowHeight, compact: count === 3 }
-    })
-    sections.push({ cells, title, height, top, rowHeight })
-    top += height + 97
+    const columns = members.length <= 4 ? 1 : gridColumns(users.length)
+    const stacked = columns === 6 || (columns === 5 && keys[0] === 'playing')
+    const grid = memberGrid(users, columns, stacked ? 106 : columns === 3 ? 88 : 94)
+    sections.push({ ...grid, title, top })
+    top += grid.height + 97
   }
   return {
     sections, height: top + 21, showStats,
-    dense: stats.length > 4 || (stats.length === 4 && stats.some(item => item.count >= 10))
+    dense: stats.length > 4 || (stats.length === 4 && stats.some(item => item.count >= 10)) ||
+      (stats.length === 3 && stats.some(item => item.count >= 1000))
   }
 }
 
@@ -116,10 +143,10 @@ function statusLayout ({ members, stats }) {
 export function groupLayout (page, renderScale) {
   const layout = page.playing ? gameLayout(page.members) : statusLayout(page)
   const width = 920
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1), Math.sqrt(16000000 / (width * layout.height)))
+  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
+    15500 / layout.height, Math.sqrt(16000000 / (width * layout.height)))
   return {
     ...layout, width, scale, banner: page.playing ? 'night.png' : 'day.png',
-    title: page.playing ? '群友在玩什么' : '群友状态',
-    number: page.pages > 1 ? page.index + ' / ' + page.pages : ''
+    title: page.playing ? '群友在玩什么' : '群友状态'
   }
 }

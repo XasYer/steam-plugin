@@ -114,7 +114,7 @@ const pushPalette = (() => {
     return best
   }
 
-  return function palette (image, cover, createCanvas) {
+  return function palette (image, cover, createCanvas, darkCard = false) {
     if (!image) return
     const size = 32
     const ctx = createCanvas(size, size).getContext('2d')
@@ -131,7 +131,7 @@ const pushPalette = (() => {
         ink: shade(0.25, 0.065), muted: shade(0.425, 0.06)
       }
     }
-    if (lightness >= 0.76) {
+    if (lightness >= 0.76 && !darkCard) {
       return {
         bg: shade(0.82 + (lightness - 0.76) * 0.55, 0.19),
         glow: shade(0.98, 0.055) + '52',

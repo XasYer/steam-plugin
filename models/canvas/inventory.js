@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import { gridRows } from '../gridColumns.js'
 import { utils } from '#models'
 import { Version } from '#components'
 import { drawImages, drawBackgroundColor, createCanvas, toImage, shortenText } from './canvas.js'
@@ -12,10 +13,10 @@ export async function render (data, lineItemCount) {
   // 总行数
   const lineTotal = _.sum(data.map(i => Math.ceil(i.games.length / lineItemCount)))
   // 额外高度
-  const extraHeight = _.sumBy(data, i => i.desc.length * 30 + 50) + 30
+  const extraHeight = _.sumBy(data, i => i.desc.length * 30 + 50 + (i.steamName ? 26 : 0)) + 30
 
   // 创建画布
-  // 宽度为 (每项的宽+间距)*每行个数 + 左间距
+  // 宽度为 (每项的宽+间距)*列数 + 左间距
   const canvasWidth = (gameWidth + spacing) * lineItemCount + spacing
   // 高度为 (每项的高+间距)*行数 + 额外高度
   const canvasHeight = (gameHeight + spacing) * lineTotal + extraHeight
@@ -42,7 +43,15 @@ export async function render (data, lineItemCount) {
     ctx.save()
     ctx.font = 'bold 24px MiSans'
     ctx.textAlign = 'center'
-    ctx.fillText(g.title, centerX, startY)
+    const room = canvasWidth - 32
+    const owner = g.username ? shortenText(ctx, g.username, room - ctx.measureText(' ' + g.title).width) + ' ' : ''
+    ctx.fillText(owner + g.title, centerX, startY)
+    if (g.steamName) {
+      startY += 26
+      ctx.font = '19px MiSans'
+      ctx.fillStyle = '#526578'
+      ctx.fillText(shortenText(ctx, 'Steam · ' + g.steamName, room), centerX, startY)
+    }
     ctx.restore()
 
     // desc
@@ -60,7 +69,7 @@ export async function render (data, lineItemCount) {
     let y = startY + spacing
     let index = 1
 
-    for (const items of _.chunk(g.games, lineItemCount)) {
+    for (const items of gridRows(g.games, lineItemCount)) {
       // 每行居中，末行不满时仍按实际数量计算。
       const rowWidth = (gameWidth + spacing) * items.length - spacing
       let x = (canvasWidth - rowWidth) / 2

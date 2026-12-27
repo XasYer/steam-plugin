@@ -2,6 +2,7 @@ import _ from 'lodash'
 import moment from 'moment'
 import { utils, api } from '#models'
 import { App, Config, Render } from '#components'
+import { libraryOwner } from '../models/playerNames.js'
 
 const appInfo = {
   id: 'wishlist',
@@ -15,9 +16,10 @@ const rule = {
       tips: true,
       steamId: true
     },
-    fnc: async (e, { steamId, uid }) => {
-      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id) || steamId
-      const wishlist = await api.IWishlistService.GetWishlist(steamId)
+    fnc: async (e, options) => {
+      const [owner, wishlist] = await Promise.all([
+        libraryOwner(e, options), api.IWishlistService.GetWishlist(options.steamId)
+      ])
       if (!wishlist.length) {
         return Config.tips.wishListEmptyTips
       }
@@ -62,7 +64,9 @@ const rule = {
         }
       })
       const data = [{
-        title: `${nickname} 愿望单共有 ${wishlist.length} 个游戏`,
+        username: owner.name,
+        title: `愿望单共有 ${wishlist.length} 个游戏`,
+        steamName: owner.steamName,
         desc: `清空愿望单需要: ${total.currency}${total.price.toFixed(2)}`,
         games: _.orderBy(games, 'date_added', 'desc')
       }]

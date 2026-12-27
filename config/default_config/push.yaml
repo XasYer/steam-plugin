@@ -84,7 +84,7 @@ pushApi: 2
 # 根据游玩、换游戏、上下线、群友动态、降价和入库等内容自动排版。
 # 同一玩家的游戏和状态变化合并展示，多人同时开始同一款游戏时共用封面。
 # 群友动态每页最多 12 人，降价每页最多 8 款。个人库存、家庭库存和愿望单沿用
-# other.yaml 中的 hiddenLength 和 itemLength，推送图片每行最多排 3 款以保证群聊内可读。
+# other.yaml 中的 hiddenLength，按截取后的实际展示数量自动排成 1～6 列。
 
 # Steam Web API 使用条款
 # https://steamcommunity.com/dev/apiterms

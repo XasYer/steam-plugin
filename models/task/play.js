@@ -3,6 +3,7 @@ import { db, utils } from '#models'
 import { logger } from '#lib'
 import { Config } from '#components'
 import { activityPages, sendCard } from './pushCards.js'
+import { playerNames } from '../playerNames.js'
 import { createTask } from './scheduler.js'
 import { readMany, writeMany } from './cache.js'
 import { getChanges } from './playState.js'
@@ -129,7 +130,7 @@ async function sendNotices (deliveries, cfg, now, cooldown, values) {
       if (!actors.has(key)) {
         const avatar = userId == '0' ? '' : await utils.bot.getUserAvatar(botId, userId, groupId)
         const user = {
-          name: nickname || player.personaname || player.steamid,
+          ...playerNames(nickname, player.personaname, player.steamid, userId),
           avatar: avatar || (Config.other.steamAvatar ? player.avatarfull : '')
         }
         const { playTime, onlineTime } = delivery.change.state

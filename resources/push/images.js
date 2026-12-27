@@ -5,15 +5,16 @@ document.addEventListener('load', event => {
     img.parentElement.classList.add('loaded')
   }
   if (!img.dataset?.tone) return
-  const card = img.closest('main')
-  const cover = img.dataset.tone === 'cover'
+  const card = img.closest('[data-palette],main')
+  const darkCard = img.dataset.tone === 'tile'
+  const cover = darkCard || img.dataset.tone === 'cover'
   try {
     const colors = pushPalette(img, cover, (width, height) => {
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
       return canvas
-    })
+    }, darkCard)
     if (!colors) return
     for (const [key, value] of Object.entries(colors)) card.style.setProperty('--' + key, value)
   } catch (error) {

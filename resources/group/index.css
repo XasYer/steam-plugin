@@ -10,7 +10,7 @@ main { position: relative; overflow: hidden; white-space: nowrap; color: var(--i
 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 svg, strong, .face, .portrait, .game, .last { flex-shrink: 0; }
 .icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-b, .names span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+b, .names span, small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 h1, .summary, .caption, .player, h2, .member, .stats, .stats>div, strong { display: flex; align-items: center; }
 header { height: 185px; position: relative; overflow: hidden; }
 .banner { image-rendering: pixelated; left: 200px; width: 720px; height: 192px; }
@@ -21,8 +21,6 @@ h1 svg { width: 50px; height: 50px; }
 .summary i { width: 6px; height: 6px; background: currentColor; border-radius: 50%; margin: 0 17px; }
 .summary strong { font-size: 26px; color: var(--ink); margin: 0 6px; }
 .summary strong:first-of-type { margin-left: 0; color: #68efb8; }
-.page { position: absolute; right: 32px; top: 16px; text-align: center; min-width: 111px; font-size: 20px;
-  line-height: 35px; border-radius: 14px; background: #101c33cc; color: #f4f8ff; }
 .face, .cover { position: relative; display: grid; place-items: center; overflow: hidden; background: #254159; --bg: #254159; }
 .face svg, .cover svg { position: absolute; width: 56%; height: 56%; color: #89abc5; }
 .face { border-radius: 50%; width: 100%; height: 100%; }
@@ -46,6 +44,9 @@ article { position: absolute; border-radius: 20px; overflow: hidden; background:
   background-repeat: no-repeat;
 }
 .player { position: absolute; gap: 10px; }
+.player-names { min-width: 0; line-height: 1.15; }
+.player-names small { font-size: 17px; color: #ffffffbf; }
+.compact .player-names small { font-size: 15px; }
 .player .face { width: 44px; height: 44px; box-shadow: 0 0 0 2px #ffffff88; }
 .wide { background: var(--base); }
 .wide .cover { width: 426px; height: 248px; margin-left: auto; mask-image: linear-gradient(90deg,transparent 2px,#000 140px); }
@@ -62,14 +63,17 @@ article.compact { border-radius: 16px; }
 .compact .caption { top: var(--cover); left: 13px; right: 13px; height: 33px; font-size: var(--title); }
 .compact .player { gap: 9px; font-size: 19px; color: #d4e1f3; }
 .compact .player .face { width: 36px; height: 36px; }
+.six .caption { left: 9px; right: 9px; }
+.six .player { gap: 7px; font-size: 17px; }
+.six .player-names small { font-size: 14px; }
 
 /* 头像和昵称 */
 section { position: absolute; left: 32px; width: 856px; }
 h2 { height: 73px; gap: 15px; font-size: 29px; padding: 6px 3px 0; }
 h2 span { font-size: 21px; color: var(--muted); font-weight: 400; }
 h2::after { content: ''; flex: 1; height: 1px; background: #cadbe9; }
-.grid { display: grid; grid-template-columns: repeat(2, 1fr); }
-.member { position: relative; height: 94px; padding: 0 20px; gap: 16px; min-width: 0; }
+.grid { position: relative; }
+.member { position: absolute; padding: 0 20px; gap: 16px; min-width: 0; }
 .portrait { position: relative; width: 60px; height: 60px; }
 .portrait::after { content: ''; position: absolute; width: 16px; height: 16px; bottom: 1px; right: 0;
   border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 3px var(--border); }
@@ -79,11 +83,17 @@ h2::after { content: ''; flex: 1; height: 1px; background: #cadbe9; }
 .others h2::after { background: #b2cce344; }
 .others .icon { color: var(--muted); width: 28px; height: 28px; }
 .others strong { justify-content: center; width: 46px; height: 34px; font-size: 21px; border-radius: 17px; color: #c1d8f4; background: #253952; }
-.others .grid { grid-template-columns: repeat(4, 217px); }
-.others .member { height: 98px; padding: 0 9px; gap: 20px; }
+.others .member { padding: 0 9px; gap: 20px; }
 .others .portrait { width: 58px; height: 58px; }
 .others .portrait::before { content: ''; position: absolute; inset: -4px; border: 2px solid var(--dot); border-radius: 50%; opacity: .62; }
-.others .names span { color: var(--dot); font-size: 20px; font-weight: 700; }
+.others .names { font-size: 23px; }
+.others .names small { font-size: 17px; color: var(--muted); }
+.others .names span { color: var(--dot); font-size: 19px; font-weight: 700; }
+.others .tight { gap: 14px; }
+.tight .portrait { width: 46px; height: 46px; }
+.tight .names { font-size: 20px; }
+.tight .names small { font-size: 16px; }
+.tight .names span { font-size: 17px; }
 
 /* 按状态分组的成员列表 */
 .stats, .day .grid { background: #fff; border-radius: 20px; }
@@ -96,8 +106,6 @@ h2::after { content: ''; flex: 1; height: 1px; background: #cadbe9; }
 .stats.dense>div { display: grid; grid-template-columns: 48px 1fr; gap: 0 12px; height: 60px; padding: 0 18px; font-size: 19px; }
 .stats.dense i { grid-row: span 2; }
 .stats.dense b { margin-left: 0; font-size: 28px; }
-.day .grid { position: relative; display: block; }
-.day .member { position: absolute; }
 .split::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: #d6e2ef; }
 .rule::after { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: #d6e2ef; }
 .game { position: relative; height: 60px; border-radius: 11px; overflow: hidden; background: #254159; }
@@ -114,3 +122,15 @@ h2::after { content: ''; flex: 1; height: 1px; background: #cadbe9; }
 .compact .game b { line-height: 34px; font-size: 19px; }
 .compact .last { font-size: 18px; }
 .compact .badge { width: 79px; height: 30px; border-radius: 10px; font-size: 18px; gap: 4px; }
+.member.dense { grid-template-columns: 44px minmax(0,1fr); grid-template-rows: 45px 34px; padding: 0 10px; gap: 1px 11px; }
+.dense .portrait { width: 44px; height: 44px; }
+.dense .names { display: block; font-size: 20px; }
+.dense .names b:not(:only-child) { max-width: 100%; }
+.five .last { font-size: 16px; }
+.member.stacked { row-gap: 7px; }
+.stacked .portrait { grid-row: 1; }
+.stacked .game, .stacked .last, .stacked .badge { grid-column: 1 / -1; justify-self: center; }
+.others .six { gap: 11px; }
+.six .names { font-size: 18px; }
+.six .names small, .dense.six .names span { font-size: 14px; }
+.six .game b, .six .last { font-size: 16px; }

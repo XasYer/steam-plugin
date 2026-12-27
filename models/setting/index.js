@@ -102,15 +102,6 @@ export const cfgSchema = {
         input: (n) => Math.max(1, n * 1 || 99),
         desc: '比如库存等超过设置的长度后会隐藏剩余的游戏, 避免太多而导致截图失败'
       },
-      itemLength: {
-        title: '每行最多显示数量',
-        key: '每行个数',
-        type: 'number',
-        min: 1,
-        def: 3,
-        input: (n) => Math.max(1, n * 1 || 3),
-        desc: '截图时每行最多显示的数量'
-      },
       steamAvatar: {
         title: '展示steam头像',
         key: '展示头像',
@@ -155,7 +146,7 @@ export const cfgSchema = {
           { label: '封面墙', value: 1 },
           { label: '纯封面拼贴', value: 2 }
         ],
-        desc: '1 为封面墙，沿用渲染方式、每行个数和隐藏长度。2 为按游玩时长排版的纯封面拼贴'
+        desc: '1 为封面墙，按展示数量自动选列。2 为按游玩时长排版的纯封面拼贴。每行最多 6 列'
       },
       log: {
         title: '日志输出',

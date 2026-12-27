@@ -1,5 +1,7 @@
 import { pushLayout } from '../models/pushLayout.js'
 import { groupLayout } from '../models/groupLayout.js'
+import { recentLayout } from '../models/recentLayout.js'
+import { gridColumns, gridRows } from '../models/gridColumns.js'
 import { join } from 'path'
 import { puppeteer } from '#lib'
 import { canvas, utils } from '#models'
@@ -11,10 +13,6 @@ function scale (pct = 1) {
   const scale = Math.min(2, Math.max(0.5, Config.other.renderScale / 100))
   pct = pct * scale
   return `style=transform:scale(${pct})`
-}
-
-function columnCount (length) {
-  return Math.min(length, Math.max(1, Math.trunc(Config.other.itemLength) || 1))
 }
 
 async function prepareGames (games, schinese) {
@@ -58,16 +56,27 @@ const Render = {
     } else if (path === 'push/index') {
       data.layout = pushLayout(params.card, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.push.render(params.card, data.layout)
+    } else if (path === 'inventory/recent') {
+      const games = await prepareGames(params.games, true)
+      data.layout = recentLayout({ ...params, games }, Config.other.renderScale)
+      if (Config.other.renderType == 2) return canvas.recent.render(params, data.layout)
     } else if (path === 'inventory/gallery') {
       const games = await prepareGames(params.games, true)
-      const columns = columnCount(games.length)
-      if (Config.other.renderType == 2) {
-        return canvas.gallery.render({ ...params, games }, columns)
+      const columns = gridColumns(games.length)
+      const hidden = params.count - games.length
+      const gallery = {
+        ...params, games, columns, hidden,
+        title: params.title || '的游戏库',
+        order: (params.order || '按累计时长排列') + (hidden ? `  ·  已隐藏 ${hidden} 款` : '')
       }
-      data.columns = columns
-      data.hidden = params.count - games.length
-      data.playtimeForever = hours.format(params.playtimeForever / 60)
-      data.playtime2weeks = hours.format(params.playtime2weeks / 60)
+      if (Config.other.renderType == 2) {
+        return canvas.gallery.render(gallery, columns)
+      }
+      Object.assign(data, gallery)
+      if (!data.summary) {
+        data.playtimeForever = hours.format(params.playtimeForever / 60)
+        data.playtime2weeks = hours.format(params.playtime2weeks / 60)
+      }
       data.games = games.map((game, index) => ({
         ...game,
         rank: String(index + 1).padStart(2, '0'),
@@ -75,25 +84,28 @@ const Render = {
         recent: game.playtime_2weeks ? hours.format(game.playtime_2weeks / 60) : '',
         fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
       }))
+      data.rows = gridRows(data.games, columns)
+    } else if (path === 'inventory/image') {
+      data.columns = gridColumns(params.data.length)
     } else if (path === 'inventory/index') {
-      const hiddenLength = Config.other.hiddenLength
-      const minLength = columnCount(Math.max(...params.data.map(i => i.games?.length || 0)))
-      params.data = await Promise.all(params.data.map(async i => {
-        if (!Array.isArray(i.desc)) i.desc = [i.desc].filter(Boolean)
-        if (!i.games) i.games = []
-        if (i.games.length > hiddenLength) {
-          const length = i.games.length - hiddenLength
-          i.desc.push(`太多辣 ! 已隐藏${length}个项目`)
-          i.games.length = hiddenLength
-        }
-        i.games = await prepareGames(i.games, params.schinese)
-        return i
+      const limit = Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
+      data.data = await Promise.all(params.data.map(async item => {
+        const desc = Array.isArray(item.desc) ? [...item.desc] : [item.desc].filter(Boolean)
+        const list = item.games || []
+        if (list.length > limit) desc.push(`太多辣 ! 已隐藏${list.length - limit}个项目`)
+        const games = await prepareGames(list.slice(0, limit), params.schinese)
+        return { ...item, desc, games }
       }))
-      const len = minLength === 1 ? 1.4 : minLength
-      data.style = `<style>\n#container,.games{\nwidth: ${len * 370}px;\n}\n</style>`
+      const columns = gridColumns(Math.max(0, ...data.data.map(item => item.games.length)))
       if (Config.other.renderType == 2) {
-        return canvas.inventory.render(params.data, minLength)
+        return canvas.inventory.render(data.data, columns)
       }
+      for (const item of data.data) {
+        item.games.forEach((game, index) => { game.rank = index + 1 })
+        item.rows = gridRows(item.games, columns)
+      }
+      const len = columns === 1 ? 1.4 : columns
+      data.style = `<style>\n#container,.games{\nwidth: ${len * 370}px;\n}\n</style>`
     }
     const img = await puppeteer.screenshot(`${Version.pluginName}/${path}`, data)
     return img || Config.tips.makeImageFailedTips

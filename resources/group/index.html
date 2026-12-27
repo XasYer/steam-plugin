@@ -42,11 +42,10 @@
           暂无群友在玩游戏
         {{/if}}
       </div>
-      {{if layout.number}}<b class="page">{{layout.number}}</b>{{/if}}
     </header>
     {{if page.playing}}
       {{each layout.cards card}}
-      <article class="{{if card.wide}}wide{{else if card.compact}}compact{{/if}}" style="top:{{card.top}}px;left:{{card.left}}px;width:{{card.width}}px;height:{{card.height}}px;--base:{{card.bg}};--accent:{{card.accent}};{{if card.compact}}--cover:{{card.coverHeight}}px;--title:{{card.titleSize}}px{{/if}}">
+      <article class="{{if card.wide}}wide{{else if card.compact}}compact{{/if}} {{if card.width < 150}}six{{/if}}" style="top:{{card.top}}px;left:{{card.left}}px;width:{{card.width}}px;height:{{card.height}}px;--base:{{card.bg}};--accent:{{card.accent}};{{if card.compact}}--cover:{{card.coverHeight}}px;--title:{{card.titleSize}}px{{/if}}">
         <div class="cover {{if card.roster}}fade{{/if}}">
           <svg><use href="#steam"/></svg>
           {{if card.image}}<img src="{{card.image}}" alt="">{{/if}}
@@ -61,24 +60,32 @@
             <svg><use href="#steam"/></svg>
             {{if player.user.avatar}}<img src="{{player.user.avatar}}" alt="">{{/if}}
           </div>
-          <b>{{player.user.name}}</b>
+          <div class="player-names">
+            <b>{{player.user.name}}</b>
+            {{if player.user.showSteam}}<small>{{player.user.steamName}}</small>{{/if}}
+          </div>
         </div>
         {{/each}}
       </article>
       {{/each}}
-      {{if layout.others.length}}
+      {{if layout.idle.cells.length}}
       <section class="others" style="top:{{layout.top}}px">
-        <h2><svg class="icon"><use href="#group"/></svg>未在游戏中<strong>{{layout.others.length}}</strong></h2>
-        <div class="grid">
-          {{each layout.others user}}
-          <div class="member" style="--dot:{{user.tone.light}}">
+        <h2><svg class="icon"><use href="#group"/></svg>未在游戏中<strong style="width:{{layout.countWidth}}px">{{layout.idle.cells.length}}</strong></h2>
+        <div class="grid" style="height:{{layout.idle.height}}px">
+          {{each layout.idle.cells cell}}
+          {{set user = cell.user}}
+          <div class="member {{if layout.idle.columns >= 5}}tight{{/if}} {{if layout.idle.columns === 6}}six{{/if}}" style="--dot:{{user.tone.light}};left:{{cell.left}}px;top:{{cell.top}}px;width:{{cell.width}}px;height:{{layout.idle.rowHeight}}px">
             <div class="portrait">
               <div class="face">
                 <svg><use href="#steam"/></svg>
                 {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
               </div>
             </div>
-            <div class="names"><b>{{user.name}}</b><span>{{user.tone.label}}</span></div>
+            <div class="names">
+              <b>{{user.name}}</b>
+              {{if user.showSteam}}<small>{{user.steamName}}</small>{{/if}}
+              <span>{{user.tone.label}}</span>
+            </div>
           </div>
           {{/each}}
         </div>
@@ -101,7 +108,7 @@
         <div class="grid" style="height:{{section.height}}px">
           {{each section.cells cell}}
           {{set user = cell.user}}
-          <div class="member {{if cell.compact}}compact{{/if}} {{if cell.left}}split{{/if}} {{if cell.top}}rule{{/if}}" style="--dot:{{user.tone.color}};left:{{cell.left}}px;top:{{cell.top}}px;width:{{cell.width}}px;height:{{section.rowHeight}}px">
+          <div class="member {{if cell.compact}}compact{{/if}} {{if cell.dense}}dense{{/if}} {{if cell.stacked}}stacked{{/if}} {{if cell.split}}split{{/if}} {{if cell.top}}rule{{/if}} {{if section.columns === 5}}five{{else if section.columns === 6}}six{{/if}}" style="--dot:{{user.tone.color}};left:{{cell.left}}px;top:{{cell.top}}px;width:{{cell.width}}px;height:{{section.rowHeight}}px">
             <div class="portrait">
               <div class="face">
                 <svg><use href="#steam"/></svg>
@@ -110,7 +117,7 @@
             </div>
             <div class="names">
               <b>{{user.name}}</b>
-              {{if user.name !== user.steamName}}<span>{{user.steamName}}</span>{{/if}}
+              {{if user.showSteam}}<span>{{user.steamName}}</span>{{/if}}
             </div>
             {{if user.game}}
               <div class="game" style="width:{{cell.coverWidth}}px">

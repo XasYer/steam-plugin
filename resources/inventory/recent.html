@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}inventory/recent.css">
+  <script src="{{pluResPath}}push/palette.cjs"></script>
+  <script src="{{pluResPath}}push/images.js"></script>
+</head>
+<body style="transform:scale({{layout.scale}})">
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="steam" viewBox="0 0 38 38">
+      <circle cx="19" cy="19" r="19" fill="currentColor"/>
+      <path fill="#172f35" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+      <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+      <path fill="#172f35" d="M6 23L15 25A3.4 3.4 0 1 1 12 31L6 28Z"/>
+    </symbol>
+  </svg>
+  <main id="container" class="cols-{{layout.columns}}" style="height:{{layout.height}}px;--cover:{{layout.coverHeight || 0}}px">
+    <header>
+      <h1><svg><use href="#steam"/></svg>最近游玩</h1>
+      <div class="names">
+        <b>{{username}}</b>
+        {{if steamName}}<span>Steam · {{steamName}}</span>{{/if}}
+      </div>
+      <div class="face">
+        <svg><use href="#steam"/></svg>
+        {{if avatar}}<img src="{{avatar}}" alt="">{{/if}}
+      </div>
+    </header>
+    {{if !layout.single}}
+    <div class="summary">近两周 <b>{{layout.duration}}</b><span>{{layout.summary}}</span></div>
+    {{each layout.parts part i}}
+      <i class="segment" style="left:{{part.left}}px;width:{{part.width}}px;background:{{part.color}}"></i>
+      <div class="legend" style="left:{{34 + i * (layout.parts.length > 4 ? 852 / layout.parts.length : 173)}}px;color:{{part.color}}">
+        <i></i><span>{{part.label}}</span><b>{{part.share}}</b>
+      </div>
+    {{/each}}
+    {{/if}}
+    {{each layout.cards card}}
+    <article data-palette class="{{card.hero ? 'hero' : 'tile'}}" style="left:{{card.left}}px;top:{{card.top}}px;width:{{card.width}}px;height:{{card.height}}px">
+      <div class="art">
+        <svg><use href="#steam"/></svg>
+        {{if card.image}}<img src="{{card.image}}" crossorigin="anonymous" data-tone="{{card.hero ? 'cover' : 'tile'}}" alt="">{{/if}}
+      </div>
+      <b class="rank" style="background:{{card.color}}">{{card.rank}}</b>
+      {{if card.hero}}
+        <b class="label">{{card.label}}</b>
+        <h2>{{card.name}}</h2>
+        <div class="primary"><b>{{card.recent}}</b>{{if card.share}}<strong>{{card.share}}</strong>{{/if}}</div>
+        <span class="lifetime">{{card.lifetime}}</span>
+      {{else}}
+        <h2 style="font-size:{{card.titleSize}}px">{{card.name}}</h2>
+        <div class="times">
+          <svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/></svg>
+          <b>{{card.recent}}</b><span>{{card.lifetime}}</span>
+        </div>
+      {{/if}}
+    </article>
+    {{/each}}
+  </main>
+</body>
+</html>

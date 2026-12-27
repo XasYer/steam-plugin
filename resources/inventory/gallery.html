@@ -58,7 +58,7 @@
 {{/block}}
 
 {{block 'main'}}
-<div class="gallery {{if columns === 1}}compact{{else if columns === 2}}narrow{{/if}}">
+<div class="gallery {{if columns === 1}}compact{{else if columns === 2}}narrow{{/if}} {{if hidePlaytime}}no-time{{/if}}">
   <header>
     <div class="brand">
       <svg viewBox="0 0 38 38">
@@ -72,15 +72,19 @@
       </svg>
       STEAM
     </div>
-    <h1><span>{{username}}</span> 的游戏库</h1>
+    <h1>
+      <span>{{username}}</span> {{title}}
+      {{if steamName}}<small>Steam · {{steamName}}</small>{{/if}}
+    </h1>
     <b>{{count}} 款游戏</b>
   </header>
   <div class="summary">
-    <span>累计 {{playtimeForever}} 小时　 /　近两周 {{playtime2weeks}} 小时</span>
-    <span>按累计时长排列{{if hidden}}　·　已隐藏 {{hidden}} 款{{/if}}</span>
+    <span>{{if summary}}{{summary}}{{else}}累计 {{playtimeForever}} 小时　 /　近两周 {{playtime2weeks}} 小时{{/if}}</span>
+    <span>{{order}}</span>
   </div>
+  {{each rows row}}
   <div class="games">
-    {{each games game}}
+    {{each row game}}
     <div class="card">
       <div class="art">
         <svg viewBox="0 0 38 38"><use href="#steam-mark"/></svg>
@@ -90,14 +94,17 @@
         <canvas width="1" height="1"></canvas>
         <div class="title"><h2>{{game.name || 'App ' + game.appid}}</h2><b>{{game.rank}}</b></div>
         <div class="appid">AppID&nbsp; {{game.appid}}</div>
+        {{if !hidePlaytime}}
         <div class="time">
           <svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/></svg>
           <b>{{game.hours}} h</b>
           {{if game.recent}}<span>近两周&nbsp; {{game.recent}} h</span>{{/if}}
         </div>
+        {{/if}}
       </div>
     </div>
     {{/each}}
   </div>
+  {{/each}}
 </div>
 {{/block}}

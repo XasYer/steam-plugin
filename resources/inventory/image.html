@@ -3,16 +3,25 @@
 {{block 'css'}}
 <link rel="stylesheet" type="text/css" href="{{pluResPath}}inventory/image.css" />
 {{@ style}}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const { width, height } = document.getElementById('container').getBoundingClientRect()
+    const scale = Math.min(1, 16000 / Math.max(width, height), Math.sqrt(16000000 / (width * height)))
+    if (scale < 1) document.body.style.transform += ' scale(' + scale + ')'
+  })
+</script>
 {{/block}}
 
 {{block 'main'}}
 
 <div class="header">
+    {{if avatar}}
     <div class="avatar">
         <img src="{{avatar}}">
     </div>
+    {{/if}}
     <div class="user-info">
-        <h1>{{username}}</h1>
+        <h1><span>{{username}}</span>{{if steamName}}<small>Steam · {{steamName}}</small>{{/if}}</h1>
         <div class="stats">
             <span>拥有游戏：{{count}}</span>
             <span>总计游戏时长：{{playtimeForever}}</span>
@@ -23,7 +32,7 @@
 </div>
 
 <div class="content">
-    <div class="grid-container" id="gameGrid">
+    <div class="grid-container {{if columns >= 4}}mosaic{{/if}}" id="gameGrid" style="--columns:{{columns}}">
         {{each data i}}
         <div class="grid-item size-{{i.size}}">
             <img src="{{i.image}}">

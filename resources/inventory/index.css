@@ -7,12 +7,23 @@
 .header {
     text-align: center;
     margin-bottom: 10px;
+    max-width: 100%;
 }
+
+.player-title { display: flex; justify-content: center; gap: 6px; white-space: nowrap; }
+
+.player-title span, .steam-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.steam-name { color: #526578; font-size: 15px; margin: 3px 0; }
 
 .games {
     display: flex;
-    justify-content: space-around;
-    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
 }
 
 .games>div {

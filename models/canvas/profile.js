@@ -113,12 +113,16 @@ function drawIdentity (ctx, data, theme) {
 
   ctx.save()
   if (!data.lastTime) ctx.translate(0, 22)
+  if (data.qqName) ctx.translate(0, -19)
   const x = 244
   const level = Number.isInteger(data.level) ? 'Lv.' + data.level : ''
   const title = data.name || 'Steam 玩家'
   const limit = level ? 318 : 408
   ctx.font = '42px Bold'
-  const end = x + Math.min(limit, ctx.measureText(title).width)
+  const titleWidth = Math.min(limit, ctx.measureText(title).width)
+  ctx.font = '21px MiSans'
+  const qqLabel = data.qqName ? 'QQ  ·  ' + data.qqName : ''
+  const end = x + Math.max(titleWidth, Math.min(400, ctx.measureText(qqLabel).width))
   // 长昵称会延伸到原图上，只在文字下方加强遮罩。
   if (end > 410) {
     ctx.save()
@@ -143,6 +147,10 @@ function drawIdentity (ctx, data, theme) {
     text(ctx, level, left + 12, 148, 17, theme.surface(1), w - 22, 'Bold')
   }
 
+  if (qqLabel) {
+    text(ctx, qqLabel, x, 194, 21, theme.secondary, 400)
+    ctx.translate(0, 38)
+  }
   const status = data.gameId ? '游戏中' : data.status
   const color = data.gameId ? theme.playing : data.status === '离线' ? theme.secondary : theme.online
   ctx.fillStyle = color

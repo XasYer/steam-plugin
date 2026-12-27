@@ -2,7 +2,7 @@ import _ from 'lodash'
 import { api, db, utils } from '#models'
 import { logger, redis } from '#lib'
 import { createTask } from './scheduler.js'
-import { sendGames } from './gameUpdates.js'
+import { createGameSender } from './gameUpdates.js'
 import { readMany } from './cache.js'
 
 const retryKey = 'steam-plugin:user-inventory-retry:'
@@ -41,6 +41,7 @@ async function checkUser (steamId, targets, pending) {
   const missed = pending ? JSON.parse(pending) : {}
   const byId = pending ? _.keyBy(games, 'appid') : {}
   const retry = {}
+  const sendGames = createGameSender(steamId, 'inventory')
   for (const target of targets) {
     const backlog = (missed[target.id] || []).map(id => byId[id]).filter(Boolean)
     const items = _.unionBy(backlog, additions, 'appid').map(({ appid, name }) => ({
@@ -48,7 +49,7 @@ async function checkUser (steamId, targets, pending) {
       name,
       image: utils.steam.getHeaderImgUrlByAppid(appid)
     }))
-    if (items.length && !await sendGames(target, 'inventory', items)) {
+    if (items.length && !await sendGames(target, items)) {
       retry[target.id] = items.map(item => item.appid)
     }
   }

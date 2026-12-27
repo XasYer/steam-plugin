@@ -2,6 +2,7 @@ import _ from 'lodash'
 import moment from 'moment'
 import { Render, Config } from '#components'
 import { utils } from '#models'
+import { gridColumns } from '../gridColumns.js'
 
 export async function sendCard ({ botId, groupId }, card) {
   const image = await Render.render('push/index', { card })
@@ -83,13 +84,13 @@ export function * activityPages (actors) {
   }
 }
 
-export function collectionCard (kind, name, avatar, games) {
+export function collectionCard (kind, name, avatar, games, steamName) {
   const title = { inventory: '游戏库', family: '家庭库存', wishlist: '愿望单' }[kind]
   const max = Math.max(1, Math.trunc(Config.other.hiddenLength) || 99)
   const visible = games.slice(0, max).map(game => ({
     name: gameName(game), image: game.image, detail: game.detail, desc: game.desc
   }))
-  const columns = Math.min(visible.length, 3, Math.max(1, Math.trunc(Config.other.itemLength) || 3))
+  const columns = gridColumns(visible.length)
   const count = '新增 ' + games.length + ' 款' + (games.length > max ? `  ·  已隐藏 ${games.length - max} 款` : '')
-  return { kind, name, avatar, title, count, columns, games: visible }
+  return { kind, name, steamName, avatar, title, count, columns, games: visible }
 }

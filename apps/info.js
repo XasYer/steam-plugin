@@ -2,6 +2,7 @@ import moment from 'moment'
 import { segment } from '#lib'
 import { utils, api } from '#models'
 import { App, Config, Render } from '#components'
+import { boundUserId, qqNickname } from '../models/playerNames.js'
 
 const appInfo = {
   id: 'info',
@@ -91,7 +92,8 @@ const rule = {
       tips: true,
       steamId: true
     },
-    fnc: async (e, { steamId, uid }) => {
+    fnc: async (e, options) => {
+      const { steamId } = options
       const [info] = await api.ISteamUser.GetPlayerSummaries(steamId)
       if (!info) {
         return `没有获取到${steamId}的信息, 看看有没有输错?`
@@ -100,9 +102,11 @@ const rule = {
         return `${info.personaname}个人资料未公开`
       }
 
-      const [bg, level] = await Promise.all([
+      const uid = boundUserId(e, options)
+      const [bg, level, qqName] = await Promise.all([
         api.IPlayerService.GetProfileItemsEquipped(steamId).catch(() => ({})),
-        api.IPlayerService.GetSteamLevel(steamId).catch(() => null)
+        api.IPlayerService.GetSteamLevel(steamId).catch(() => null),
+        qqNickname(e, uid)
       ])
       const avatar = utils.steam.getStaticUrl(bg.animated_avatar?.image_small) || info.avatarfull
       const created = info.timecreated && moment.unix(info.timecreated)
@@ -111,9 +115,10 @@ const rule = {
         level,
         background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large || bg.mini_profile_background?.image_small),
         frame: utils.steam.getStaticUrl(bg.avatar_frame?.image_small),
-        avatar: Config.other.steamAvatar ? avatar : await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
+        avatar: Config.other.steamAvatar ? avatar : uid && await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
         staticAvatar: Config.other.steamAvatar ? info.avatarfull : '',
-        name: info.personaname,
+        name: info.personaname || qqName,
+        qqName: info.personaname && qqName !== info.personaname.trim() ? qqName : '',
         status: utils.steam.getPersonaState(info.personastate),
         gameId: info.gameid,
         gameName: info.gameextrainfo,

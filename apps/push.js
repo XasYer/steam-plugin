@@ -1,7 +1,7 @@
 import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
 import _ from 'lodash'
-import { groupPages } from '../models/group.js'
+import { groupSnapshot } from '../models/group.js'
 
 task.startTask()
 
@@ -268,13 +268,9 @@ const rule = {
         }
       }
       const playing = e.msg.includes('在玩什么')
-      for await (const page of groupPages(e, list, playing, isAll)) {
-        const image = await Render.render('group/index', { page })
-        if (!image || typeof image === 'string') return image || Config.tips.makeImageFailedTips
-        if (page.index === page.pages) return image
-        await App.reply(e, image, { at: false })
-      }
-      return '获取玩家状态失败, 再试一次叭'
+      const page = await groupSnapshot(e, list, playing, isAll)
+      if (!page) return '获取玩家状态失败, 再试一次叭'
+      return await Render.render('group/index', { page }) || Config.tips.makeImageFailedTips
     }
   },
   run: {

@@ -2,18 +2,26 @@ import _ from 'lodash'
 import { utils } from '#models'
 import { logger, redis } from '#lib'
 import { collectionCard, sendCard } from './pushCards.js'
+import { playerNames, steamProfile } from '../playerNames.js'
 
-/** 单群发送失败不影响其他群。按退群开关跳过的消息不补发。 */
-export async function sendGames (target, kind, games) {
-  const { botId, groupId, userId } = target
-  try {
-    const name = await utils.bot.getPushUserName(target)
-    if (name === false) return utils.bot.isBotOnline(botId, groupId)
-    const avatar = userId == '0' ? '' : await utils.bot.getUserAvatar(botId, userId, groupId)
-    return await sendCard(target, collectionCard(kind, name, avatar, games))
-  } catch (error) {
-    logger.error(`群 ${groupId} ${kind} 推送失败`, error.message)
-    return false
+// 确认有新增且需要发送后才查 Steam 昵称。同一账号本轮只查一次，QQ 群名片按群获取。
+export function createGameSender (steamId, kind) {
+  let profile
+  return async (target, games) => {
+    const { botId, groupId, userId } = target
+    try {
+      const nickname = await utils.bot.getPushUserName(target)
+      if (nickname === false) return utils.bot.isBotOnline(botId, groupId)
+      profile ||= steamProfile(steamId)
+      const [player, avatar] = await Promise.all([
+        profile, userId == '0' ? '' : utils.bot.getUserAvatar(botId, userId, groupId)
+      ])
+      const { name, steamName } = playerNames(nickname, player.personaname, steamId, userId)
+      return await sendCard(target, collectionCard(kind, name, avatar, games, steamName))
+    } catch (error) {
+      logger.error(`群 ${groupId} ${kind} 推送失败`, error.message)
+      return false
+    }
   }
 }
 
@@ -37,10 +45,11 @@ export async function pushTimedGames (subscriptions, prefix, kind, getItems, get
       const additions = items.filter(item => item.time > earliest)
       const games = additions.length ? await getGames(additions) : []
       const retry = {}
+      const sendGames = createGameSender(steamId, kind)
       for (const target of targets) {
         const from = since(target)
         const pending = from === earliest ? games : games.filter(game => game.time > from)
-        if (pending.length && !await sendGames(target, kind, pending)) {
+        if (pending.length && !await sendGames(target, pending)) {
           retry[target.id] = from
         }
       }

@@ -104,7 +104,6 @@ class Config {
    *  renderType: number,
    *  inventoryMode: number,
    *  hiddenLength: number,
-   *  itemLength: number,
    *  steamAvatar: boolean,
    *  log: boolean,
    *  rollGameCount: number,

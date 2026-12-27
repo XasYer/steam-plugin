@@ -34,10 +34,13 @@ h1 {
   line-height: 21px;
 }
 
-h1 span, h2 {
+h1 span, h1 small, h2 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+h1 small { font-size: 15px; margin-left: 6px; font-weight: 400; color: #bbceca; }
+.compact h1 small { font-size: 13px; }
 
 header b {
   margin-left: auto;
@@ -57,10 +60,10 @@ header b {
 
 .games {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 18px 15px;
+  gap: 15px;
 }
+.games + .games { margin-top: 18px; }
 
 .card {
   width: 245px;
@@ -98,6 +101,9 @@ header b {
   height: 100%;
   opacity: .28;
 }
+
+.no-time .card { height: 177px; }
+.no-time .details { height: 62px; }
 
 .title { gap: 12px; line-height: 24px; }
 h2 { font-size: 18px; color: #fffefa; }

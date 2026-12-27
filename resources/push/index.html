@@ -6,7 +6,7 @@
   {{if card.row}}<script src="{{pluResPath}}push/palette.cjs"></script>{{/if}}
   <script src="{{pluResPath}}push/images.js"></script>
 </head>
-<body style="transform:scale({{layout.scale}})">
+<body style="width:{{layout.width}}px;transform:scale({{layout.scale}})">
   <svg width="0" height="0" style="position:absolute">
     <symbol id="steam" viewBox="0 0 38 38">
       <circle cx="19" cy="19" r="19" fill="currentColor"/>
@@ -19,7 +19,10 @@
       <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 6V12L16 14"/>
     </symbol>
   </svg>
-  <main id="container" class="{{layout.presence ? 'presence' : card.kind}}" style="width:{{layout.width}}px;height:{{layout.height}}px">
+  <main id="container" class="{{layout.presence ? 'presence' : card.kind}}" style="width:{{layout.width}}px;height:{{layout.height}}px;{{if layout.presence}}--muted:{{layout.presence.muted}}{{/if}}">
+    {{if card.row && card.row.users[0].steamName}}
+      <div class="steam-name">Steam · {{card.row.users[0].steamName}}</div>
+    {{/if}}
     {{if layout.presence}}
       {{set row = card.row}}
       {{set theme = layout.presence}}
@@ -81,26 +84,38 @@
         <svg class="clock"><use href="#clock"/></svg><strong>{{card.time}}</strong>
       </header>
       {{each card.rows row}}
-      <section class="activity {{row.type}}">
+      <section class="activity {{row.type}} {{if row.users.length > 1}}together{{/if}}">
         <div class="avatars">
           {{each row.users user}}
           <div class="person">
-            <div class="face thumb">
-              <svg><use href="#steam"/></svg>
-              {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
+            <div class="portrait">
+              <div class="face thumb">
+                <svg><use href="#steam"/></svg>
+                {{if user.avatar}}<img src="{{user.avatar}}" alt="">{{/if}}
+              </div>
+              {{if user.online != null}}<i class="dot" style="background:{{user.online ? layout.status.online.color : layout.status.offline.color}}"></i>{{/if}}
             </div>
-            {{if user.online != null}}<i class="dot" style="background:{{user.online ? layout.status.online.color : layout.status.offline.color}}"></i>{{/if}}
+            {{if row.users.length > 1}}
+            <div class="player-names">
+              <b>{{user.name}}</b>
+              {{if user.steamName}}<div class="steam-name">{{user.steamName}}</div>{{/if}}
+            </div>
+            {{/if}}
           </div>
           {{/each}}
         </div>
         <div class="event">
-          <div class="identity">
-            <b>{{row.names}}</b>{{if row.type === 'start'}}<i class="bars"></i>{{/if}}{{row.action}}
-          </div>
+          {{if row.users.length === 1}}
+            <div class="identity">
+              <b>{{row.names}}</b>{{if row.type === 'start'}}<i class="bars"></i>{{/if}}{{row.action}}
+            </div>
+            {{if row.users[0].steamName}}<div class="steam-name">Steam · {{row.users[0].steamName}}</div>{{/if}}
+          {{/if}}
           {{if row.previous}}
           <div class="change"><b>{{row.previous}}</b><span>→</span><strong>{{row.title}}</strong></div>
           {{else}}
           <div class="game">
+            {{if row.users.length > 1}}<i class="bars"></i><span>{{row.action}}</span>{{/if}}
             <b>{{row.title}}</b>
             {{if row.elapsed}}<svg class="clock"><use href="#clock"/></svg><span>{{row.elapsed}}</span>{{/if}}
           </div>
@@ -127,6 +142,7 @@
             <div class="identity">
               <b>{{row.names}}</b><strong class="badge" style="color:{{tone.color}};background:{{tone.bg}}">{{row.status}}</strong>
             </div>
+            {{if row.users[0].steamName}}<div class="steam-name">Steam · {{row.users[0].steamName}}</div>{{/if}}
             {{if row.elapsed}}<small>{{row.detail}}</small>{{/if}}
           </div>
         </div>
@@ -152,10 +168,15 @@
           <svg><use href="#steam"/></svg>
           {{if card.avatar}}<img src="{{card.avatar}}" alt="">{{/if}}
         </div>
-        <b>{{card.name}}</b>的{{card.title}}<strong>{{card.count}}</strong>
+        <div class="owner">
+          <div class="identity"><b>{{card.name}}</b>的{{card.title}}</div>
+          {{if card.steamName}}<div class="steam-name">Steam · {{card.steamName}}</div>{{/if}}
+        </div>
+        <strong>{{card.count}}</strong>
       </header>
+      {{each layout.rows row}}
       <div class="games {{if card.columns === 1}}single{{/if}}" style="--cover:{{layout.coverWidth}}px;--height:{{layout.coverHeight}}px;--row:{{layout.rowHeight}}px">
-        {{each card.games game}}
+        {{each row game}}
         <div class="tile">
           <div class="art thumb">
             <svg><use href="#steam"/></svg>
@@ -169,6 +190,7 @@
         </div>
         {{/each}}
       </div>
+      {{/each}}
     {{/if}}
   </main>
 </body>

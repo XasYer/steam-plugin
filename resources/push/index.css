@@ -15,6 +15,16 @@ img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0
 .face img { inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
 .identity, header, .change, .game, .detail, .avatars, .state, .offer>div:not(.art) { display: flex; align-items: center; }
 .identity b { margin-right: 16px; color: var(--ink); }
+.steam-name { overflow: hidden; text-overflow: ellipsis; font-size: 19px; }
+main > .steam-name { position: absolute; z-index: 2; color: var(--muted); }
+.hero > .steam-name { left: 104px; top: 57px; width: 284px; }
+.hero > .steam-name ~ .identity { top: 20px; }
+.compact > .steam-name { left: 153px; top: 55px; width: 390px; }
+.compact > .steam-name ~ .identity { top: 13px; }
+.compact > .steam-name ~ .change { top: 92px; }
+.presence > .steam-name { top: 90px; left: 181px; width: 354px; font-size: 22px; }
+.presence > .steam-name + .island .identity { top: 36px; }
+.presence > .steam-name + .island .detail { top: 137px; }
 .dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 3px currentColor; }
 .badge { position: relative; padding: 0 12px; border-radius: 12px; font-size: 20px; line-height: 34px; }
 .badge::after { content: ''; position: absolute; inset: 0; border: 1px solid; border-radius: inherit; opacity: .25; }
@@ -102,14 +112,23 @@ h1 { top: 90px; line-height: 68px; left: 31px; max-width: 368px; font-size: 44px
 .group header strong { font-size: 23px; }
 .activity { display: flex; align-items: center; gap: 20px; height: 148px; border-top: 1px solid #ffffff20; }
 .activity .art { width: 238px; height: 111px; }
-.person { position: relative; margin-left: -26px; }
-.person:first-child { margin-left: 4px; }
+.avatars { margin-left: 4px; }
+.person { display: flex; align-items: center; min-width: 0; }
 .person .face { width: 70px; height: 70px; box-shadow: 0 0 0 2px #1c3247; }
 .group .dot { right: 0; bottom: 0; box-shadow: 0 0 0 3px #1c3247; }
 .person:only-child .dot { right: 3px; bottom: 3px; }
-.person:not(:only-child) .dot { left: 28px; bottom: -4px; }
+.together { position: relative; }
+.together .avatars { position: absolute; top: 20px; width: 500px; }
+.together .person { flex: 1; gap: 14px; padding-right: 12px; }
+.together .face { width: 48px; height: 48px; }
+.player-names { min-width: 0; }
+.player-names b { display: block; color: var(--ink); }
+.together .event { margin-top: 66px; }
+.together .game { color: #98f3c1; }
+.together .game span { font-size: 22px; margin-right: 15px; }
 .event { flex: 1; min-width: 0; padding-left: 5px; }
 .event .identity { margin-bottom: 10px; }
+.event .steam-name { margin: -5px 0 8px; }
 .event .identity b { font-size: 25px; }
 .start .identity { color: #98f3c1; }
 .switch .identity { color: #a0d3ff; }
@@ -120,7 +139,8 @@ h1 { top: 90px; line-height: 68px; left: 31px; max-width: 368px; font-size: 44px
 .state { position: relative; width: 50%; height: 98px; padding-left: 4px; gap: 17px; border-top: 1px solid #ffffff20; }
 .state:nth-child(even) { padding-left: 30px; }
 .state:nth-child(even)::before { content: ''; position: absolute; left: 0; width: 1px; height: 40px; background: #ffffff25; }
-.portrait { position: relative; }
+.portrait { position: relative; flex-shrink: 0; }
+.state .steam-name, .person .steam-name { max-width: 272px; font-size: 17px; }
 .state .face { height: 48px; width: 48px; box-shadow: none; }
 .state b { max-width: 169px; font-size: 24px; }
 .state small { display: block; margin-top: 4px; font-size: 18px; }
@@ -142,9 +162,11 @@ h1 { top: 90px; line-height: 68px; left: 31px; max-width: 368px; font-size: 44px
 .wishlist { --accent: #9a3867; color: #46233b; background: linear-gradient(90deg,#fff4f8,#f0ddeb); }
 main:not(.group) header { height: 100px; padding: 0 32px; font-size: 26px; }
 header .face { margin-right: 15px; }
-header .face + b { font-size: 28px; }
+.owner { min-width: 0; }
+.owner b { font-size: 28px; margin-right: 3px; }
+.owner .steam-name { color: var(--accent); }
 main:not(.group) header strong { margin-left: auto; padding-left: 15px; font-size: 25px; color: var(--accent); }
-.games { padding: 0 32px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; }
+.games { padding: 0 32px; display: flex; justify-content: center; column-gap: 18px; }
 .tile { width: var(--cover); height: var(--row); text-align: center; }
 .tile .art { width: var(--cover); height: var(--height); box-shadow: 0 5px 10px #40180714; }
 .caption { display: flex; flex-direction: column; margin-top: 22px; }

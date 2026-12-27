@@ -48,10 +48,6 @@ function header (ctx, page, layout, banner) {
   } else {
     text(ctx, '暂无群友在玩游戏', 179, 139, 23, sub)
   }
-  if (layout.number) {
-    box(ctx, 777, 16, 111, 35, '#101c33cc', 14)
-    center(ctx, layout.number, 832, 41, 20, white, 106)
-  }
 }
 
 function portrait (ctx, image, user, x, y, ring, size = ring ? 58 : 60) {
@@ -60,7 +56,7 @@ function portrait (ctx, image, user, x, y, ring, size = ring ? 58 : 60) {
   avatar(ctx, image, x, y, size, border)
   if (ring) {
     ctx.beginPath()
-    ctx.arc(x + 29, y + 29, 32.5, 0.99, Math.PI * 2 + 0.27)
+    ctx.arc(x + size / 2, y + size / 2, size / 2 + 3.5, 0.99, Math.PI * 2 + 0.27)
     ctx.strokeStyle = color + '9e'
     ctx.lineWidth = 2
     ctx.stroke()
@@ -78,7 +74,8 @@ function gameCover (ctx, image, card) {
     const h = card.coverHeight
     photo(ctx, image, { x, y, w: width, h })
     box(ctx, x, y + h * 0.6, width, h * 0.4, gradient(ctx, x, y + h * 0.6, 0, h * 0.4, bg + '00', bg))
-    text(ctx, name, x + 13, y + h + 25, card.titleSize, white, width - 26, 'Bold')
+    const inset = width < 150 ? 9 : 13
+    text(ctx, name, x + inset, y + h + 25, card.titleSize, white, width - 2 * inset, 'Bold')
   } else if (wide) {
     // 长名单放在封面下方，异步到达的图片不会覆盖玩家头像。
     const h = card.roster ? 174 : 248
@@ -110,25 +107,36 @@ function drawPlaying (ctx, layout, add) {
     for (const player of card.players) {
       const x = left + player.left
       const y = top + player.top
-      add(player.user.avatar, image => avatar(ctx, image, x, y, compact ? 36 : 44, '#ffffff88'))
-      if (compact) text(ctx, player.user.name, x + 45, y + 25, 19, '#d4e1f3', player.width - 48, 'Bold')
-      else text(ctx, player.user.name, x + 54, y + 30, 22, white, player.width - 57, 'Bold')
+      const { user } = player
+      const small = width < 150
+      const offset = small ? 43 : compact ? 45 : 54
+      const max = player.width - offset - 3
+      add(user.avatar, image => avatar(ctx, image, x, y, compact ? 36 : 44, '#ffffff88'))
+      const baseline = y + (compact ? 25 : 30) - (user.showSteam ? 11 : 0)
+      text(ctx, user.name, x + offset, baseline, small ? 17 : compact ? 19 : 22, white, max, 'Bold')
+      if (user.showSteam) text(ctx, user.steamName, x + offset, y + (compact ? 35 : 42), small ? 14 : compact ? 15 : 17, '#ffffffbf', max)
     }
   }
-  const { others, top } = layout
-  if (!others.length) return
+  const { idle, top, countWidth } = layout
+  if (!idle.cells.length) return
   icon(ctx, 'group', 35, top + 24, 28, '#bbcee7')
   text(ctx, '未在游戏中', 76, top + 49, 27, white, 146, 'Bold')
-  box(ctx, 224, top + 22, 46, 34, '#253952', 17)
-  center(ctx, others.length, 247, top + 47, 21, '#c1d8f4', 45)
-  box(ctx, 289, top + 39, 598, 1, '#b2cce344')
-  others.forEach((user, i) => {
-    const x = 41 + (i % 4) * 217
-    const y = top + 89 + Math.floor(i / 4) * 98
-    add(user.avatar, image => portrait(ctx, image, user, x, y, true))
-    text(ctx, user.name, x + 78, y + 22, 25, white, 121, 'Bold')
-    text(ctx, user.tone.label, x + 78, y + 53, 20, user.tone.light, 121, 'Bold')
-  })
+  box(ctx, 224, top + 22, countWidth, 34, '#253952', 17)
+  center(ctx, idle.cells.length, 224 + countWidth / 2, top + 47, 21, '#c1d8f4', countWidth)
+  box(ctx, 243 + countWidth, top + 39, 644 - countWidth, 1, '#b2cce344')
+  const compact = idle.columns >= 5
+  const small = idle.columns === 6
+  const size = compact ? 46 : 58
+  for (const { user, left, top: offset, width } of idle.cells) {
+    const x = 41 + left
+    const cy = top + 73 + offset + idle.rowHeight / 2
+    const tx = x + (small ? 57 : compact ? 60 : 78)
+    const max = width - (tx - x) - 18
+    add(user.avatar, image => portrait(ctx, image, user, x, cy - size / 2, true, size))
+    text(ctx, user.name, tx, cy - (user.showSteam ? 16 : 9), small ? 18 : compact ? 20 : 23, white, max, 'Bold')
+    if (user.showSteam) text(ctx, user.steamName, tx, cy + 6, small ? 14 : compact ? 16 : 17, '#bbcee7', max)
+    text(ctx, user.tone.label, tx, cy + (user.showSteam ? 29 : 21), compact ? 17 : 19, user.tone.light, max, 'Bold')
+  }
 }
 
 function stateIcon (ctx, state, x, y, size, color) {
@@ -142,17 +150,23 @@ function stateIcon (ctx, state, x, y, size, color) {
 }
 
 function drawMember (ctx, cell, y, height, add) {
-  const { user, compact, width, coverWidth } = cell
-  const { tone, game, name, steamName } = user
+  const { user, compact, dense, stacked, width, coverWidth } = cell
+  const { tone, game, name, steamName, showSteam } = user
   const x = 32 + cell.left
+  const small = width < 150
   const cy = y + height / 2
   if (cell.top) box(ctx, x + 16, y, width - 32, 1, line)
-  if (cell.left) box(ctx, x, y + 12, 1, height - 24, line)
-  const size = compact ? 52 : 60
-  add(user.avatar, image => portrait(ctx, image, user, x + (compact ? 14 : 20), cy - size / 2, false, size))
+  if (cell.split) box(ctx, x, y + 12, 1, height - 24, line)
+  const size = dense ? 44 : compact ? 52 : 60
+  const start = x + (dense ? 65 : 78)
+  add(user.avatar, image => portrait(ctx, image, user, x + (dense ? 10 : compact ? 14 : 20), stacked ? y + 9 : cy - size / 2, false, size))
 
-  const showSteam = name !== steamName
-  if (compact) {
+  if (dense) {
+    const max = width - 75
+    const top = stacked ? y + 3 : y
+    text(ctx, name, start, top + (showSteam ? 25 : 36), small ? 18 : 20, ink, max, 'Bold')
+    if (showSteam) text(ctx, steamName, start, top + 46, small ? 14 : 16, muted, max)
+  } else if (compact) {
     const max = width - 92
     const used = text(ctx, name, x + 78, y + 33, 22, ink, showSteam ? max * 0.55 : max, 'Bold')
     if (showSteam) text(ctx, steamName, x + 86 + used, y + 33, 16, muted, max - used - 8)
@@ -162,24 +176,25 @@ function drawMember (ctx, cell, y, height, add) {
     if (showSteam) text(ctx, steamName, x + 96, cy + 24, 19, muted, max)
   }
 
-  const centerY = compact ? y + 60 : cy
+  const centerY = stacked ? y + 78 : dense ? y + 69 : compact ? y + 60 : cy
   if (game) {
     const w = coverWidth
     const h = compact ? 34 : 60
     const r = compact ? 9 : 11
-    const bx = compact ? x + 78 : x + width - 20 - w
+    const bx = stacked ? x + 10 : compact ? start : x + width - 20 - w
     const by = centerY - h / 2
     add(game.image, image => {
       photo(ctx, image, { x: bx, y: by, w, h, r })
       box(ctx, bx, by, w, h, gradient(ctx, bx, by, 0, h, '#03102280', '#031022e6'), r)
-      center(ctx, game.name, bx + w / 2, centerY + 8, compact ? 19 : 22, '#fff', w - 10)
+      center(ctx, game.name, bx + w / 2, centerY + 8, small ? 16 : compact ? 19 : 22, '#fff', w - 10)
     })
   } else if (user.state === 'offline') {
-    ctx.textAlign = compact ? 'left' : 'right'
-    text(ctx, user.last || tone.label, compact ? x + 78 : x + width - 20, centerY + 8, compact ? 18 : 20, muted, 135)
+    ctx.textAlign = stacked ? 'center' : compact ? 'left' : 'right'
+    const bx = stacked ? x + width / 2 : compact ? start : x + width - 20
+    text(ctx, user.last || tone.label, bx, centerY + 8, width < 200 ? 16 : compact ? 18 : 20, muted, stacked ? width - 20 : dense ? width - 75 : 135)
     ctx.textAlign = 'left'
   } else {
-    const bx = compact ? x + 78 : x + width - 116
+    const bx = stacked ? x + (width - 79) / 2 : compact ? start : x + width - 116
     const h = compact ? 30 : 36
     box(ctx, bx, centerY - h / 2, compact ? 79 : 96, h, tone.bg, h / 3)
     stateIcon(ctx, user.state, bx + (compact ? 9 : 12), centerY - 10, 20, tone.ink)
@@ -229,7 +244,7 @@ export async function render (page, layout) {
   glow.addColorStop(1, page.playing ? '#274a7b00' : '#cdfafd00')
   box(ctx, 0, 0, width, 360, glow)
 
-  // 同一页相同的游戏封面和头像仅解码一次，完成后直接绘制到所有位置。
+  // 相同的游戏封面和头像仅解码一次，完成后直接绘制到所有位置。
   const slots = new Map()
   function add (source, draw) {
     if (!slots.has(source)) slots.set(source, { source, draws: [] })
