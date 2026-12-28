@@ -25,6 +25,7 @@ const rule = {
       }
       const index = Number(textId) <= userBindAll.length ? Number(textId) - 1 : -1
       const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
+      if (!steamId) return '请检查 SteamID 或好友码是否有效'
       // 检查steamId是否被绑定
       const bindInfo = await db.user.getBySteamId(steamId)
       if (bindInfo) {
@@ -62,6 +63,7 @@ const rule = {
       const userBindAll = await db.user.getAllByUserId(uid)
       const index = Number(textId) <= userBindAll.length ? Number(textId) - 1 : -1
       const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
+      if (!steamId) return '请检查 SteamID 或好友码是否有效'
       // 检查steamId是否被绑定
       const bindInfo = await db.user.getBySteamId(steamId)
       if (bindInfo) {
@@ -72,7 +74,7 @@ const rule = {
             return `已解除绑定${steamId}`
           } catch (error) {
             logger.error(error)
-            return `解绑失败了, 请稍后再试\n${error.message}`
+            return '解绑失败了, 请稍后再试'
           }
         } else {
           return '只能解绑自己绑定的steamId哦'

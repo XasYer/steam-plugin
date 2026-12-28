@@ -61,7 +61,7 @@ export async function set (userId, accessToken, cookie = '', refreshToken = '') 
 
   const jwt = utils.steam.decodeAccessTokenJwt(accessToken)
 
-  if (!jwt) {
+  if (!jwt?.sub) {
     throw new Error('accessToken 解码失败')
   }
 

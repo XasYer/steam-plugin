@@ -3,6 +3,7 @@ import moment from 'moment'
 import { api, db } from '#models'
 import { Config } from '#components'
 import { randomBytes } from 'crypto'
+import { redact } from '../../components/redact.js'
 
 const steamIdOffset = 76561197960265728n
 /**
@@ -11,14 +12,10 @@ const steamIdOffset = 76561197960265728n
  * @returns {string} steamID
  */
 export function getSteamId (id) {
-  if (!id) {
-    return false
-  }
-  id = BigInt(id)
-  if (id < steamIdOffset) {
-    id = id + steamIdOffset
-  }
-  return id.toString()
+  if (!/^\d{1,20}$/.test(String(id))) return false
+  const value = BigInt(id)
+  if (value <= 0n || value > 18446744073709551615n) return false
+  return (value < steamIdOffset ? value + steamIdOffset : value).toString()
 }
 
 /**
@@ -107,14 +104,15 @@ export function getPersonaState (state) {
  * @property {string} ip_confirmer - 与 Access Token 关联的 IP 地址（确认者）。
  */
 export function decodeAccessTokenJwt (jwt) {
+  if (typeof jwt !== 'string') return false
   const parts = jwt.split('.')
-  if (parts.length != 3) {
+  if (parts.length !== 3 || !/^[\w-]+$/.test(parts[1])) return false
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+    return payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : false
+  } catch {
     return false
   }
-
-  const standardBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-
-  return JSON.parse(Buffer.from(standardBase64, 'base64').toString('utf8'))
 }
 
 /**
@@ -160,7 +158,7 @@ export async function getAccessToken (userId, steamId) {
   } catch (error) {
     return {
       success: false,
-      message: error.message
+      message: redact(error, Config.steam, [token.accessToken, token.refreshToken, token.cookie])
     }
   }
 }

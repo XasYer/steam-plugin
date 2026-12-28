@@ -88,6 +88,7 @@ const rule = {
     },
     fnc: async (e, { accessToken, cookie }) => {
       const jwt = utils.steam.decodeAccessTokenJwt(accessToken)
+      if (!jwt) return Config.tips.noAccessTokenTips
       await App.reply(e, accessToken, { at: false })
       await App.reply(e, cookie, { at: false })
       return [

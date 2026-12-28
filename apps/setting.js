@@ -123,9 +123,10 @@ const rule = {
           }
         }
       } else {
-        const data = Config.steam.apiKey
+        const data = [...Config.steam.apiKey]
+        const inGroup = e.group_id || e.isGroup
         if (regRet[3] || !regRet[1]) {
-          if (e.group_id) {
+          if (inGroup) {
             return '请私聊查看apikey列表~'
           } else {
             return `apiKey列表:\n${data.join('\n') || '空'}`
@@ -138,19 +139,21 @@ const rule = {
         }
         if (type === 'add') {
           if (data.some(i => i == id)) {
-            return `${id}已经在列表中了~`
+            return '该 apiKey 已经在列表中了~'
           } else {
             data.push(id)
             Config.modify('steam', 'apiKey', data)
+            if (inGroup) return `已添加 apiKey，当前共 ${data.length} 个`
             return `已将${id}添加到apikey列表了~现在的apikey列表是:\n${data.join('\n') || '空'}`
           }
         } else {
           const index = data.findIndex(i => i == id)
           if (index === -1) {
-            return `${id}不在apikey列表中~`
+            return '该 apiKey 不在列表中~'
           } else {
             data.splice(index, 1)
             Config.modify('steam', 'apiKey', data)
+            if (inGroup) return `已移出 apiKey，当前剩余 ${data.length} 个`
             return `已将${id}移出apikey列表了~现在的apikey列表是:\n${data.join('\n') || '空'}`
           }
         }

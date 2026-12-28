@@ -1,5 +1,6 @@
 import lodash from 'lodash'
 import Version from './Version.js'
+import { redact } from './redact.js'
 import { plugin, logger } from '#lib'
 import Config from './Config.js'
 import { db, utils } from '#models'
@@ -47,19 +48,19 @@ export default class App {
 
   static reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
     if (Version.BotName === 'Karin') {
-      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(() => {})
+      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(error => logger.error('Steam 回复消息失败', error))
     } else {
       return e.reply(msg, options.quote, { at: options.at }).then(res => {
         if (options.recallMsg) {
           setTimeout(() => {
             if (e.group?.recallMsg) {
-              e.group.recallMsg(res.message_id)?.catch?.(() => {})
+              e.group.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error))
             } else if (e.friend?.recallMsg) {
-              e.friend.recallMsg(res.message_id)?.catch?.(() => {})
+              e.friend.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error))
             }
           }, options.recallMsg * 1000)
         }
-      }).catch(() => {})
+      }).catch(error => logger.error('Steam 回复消息失败', error))
     }
   }
 
@@ -169,6 +170,11 @@ export default class App {
             options.steamId = options.bindSteamId
           }
           options.steamId = utils.steam.getSteamId(options.steamId)
+          if (!options.steamId) {
+            clearThrottle(key)
+            await App.reply(e, '请检查 SteamID 或好友码是否有效')
+            return true
+          }
           options.userSteamIdList = options.userSteamIdList.map(i => i.steamId)
         }
         // 需要accessToken
@@ -190,28 +196,9 @@ export default class App {
             res = await res
           }
         } catch (error) {
-          if (error.isAxiosError) {
-            logger.error(error.message)
-          } else {
-            logger.error(error)
-          }
-          let message = error.message
-          const keyMap = [
-            { key: 'apiProxy', title: 'api反代' },
-            { key: 'storeProxy', title: 'store反代' },
-            { key: 'commonProxy', title: '通用反代' },
-            { key: 'communityProxy', title: '社区反代' }
-          ]
-          for (const i of keyMap) {
-            const url = Config.steam[i.key]
-            if (url && error.message) {
-              try {
-                const { host } = new URL(url)
-                message = message.replace(host, `${i.title}地址`)
-              } catch (error) { /* ignore */ }
-            }
-          }
-          App.reply(e, `出错辣! ${message}`, { quote: true })
+          const message = redact(error, Config.steam, [options.accessToken, options.cookie])
+          logger.error(message)
+          await App.reply(e, `出错辣! ${message}`, { quote: true })
           res = true
         }
         clearThrottle(key)

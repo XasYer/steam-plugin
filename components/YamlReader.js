@@ -12,6 +12,18 @@ function parseConfig (source, file) {
   return doc
 }
 
+function writeAtomic (filePath, result) {
+  // 同目录写完后再替换，避免逐项更新中断导致旧值丢失。
+  const target = fs.realpathSync(filePath)
+  const temp = `${target}.${randomUUID()}.tmp`
+  try {
+    fs.writeFileSync(temp, result, { mode: fs.statSync(target).mode, flag: 'wx' })
+    fs.renameSync(temp, target)
+  } finally {
+    fs.rmSync(temp, { force: true })
+  }
+}
+
 function stringify (doc, source) {
   const result = doc.toString({ lineWidth: 0 })
   return source.match(/\r?\n/)?.[0] === '\r\n' ? result.replaceAll('\n', '\r\n') : result
@@ -91,15 +103,7 @@ export default class YamlReader {
       throw new Error(`配置文件 ${filePath} 合并校验失败，已保留原文件`)
     }
 
-    // 同目录写完后再替换，避免逐项更新中断导致旧值丢失。
-    const target = fs.realpathSync(filePath)
-    const temp = `${target}.${randomUUID()}.tmp`
-    try {
-      fs.writeFileSync(temp, result, { mode: fs.statSync(target).mode, flag: 'wx' })
-      fs.renameSync(temp, target)
-    } finally {
-      fs.rmSync(temp, { force: true })
-    }
+    writeAtomic(filePath, result)
   }
 
   /**
@@ -168,6 +172,6 @@ export default class YamlReader {
      * 将更新后的Document对象写入YAML文件中。
      */
   write () {
-    fs.writeFileSync(this.filePath, stringify(this.document, this.source), 'utf8')
+    writeAtomic(this.filePath, stringify(this.document, this.source))
   }
 }

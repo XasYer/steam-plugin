@@ -1,6 +1,7 @@
 import { App, Config } from '#components'
 import { api, db, utils } from '#models'
 import { segment } from '#lib'
+import { redact } from '../components/redact.js'
 
 const appInfo = {
   id: 'dev',
@@ -11,11 +12,12 @@ const rule = {
   dev: {
     reg: App.getReg('dev\\s*(.*)'),
     cfg: {
+      permission: 'master',
       tips: true
     },
     fnc: async e => {
       const keys = Object.keys(api)
-      const text = rule.dev.reg.exec(e.msg)[1]
+      const text = rule.dev.reg.exec(e.msg)[1].trim()
       if (!text) {
         const methods = keys.map((interfaceName, interfaceIndex) => {
           return Object.keys(api[interfaceName]).map((methodName, methodIndex) => {
@@ -36,10 +38,19 @@ const rule = {
         return true
       }
       const [cmd, ...args] = split(text)
+      if (!cmd || !cmd.includes('.')) {
+        return '格式错误，请使用 #steamdev 接口名.方法名 参数...'
+      }
       const [interfaceKey, methodKey] = cmd.split('.')
-      const interfaceName = keys[interfaceKey] || interfaceKey
+      const interfaceName = Object.hasOwn(keys, interfaceKey) ? keys[interfaceKey] : interfaceKey
+      if (!Object.hasOwn(api, interfaceName)) {
+        return `未知接口: ${interfaceName}`
+      }
       const methods = Object.keys(api[interfaceName])
-      const methodName = methods[methodKey] || methodKey
+      const methodName = Object.hasOwn(methods, methodKey) ? methods[methodKey] : methodKey
+      if (!Object.hasOwn(api[interfaceName], methodName) || typeof api[interfaceName][methodName] !== 'function') {
+        return `未知方法: ${interfaceName}.${methodName}`
+      }
       const method = api[interfaceName][methodName]
       const methodParams = getParams(method)
       const uid = utils.bot.getAtUid(e.at, e.user_id)
@@ -73,7 +84,7 @@ const rule = {
         `参数: ${params.map(i => i.length > 17 ? i.replace(/^(.{5})(.*)(.{5})$/, '$1...$3') : i).join(' ')}`,
         `耗时: ${time}ms`,
         '结果: ',
-        JSON.stringify(result, null, 2) ?? 'undefined'
+        redact(JSON.stringify(result, null, 2) ?? 'undefined', Config.steam, [token?.accessToken, token?.cookie])
       ]
       await utils.bot.makeForwardMsg(e, msg)
       return true
@@ -82,12 +93,10 @@ const rule = {
   dbDev: {
     reg: App.getReg('(?:db|sql|database)dev\\s*(.*)'),
     cfg: {
+      permission: 'master',
       tips: true
     },
     fnc: async e => {
-      if (!e.isMaster) {
-        return '只有主人才可以操作哦~'
-      }
       const sql = rule.dbDev.reg.exec(e.msg)[1]
       if (!sql) {
         return '使用方法: #dbdev + sql语句'
@@ -100,7 +109,7 @@ const rule = {
           JSON.stringify(res, null, 2)
         ])
       } catch (error) {
-        return '执行失败: ' + error.message
+        return '执行失败: ' + redact(error, Config.steam)
       }
     }
   }
@@ -108,13 +117,13 @@ const rule = {
 
 function getParams (fn) {
   const fnStr = fn.toString().split('\n')[0]
-  const params = fnStr.match(/\((.*)\)/)[1]
+  const params = fnStr.match(/\((.*)\)/)?.[1] || ''
   return params.split(',').map(param => param.trim()).filter(Boolean)
 }
 
 function split (text) {
   const reg = /\[.*?\]|\S+/g
-  const matches = text.match(reg)
+  const matches = text.match(reg) || []
 
   return matches.map(match => {
     if (match.startsWith('[') && match.endsWith(']')) {

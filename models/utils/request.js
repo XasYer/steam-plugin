@@ -47,9 +47,6 @@ export default async function request (url, options = {}, retry = { count: 0, ke
     let { retKeys, retKey } = await getKey(retry.keys)
     key = retKey
     keys = retKeys
-    if (retKeys.length > 1) {
-      logger.info(`获取请求的key: ${key.slice(0, 5)}...${key.slice(-5)}`)
-    }
   }
   return await axios.request({
     url,
@@ -132,7 +129,7 @@ async function getKey (keys = Config.steam.apiKey) {
   const keyNowUses = retKeys.map(k => `${redisUseKey}${now}:${k}`)
   const keyUses = await redis.mGet(keyNowUses)
   const count = Math.min(...keyUses.map(i => i || 0))
-  const keyIndex = keyUses.findIndex(k => Number(k) === count) || 0
+  const keyIndex = Math.max(0, keyUses.findIndex(k => Number(k || 0) === count))
   const key = retKeys[keyIndex]
   return { retKeys, retKey: key }
 }

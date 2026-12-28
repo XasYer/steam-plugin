@@ -1,3 +1,4 @@
+import { redact } from '../redact.js'
 import { isDeepStrictEqual } from 'node:util'
 import { Bot } from '#lib'
 import { createServices } from './services.js'
@@ -50,7 +51,7 @@ export default class DlcRuntime {
   enabled = () => this.active && !this.disposed && Config.isDlcEnabled(this.id) && this.available()
 
   redact (message) {
-    let text = String(message)
+    let text = redact(message, Config.steam)
     for (const [key, item] of Object.entries(this.dlc.settings || {})) {
       if (!item.sensitive) continue
       for (const value of [this.config?.[key], this.previous?.[key]]) {
