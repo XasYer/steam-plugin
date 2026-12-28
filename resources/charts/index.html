@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}charts/index.css">
+  <script src="{{pluResPath}}push/palette.cjs"></script>
+  <script src="{{pluResPath}}push/images.js"></script>
+</head>
+<body style="width:{{layout.width}}px;transform:scale({{layout.scale}})">
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="steam" viewBox="0 0 38 38">
+      <circle cx="19" cy="19" r="19" fill="currentColor"/>
+      <path fill="#172f35" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+      <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="crown" viewBox="0 0 24 24">
+      <path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2.5 10h-13zM6 20h12" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+  <main id="container" class="{{layout.kind}}" style="height:{{layout.height}}px;--accent:{{layout.accent}};--night:{{layout.background}};--surface:{{layout.surface}}">
+    <header>
+      {{if layout.annual}}
+      <div class="banner"><img src="{{layout.hero.hero || layout.hero.image}}" data-fallback="{{layout.hero.image}}" alt=""></div>
+      <div class="year">
+        <svg viewBox="0 0 36 86"><path d="{{layout.laurel}}"/></svg>
+        <b>{{layout.stamp}}</b>BEST OF STEAM
+        <svg viewBox="0 0 36 86"><path d="{{layout.laurel}}"/></svg>
+      </div>
+      {{else}}
+      <div class="period"><b>{{layout.subtitle}}</b>{{layout.stamp}}</div>
+      {{/if}}
+      <div class="brand"><svg><use href="#steam"/></svg>STEAM CHARTS</div>
+      <h1>{{layout.title}}</h1>
+      {{if layout.annual}}<p>按奖级分组 · 同档不分先后</p>{{/if}}
+    </header>
+    {{each layout.headings group}}
+    <section style="top:{{group.y - 14}}px;color:{{group.color}}">
+      {{if layout.annual}}<svg><use href="#crown"/></svg>{{/if}}
+      <strong>{{group.label}}</strong><i></i><span>{{group.detail}}</span>
+    </section>
+    {{/each}}
+    {{each layout.cards card}}
+    <article data-palette class="{{card.featured ? 'podium' : ''}} {{card.lead ? 'lead' : ''}}"
+      style="left:{{card.x}}px;top:{{card.y}}px;width:{{card.w}}px;height:{{card.h}}px">
+      <figure style="height:{{card.art}}px">
+        <svg><use href="#steam"/></svg>
+        <img src="{{card.image}}" data-fallback="{{card.fallback}}" crossorigin="anonymous" data-tone="tile" alt="">
+        {{if card.rank}}<b class="rank n{{card.rank}}">{{card.rank < 10 && !card.featured ? '0' : ''}}{{card.rank}}</b>{{/if}}
+      </figure>
+      <h2 style="font-size:{{card.font}}px">
+        {{if card.lead}}<svg><use href="#crown"/></svg>{{/if}}
+        {{each card.lines line}}<span data-fit>{{line}}</span>{{/each}}
+      </h2>
+      {{if card.meta}}
+      <div class="stats" style="height:{{card.meta}}px">
+        <b data-fit style="color:{{card.color}}">{{card.primary}}</b>
+        <span data-fit style="color:{{card.secondaryColor || '#bdd2da'}}">{{card.secondary}}</span>
+        {{if layout.live}}
+        <i><em style="width:{{card.percent}}%"></em></i>
+        {{if !card.featured}}<small>在线</small>{{/if}}
+        {{/if}}
+      </div>
+      {{/if}}
+      <div class="price">
+        {{if card.discount}}<strong>{{card.discount}}</strong>{{/if}}
+        {{if card.featured && card.original}}<del data-fit>{{card.original}}</del>{{/if}}
+        <b data-fit>{{card.current}}</b>
+      </div>
+    </article>
+    {{/each}}
+    {{each layout.cells cell}}
+    <div class="cell {{cell.divider ? 'divider' : ''}}" style="left:{{cell.x}}px;top:{{cell.y}}px;width:{{cell.w}}px;height:{{cell.h}}px">
+      {{if cell.rank}}<strong class="number">{{cell.rank}}</strong>{{/if}}
+      <div class="copy" style="width:{{cell.textWidth}}px">
+        {{each cell.lines line}}<b data-fit>{{line}}</b>{{/each}}
+        {{if !layout.annual}}
+        <div class="meta">
+          <span data-fit style="color:{{cell.color}}">{{cell.primary}}{{if layout.live}} 在线{{/if}}</span>
+          <span data-fit style="color:{{cell.secondaryColor || '#bdd2da'}}">{{cell.secondary}}</span>
+        </div>
+        {{/if}}
+      </div>
+      <div class="amount" style="width:{{cell.cost}}px">
+        <b data-fit>{{cell.current}}</b>
+        {{if cell.discount}}<strong>{{cell.discount}}</strong>{{/if}}
+      </div>
+    </div>
+    {{/each}}
+    <footer><b>steam-plugin</b>{{layout.footer}}</footer>
+  </main>
+</body>
+</html>

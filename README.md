@@ -83,7 +83,7 @@ pnpm install --filter=steam-plugin
 
 ## 功能
 
-[玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
+[玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [排行榜](#charts) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
 
 <details>
 <summary>查看完整帮助图（#steam帮助）</summary>
@@ -96,7 +96,7 @@ pnpm install --filter=steam-plugin
 
 示例中的「阿橘」是 QQ 群名片，「Mikan」是同一位玩家的 Steam 昵称。玩家名片以 Steam 昵称为主，库存、群友查询和个人动态以 QQ 群名片为主，没有群名片时使用 QQ 昵称。两个名字相同或只能获取一个时只显示一次。直接查询未绑定的好友码或 SteamID 时只展示 Steam 资料。
 
-> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
+> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、排行榜、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
 > 两种模板都可用时，Puppeteer 截图失败或超时会自动改用 Canvas 生成本次图片。两次尝试共用 30 秒，之后的请求仍按原设置渲染。
 
 <a name="profile"></a>
@@ -200,6 +200,21 @@ pnpm install --filter=steam-plugin
 | 搜索结果 | 游戏详情 |
 | --- | --- |
 | ![艾尔登法环搜索结果，包含两款游戏和三款 DLC](./docs/previews/store-search.jpg) | ![艾尔登法环的特惠、评测、截图及发行信息](./docs/previews/store-detail.jpg) |
+
+<a name="charts"></a>
+
+### 排行榜
+
+| 指令 | 展示内容 |
+| --- | --- |
+| `#steam热玩排行`、`#steam每日热玩排行` | 当前在线人数与峰值，或当日峰值与排名变化 |
+| `#steam热销排行`、`#steam上周热销排行` | 本周或上周的排名变化和已结算的连榜周数 |
+| `#steam热门新品排行`、`#steam新品排行 2026-11` | 最近三个有数据的月份，或指定月份的新品、评测和发行日期 |
+| `#steam年度排行`、`#steam年度畅销排行 2025` | 默认查询年度热玩。可选畅销、新品、热玩、VR、Deck、控制器、试用版或 DLC |
+
+热玩和热销榜的第一名居中。年度榜按铂金、黄金、白银、青铜分组，同档不分先后。未指定年份时优先查当年，该分类尚无数据时回退到上一年。指定年月时只查对应时段。
+
+`#steam设置隐藏99` 将每张图的展示上限设为 99 款。多月新品榜在各月间分配名额，年度榜优先展示高奖级。价格按当前配置的商店地区显示，历史榜单也使用查询时的价格。
 
 <a name="group"></a>
 

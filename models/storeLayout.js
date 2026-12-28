@@ -1,5 +1,5 @@
 // 两个渲染器共用断行和区块位置，图片到达后可以直接落在预留区域。
-function wrap (value, limit, maxLines) {
+export function wrap (value, limit, maxLines) {
   const lines = []
   let line = ''
   let used = 0

@@ -296,7 +296,7 @@ export const helpList = [
       {
         app: 'charts',
         title: '#steam热门新品排行',
-        desc: '查看steam每月热门新品排行'
+        desc: '最近三期新品，可在末尾加 2026-11'
       },
       {
         app: 'charts',
@@ -311,12 +311,12 @@ export const helpList = [
       {
         app: 'charts',
         title: '#steam年度畅销排行',
-        desc: '查看steam年度畅销排行,可指定年份'
+        desc: '查询年度分档，可在末尾加年份'
       },
       {
         app: 'charts',
         title: '#steam年度新品排行',
-        desc: '热玩|vr|抢先体验|deck|控制器'
+        desc: '可换成热玩、VR、Deck、控制器、试用版或 DLC'
       }
     ]
   },

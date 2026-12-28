@@ -48,7 +48,7 @@ export async function GetWeeklyTopSellers (startDate) {
       country_code: Config.other.countryCode
     },
     data_request: {
-      include_basic_info: true
+      include_assets: true
     }
   }
   return utils.request.get('IStoreTopSellersService/GetWeeklyTopSellers/v1', {

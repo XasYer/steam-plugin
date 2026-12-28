@@ -1,17 +1,19 @@
 import { utils } from '#models'
 import { Config } from '#components'
 
-/**
- * GetBestOfYearPages
- * @returns {Promise<{
- *   name: string,
- *   url_path: string,
- *   banner_url: string[]
- * }[]>}
- */
-export async function GetBestOfYearPages () {
-  return utils.request.get('ISteamChartsService/GetBestOfYearPages/v1')
-    .then(res => res.response.pages)
+// 这两个接口接收 UTC 秒时间戳。未公布的月份也会返回 HTTP 200 和空 response。
+export async function GetMonthTopAppReleases (rtimeMonth) {
+  const res = await utils.request.get('ISteamChartsService/GetMonthTopAppReleases/v1', {
+    params: { rtime_month: rtimeMonth }
+  })
+  return res.response.top_combined_app_and_dlc_releases || []
+}
+
+export async function GetYearTopAppReleases (rtimeYear) {
+  const res = await utils.request.get('ISteamChartsService/GetYearTopAppReleases/v1', {
+    params: { rtime_year: rtimeYear, include_dlc: true }
+  })
+  return res.response
 }
 
 /**
@@ -43,7 +45,7 @@ export async function GetGamesByConcurrentPlayers () {
       country_code: Config.other.countryCode
     },
     data_request: {
-      include_basic_info: true
+      include_assets: true
     }
   }
   return utils.request.get('ISteamChartsService/GetGamesByConcurrentPlayers/v1', {
@@ -81,7 +83,7 @@ export async function GetMostPlayedGames () {
       country_code: Config.other.countryCode
     },
     data_request: {
-      include_basic_info: true
+      include_assets: true
     }
   }
   return utils.request.get('ISteamChartsService/GetMostPlayedGames/v1', {
@@ -89,20 +91,4 @@ export async function GetMostPlayedGames () {
       input_json: JSON.stringify(input)
     }
   }).then(res => res.response)
-}
-
-/**
- * 获取steam最热新品 (按月统计)
- * @returns {Promise<{
- *   name: string,
- *   start_of_month: number,
- *   url_path: string,
- *   item_ids: {
- *     appid: number,
- *   }[]
- * }[]>}
- */
-export async function GetTopReleasesPages () {
-  return utils.request.get('ISteamChartsService/GetTopReleasesPages/v1')
-    .then(res => res.response.pages)
 }

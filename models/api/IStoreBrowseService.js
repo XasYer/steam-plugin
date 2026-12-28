@@ -30,6 +30,7 @@ import { Config } from '#components'
  *   apply_user_filters: boolean,
  *   include_links: boolean,
  * }} options
+ * @param {string} [countryCode] 商店地区，默认使用插件配置
  * @returns {Promise<{
  *   [appid: string | number] : {
  *     item_type: number,
@@ -180,7 +181,7 @@ import { Config } from '#components'
  *   }
  * }>}
  */
-export async function GetItems (appids, options = {}) {
+export async function GetItems (appids, options = {}, countryCode = Config.other.countryCode) {
   if (!Array.isArray(appids)) appids = [appids]
   if (!appids.length) return {}
   const result = {}
@@ -195,10 +196,10 @@ export async function GetItems (appids, options = {}) {
           return appid
         }
       }),
-      country_code: Config.other.countryCode,
+      country_code: countryCode,
       context: {
         language: 'schinese',
-        country_code: Config.other.countryCode
+        country_code: countryCode
       },
       data_request: options
     }

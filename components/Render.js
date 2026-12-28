@@ -3,6 +3,7 @@ import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
 import { storeLayout } from '../models/storeLayout.js'
+import { chartsLayout } from '../models/chartsLayout.js'
 import { displayLimit, gridColumns, gridRows } from '../models/gridColumns.js'
 import { join } from 'path'
 import { logger, puppeteer } from '#lib'
@@ -81,7 +82,10 @@ async function renderTemplate (path, params, options, signal, deadline) {
     },
     ...params
   }
-  if (path === 'store/index') {
+  if (path === 'charts/index') {
+    data.layout = chartsLayout(params, Config.other.renderScale, Config.other.countryCode)
+    draw = images => canvas.charts.render(data.layout, images)
+  } else if (path === 'store/index') {
     data.layout = storeLayout(params, Config.other.renderScale)
     draw = images => canvas.store.render(data.layout, images)
   } else if (path === 'group/index') {

@@ -88,6 +88,7 @@ export function steamMark (ctx, x, y, foreground, background, size = 38) {
 }
 
 const paths = {
+  crown: 'M3 7l4.5 4L12 4l4.5 7L21 7l-2.5 10h-13zM6 20h12',
   monitor: 'M2 4h20v13H2zM8 21h8M12 17v4',
   language: 'M2 5h12m-6-3v3M4 8c1 4 4 7 8 8M12 5c-1 5-4 10-10 12m10 4 5-12 5 12m-8-4h6',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5.4 5.4',

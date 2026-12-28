@@ -32,7 +32,7 @@ export async function Query () {
       }
     },
     data_request: {
-      include_basic_info: true
+      include_assets: true
     },
     overrideCountryCode: Config.other.countryCode
   }
