@@ -1,6 +1,5 @@
-import { App, Config, Render } from '#components'
+import { App, Render } from '#components'
 import { api, utils } from '#models'
-import axios from 'axios'
 import moment from 'moment'
 
 const appInfo = {
@@ -167,11 +166,7 @@ const rule = {
       // 指定年份 1-11月为上一年，12月为本年
       const year = regRet[2] || getYear()
       // 从年度最佳页面获取announcement_gid
-      const baseURL = api.store.getBaseURL()
-      const yearHtml = await axios.get('charts/bestofyear/bestof' + year, {
-        baseURL,
-        timeout: Config.steam.timeout * 1000
-      }).then(res => res.data)
+      const yearHtml = await utils.request.get('charts/bestofyear/bestof' + year, { target: 'store' })
       const announcementGid = /ANNOUNCEMENT_GID&quot;:&quot;(\d+)/.exec(yearHtml)?.[1]
       if (!announcementGid) {
         return `获取${year}年度最佳游戏失败...`

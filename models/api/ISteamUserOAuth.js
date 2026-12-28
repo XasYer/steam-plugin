@@ -23,18 +23,15 @@ import { utils } from '#models'
  */
 export async function GetUserSummaries (accessToken, steamIds) {
   !Array.isArray(steamIds) && (steamIds = [steamIds])
-  const result = []
-  // 一次只能获取100个用户信息
-  for (const items of _.chunk(steamIds, 100)) {
+  const chunks = _.chunk(steamIds, 100)
+  const batches = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async items => {
     const res = await utils.request.get('ISteamUserOAuth/GetUserSummaries/v2', {
       params: {
         access_token: accessToken,
         steamIds: items.join(',')
       }
     })
-    if (res.players?.length) {
-      result.push(...res.players)
-    }
-  }
-  return result
+    return res.players || []
+  })
+  return batches.flat()
 }

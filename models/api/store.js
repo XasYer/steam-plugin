@@ -1,16 +1,8 @@
 import { utils } from '#models'
-import { Config } from '#components'
 import moment from 'moment'
 
 export function getBaseURL () {
-  const url = 'https://store.steampowered.com'
-  if (Config.steam.commonProxy) {
-    return Config.steam.commonProxy.replace('{{url}}', url)
-  } else if (Config.steam.storeProxy) {
-    return Config.steam.storeProxy?.replace(/\/$/, '')
-  } else {
-    return url
-  }
+  return utils.request.getBaseURL('store')
 }
 
 /**
@@ -106,7 +98,7 @@ export function getBaseURL () {
 */
 export async function appdetails (appid) {
   return utils.request.get('api/appdetails', {
-    baseURL: getBaseURL(),
+    target: 'store',
     params: {
       appids: appid
     }
@@ -120,7 +112,7 @@ export async function appdetails (appid) {
 */
 export async function search (name) {
   return utils.request.get('search/suggest', {
-    baseURL: getBaseURL(),
+    target: 'store',
     params: {
       term: name,
       f: 'games',
@@ -178,7 +170,7 @@ export async function search (name) {
 */
 export async function featuredcategories () {
   return utils.request.get('api/featuredcategories', {
-    baseURL: getBaseURL()
+    target: 'store'
   })
 }
 
@@ -205,7 +197,7 @@ export async function featuredcategories () {
 */
 export async function featured () {
   return utils.request.get('api/featured', {
-    baseURL: getBaseURL()
+    target: 'store'
   }).then(res => res.featured_win || [])
 }
 
@@ -227,7 +219,7 @@ export async function featured () {
 */
 export async function appreviews (appid, count = 30, recent = false) {
   return utils.request.get(`appreviews/${appid}`, {
-    baseURL: getBaseURL(),
+    target: 'store',
     params: {
       filter: recent ? 'recent' : 'all',
       num_per_page: count
@@ -250,7 +242,7 @@ export async function addtowishlist (cookie, appid) {
   data.append('appid', appid)
   data.append('sessionid', sessionid)
   return utils.request.post('api/addtowishlist', {
-    baseURL: getBaseURL(),
+    target: 'store',
     headers: {
       Cookie: cookie,
       'Content-Type': 'application/x-www-form-urlencoded'
@@ -275,7 +267,7 @@ export async function removefromwishlist (cookie, appid) {
     ['appid', appid]
   ])
   return utils.request.post('api/removefromwishlist', {
-    baseURL: getBaseURL(),
+    target: 'store',
     headers: {
       Cookie: cookie,
       'Content-Type': 'application/x-www-form-urlencoded'
@@ -292,7 +284,7 @@ export async function removefromwishlist (cookie, appid) {
  */
 export async function ajaxgetpartnerevent (clanAccountid, announcementGid) {
   return utils.request.get('events/ajaxgetpartnerevent', {
-    baseURL: getBaseURL(),
+    target: 'store',
     params: {
       clan_accountid: clanAccountid,
       announcement_gid: announcementGid,
@@ -318,7 +310,7 @@ export async function AjaxLoadMoreHistory (cookie) {
     ['cursor[currency]', 23]
   ])
   return utils.request.post('account/AjaxLoadMoreHistory/', {
-    baseURL: getBaseURL(),
+    target: 'store',
     headers: {
       Cookie: cookie,
       'Content-Type': 'application/x-www-form-urlencoded'
@@ -335,7 +327,7 @@ export async function AjaxLoadMoreHistory (cookie) {
  */
 export async function remotestorageapp (cookie, appid) {
   return utils.request.get('account/remotestorageapp', {
-    baseURL: getBaseURL(),
+    target: 'store',
     params: {
       appid
     },

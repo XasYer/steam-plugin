@@ -67,11 +67,9 @@ function collectAccounts (subscriptions, groupId) {
 
 export async function groupSnapshot (event, subscriptions, playing, all) {
   const accounts = collectAccounts(subscriptions, event.group_id)
-  const players = []
-  // 同时兼容直接查询和备用接口，限制单次请求的账号数量。
-  for (const ids of _.chunk([...accounts.keys()], 100)) {
-    players.push(...await utils.steam.getUserSummaries(ids))
-  }
+  const chunks = _.chunk([...accounts.keys()], 100)
+  const batches = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), ids => utils.steam.getUserSummaries(ids))
+  const players = batches.flat()
   const now = moment()
   const games = new Map()
   const groups = Object.fromEntries(Object.keys(states).map(key => [key, []]))

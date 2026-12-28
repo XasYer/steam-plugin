@@ -1,5 +1,10 @@
 import _ from 'lodash'
 
+function proxyValue (value) {
+  const text = String(value ?? '').trim()
+  return /^(?:关闭|清空|删除|无|0)$/.test(text) ? '' : text
+}
+
 export const cfgSchema = {
   steam: {
     title: 'API设置',
@@ -17,13 +22,15 @@ export const cfgSchema = {
         key: 'proxy',
         type: 'string',
         def: '',
-        desc: '用于加速访问'
+        input: proxyValue,
+        desc: '用于加速访问，代理和反代均支持逗号分隔多个节点'
       },
       commonProxy: {
         title: '通用反代',
         key: '通用反代',
         type: 'string',
         def: '',
+        input: proxyValue,
         desc: '通用反代 比如填写: https://example.com/{{url}} 则会替换 {{url}} 为实际请求的url'
       },
       apiProxy: {
@@ -31,6 +38,7 @@ export const cfgSchema = {
         key: 'api反代',
         type: 'string',
         def: '',
+        input: proxyValue,
         desc: '替换https://api.steampowered.com为自定义地址'
       },
       storeProxy: {
@@ -38,6 +46,7 @@ export const cfgSchema = {
         key: 'store反代',
         type: 'string',
         def: '',
+        input: proxyValue,
         desc: '替换https://store.steampowered.com为自定义地址'
       },
       communityProxy: {
@@ -45,6 +54,7 @@ export const cfgSchema = {
         key: '社区反代',
         type: 'string',
         def: '',
+        input: proxyValue,
         desc: '替换https://steamcommunity.com/为自定义地址'
       },
       timeout: {

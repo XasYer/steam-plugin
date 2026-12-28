@@ -1,15 +1,7 @@
 import { utils } from '#models'
-import { Config } from '#components'
 
 export function getBaseURL () {
-  const url = 'https://steamcommunity.com/'
-  if (Config.steam.commonProxy) {
-    return Config.steam.commonProxy.replace('{{url}}', url)
-  } else if (Config.steam.communityProxy) {
-    return Config.steam.communityProxy.replace(/\/$/, '')
-  } else {
-    return url
-  }
+  return utils.request.getBaseURL('community')
 }
 
 /**
@@ -43,7 +35,7 @@ export function getBaseURL () {
  */
 export async function miniprofile (friendCode, json = false) {
   return utils.request.get(`miniprofile/${friendCode}${json ? '/json' : ''}`, {
-    baseURL: getBaseURL(),
+    target: 'community',
     params: {
       t: Date.now()
     }

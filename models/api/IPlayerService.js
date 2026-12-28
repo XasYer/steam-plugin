@@ -371,14 +371,16 @@ export async function GetOwnedGames (steamid) {
 */
 export async function GetPlayerLinkDetails (steamids) {
   steamids = Array.isArray(steamids) ? steamids : [steamids]
-  const input = {
-    steamids
-  }
-  return utils.request.get('IPlayerService/GetPlayerLinkDetails/v1', {
-    params: {
-      input_json: JSON.stringify(input)
-    }
-  }).then(res => res.response.accounts)
+  const chunks = []
+  for (let i = 0; i < steamids.length; i += 100) chunks.push(steamids.slice(i, i + 100))
+  const batches = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async items => {
+    const res = await utils.request.get('IPlayerService/GetPlayerLinkDetails/v1', {
+      dedupe: true,
+      params: { input_json: JSON.stringify({ steamids: items }) }
+    })
+    return res.response?.accounts || []
+  })
+  return batches.flat()
 }
 
 /**

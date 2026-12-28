@@ -1,143 +1,103 @@
 import axios from 'axios'
-import { Config } from '#components'
-import { HttpProxyAgent } from 'http-proxy-agent'
-import { HttpsProxyAgent } from 'https-proxy-agent'
-import { logger, redis } from '#lib'
 import moment from 'moment'
+import { Config } from '#components'
+import { logger } from '#lib'
+import { apiKeys, coolKey, countRequest, getApiConcurrency, releaseKey, reserveKey } from './keyPool.js'
+import { createPool, singleFlight } from './pool.js'
+import { baseURLs, coolNode, getProxyAgents, proxies } from './proxy.js'
 
-const redisKey = 'steam-plugin'
-// api请求次数前缀
-const redisApiKey = `${redisKey}:api:`
-// 429的key前缀
-const redis429Key = `${redisKey}:429key:`
-// key使用次数前缀
-const redisUseKey = `${redisKey}:useKey:`
+export { getApiConcurrency }
+export { mapConcurrent, singleFlight } from './pool.js'
+export { getProxyAgents, parseProxyList } from './proxy.js'
 
-/**
- * 通用请求方法
- * @param {string} url
- * @param {import('axios').AxiosRequestConfig} options
- * @returns {Promise<import('axios').AxiosResponse<any>>}
- */
-export default async function request (url, options = {}, retry = { count: 0, keys: Config.steam.apiKey }) {
-  const steamApi = (() => {
-    const url = 'https://api.steampowered.com'
-    if (Config.steam.commonProxy) {
-      return Config.steam.commonProxy.replace('{{url}}', url)
-    } else if (Config.steam.apiProxy) {
-      return Config.steam.apiProxy.replace(/\/$/, '')
-    } else {
-      return url
-    }
-  })()
-  // 最大重试次数
-  const maxRetry = Math.max(Math.ceil(Config.steam.apiKey.length * 1.5), 3)
+const origins = {
+  api: 'https://api.steampowered.com',
+  store: 'https://store.steampowered.com',
+  community: 'https://steamcommunity.com/'
+}
+const schedule = createPool(getApiConcurrency)
 
-  const baseURL = options.baseURL ?? steamApi
-  logger.info(`开始请求api: ${url}`)
+export function getBaseURL (target) {
+  return baseURLs(origins[target], target + 'Proxy')[0]
+}
 
-  const now = moment().format('YYYY-MM-DD')
-  incr(`${redisApiKey}${now}:${url}`)
-
+// 在最底层限制实际 HTTP 请求，分片、定时任务和 DLC 可以共享额度，嵌套调用也不会互相等待。
+export default async function request (url, options = {}) {
+  const { target = 'api', method = 'GET', params = {}, ...config } = options
+  const bases = config.baseURL ? [config.baseURL] : baseURLs(origins[target], target + 'Proxy')
+  const nodes = proxies()
+  const needKey = target === 'api' && !config.baseURL && !/^(?:[a-z]+:)?\/\//i.test(url) &&
+    !params.access_token && !Object.hasOwn(params, 'key')
+  const keys = needKey ? apiKeys() : []
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+  const timeout = Math.max(1, Number(Config.steam.timeout) || 5) * 1000
   const start = Date.now()
-  let key = ''
-  let keys = []
-  const needKeyFlag = baseURL === steamApi && !options.params?.access_token
-  if (needKeyFlag) {
-    let { retKeys, retKey } = await getKey(retry.keys)
-    key = retKey
-    keys = retKeys
-  }
-  return await axios.request({
-    url,
-    baseURL,
-    httpAgent: Config.steam.proxy ? new HttpProxyAgent(Config.steam.proxy) : undefined,
-    httpsAgent: Config.steam.proxy ? new HttpsProxyAgent(Config.steam.proxy) : undefined,
-    ...options,
-    params: {
-      key: key || undefined,
-      l: 'schinese',
-      cc: Config.other.countryCode,
-      language: 'schinese',
-      ...options.params
-    },
-    timeout: Config.steam.timeout * 1000
-  }).then(res => {
-    logger.info(`请求api成功: ${url}, 耗时: ${Date.now() - start}ms`)
-    // 缓存使用的key
-    if (key) { incr(`${redisUseKey}${now}:${key}`, 7) }
-    return res.data
-  }).catch(err => {
-    if (err.status === 429 && keys.length > 1 && key && retry.count < maxRetry) {
-      // 十分钟内不使用相同的key
-      redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 })
-      retry.count++
-      retry.keys = keys.filter(k => k !== key)
-      logger.error(`请求api失败: ${url}, 状态码: ${err.status}, 更换apiKey开始重试第${retry.count}次`)
-      return request(url, options, retry)
-    }
-    throw err
-  })
-}
+  const budget = Math.min(2147483647, Math.ceil(timeout * 3))
+  const deadline = start + budget
+  const timer = AbortSignal.timeout(budget)
+  const signal = options.signal ? AbortSignal.any([options.signal, timer]) : timer
+  let base = 0
+  let node = 0
+  let lastError
 
-/**
- * get 请求方法
- * @param {string} url
- * @param {import('axios').AxiosRequestConfig} options
- * @returns {Promise<import('axios').AxiosResponse<any>>}
- */
-export async function get (url, options = {}) {
-  return await request(url, {
-    ...options,
-    method: 'GET'
-  })
-}
-
-/**
- * post 请求方法
- * @param {string} url
- * @param {import('axios').AxiosRequestConfig} options
- * @returns {Promise<import('axios').AxiosResponse<any>>}
- */
-export async function post (url, options = {}) {
-  return await request(url, {
-    ...options,
-    method: 'POST'
-  })
-}
-
-async function getKey (keys = Config.steam.apiKey) {
-  const retKeys = []
-  const now = moment().format('YYYY-MM-DD')
-  if (keys.length > 1) {
-    for (const key of keys) {
-      if (!await redis.exists(`${redis429Key}${key}`)) {
-        retKeys.push(key)
+  // 每次重试重新排队并归还上一轮的并发名额，最多首发一次、重试八次。
+  for (let attempt = 0; attempt < 9; attempt++) {
+    if (lastError && Date.now() >= deadline) break
+    const result = await schedule(async () => {
+      const day = moment().format('YYYY-MM-DD')
+      const key = await reserveKey(keys, day)
+      let success = false
+      try {
+        signal.throwIfAborted()
+        const remaining = deadline - Date.now()
+        if (remaining <= 0) throw lastError || new Error('Steam 请求排队超时')
+        countRequest(`steam-plugin:api:${day}:${url.split('?')[0]}`)
+        const res = await axios.request({
+          ...getProxyAgents(nodes[node] || ''),
+          ...config,
+          signal,
+          method,
+          url,
+          baseURL: bases[base],
+          params: { key, l: 'schinese', cc: Config.other.countryCode, language: 'schinese', ...params },
+          timeout: Math.min(remaining, timeout)
+        })
+        success = true
+        logger.info(`请求api成功: ${url.split('?')[0]}, 耗时: ${Date.now() - start}ms`)
+        return { data: res.data }
+      } catch (error) {
+        if (signal.aborted || axios.isCancel(error)) throw error
+        const status = error.response?.status ?? error.status
+        const altBase = base + 1 < bases.length
+        const altProxy = node + 1 < nodes.length
+        if (status === 429 && key && (keys.length > 1 || !retryable || (!altBase && !altProxy))) {
+          coolKey(key)
+          if (retryable && keys.length > 1) return { error }
+          throw error
+        }
+        if (!retryable || (status && status !== 429 && status < 500)) throw error
+        if (altBase) coolNode(bases[base++])
+        else if (altProxy) coolNode(nodes[node++])
+        else throw error
+        return { error }
+      } finally {
+        releaseKey(key, day, success)
       }
-    }
-    if (retKeys.length === 0) {
-      retKeys.push(keys[0])
-    }
-  } else {
-    retKeys.push(...keys)
+    }, signal)
+    if (!result.error) return result.data
+    lastError = result.error
   }
-
-  if (retKeys.length <= 1) {
-    return { retKeys, retKey: retKeys[0] }
-  }
-
-  const keyNowUses = retKeys.map(k => `${redisUseKey}${now}:${k}`)
-  const keyUses = await redis.mGet(keyNowUses)
-  const count = Math.min(...keyUses.map(i => i || 0))
-  const keyIndex = Math.max(0, keyUses.findIndex(k => Number(k || 0) === count))
-  const key = retKeys[keyIndex]
-  return { retKeys, retKey: key }
+  throw lastError
 }
 
-function incr (key, day = 3) {
-  redis.incr(key).then((i) => {
-    if (i == 1 && day > 0) {
-      redis.expire(key, 60 * 60 * 24 * day).catch(() => {})
-    }
-  }).catch(() => {})
+export function get (url, options = {}) {
+  const { dedupe, ...config } = options
+  const run = () => request(url, { ...config, method: 'GET' })
+  // 仅共享明确指定的公开查询，带认证或取消信号的请求保持独立。
+  if (!dedupe || config.signal || config.headers || config.params?.access_token) return run()
+  return singleFlight(JSON.stringify(['get', url, Config.other.countryCode, config]), run)
+}
+
+export function post (url, options = {}) {
+  return request(url, { ...options, method: 'POST' })
 }
