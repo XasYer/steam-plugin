@@ -73,6 +73,14 @@ git clone --depth=1 https://gitee.com/xiaoye12123/steam-plugin.git ./plugins/kar
 pnpm install --filter=steam-plugin
 ```
 
+## DLC 扩展
+
+项目默认不安装任何 DLC。机器人主人可以发送 `#steam安装DLC HTTPS仓库地址 [目录名]` 安装可信的 Git 仓库，发送 `#steam更新DLC 目录名` 更新并重载。也可以将扩展放到 `steam-plugin/dlc/<目录名>/index.js`，发送 `#steam加载DLC 目录名`。
+
+使用 `#steamDLC列表` 查看状态，`#steamDLC详情 目录名` 查看依赖和耗时。支持热重载、停用、卸载，也可通过 `#steam设置` 或锅巴面板调整配置。
+
+开发者可以使用声明式指令或沿用内置模块的 `App` 写法，也可以单独注册定时任务和事件。两种写法都支持在 `cfg` 中设置指令权限和优先级。安装步骤、配置说明和示例见 [DLC 扩展指南](./dlc/README.md)。本地安装的 DLC 及其生成的配置文件均由 Git 忽略。
+
 ## 功能
 
 [玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)

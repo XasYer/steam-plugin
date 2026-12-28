@@ -18,10 +18,12 @@ export default class App {
     id,
     name,
     dsc,
+    cfg = {},
     event = 'message',
     priority = Number(Config.other.priority) || 5
   }, rule) {
     this.id = id
+    this.cfg = cfg
     this.name = name
     this.dsc = dsc || name
     this.event = event
@@ -32,6 +34,15 @@ export default class App {
 
   static getReg (text = '') {
     return new RegExp(`^#${Config.other.requireHashTag ? '' : '?'}steam\\s*${text}$`, 'i')
+  }
+
+  static hasPermission (e, permission = 'all') {
+    if (permission === 'all' || e.isMaster) return true
+    if (permission === 'master' || !(e.group_id || e.isGroup)) return false
+    const role = e.member?.role || e.sender?.role
+    const owner = e.member?.is_owner === true || role === 'owner'
+    const admin = e.member?.is_admin === true || role === 'admin'
+    return permission === 'owner' ? owner : permission === 'admin' && (owner || admin)
   }
 
   static reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
@@ -52,27 +63,14 @@ export default class App {
     }
   }
 
-  rule (name, reg, fnc, cfg = {
-    // 是否仅私聊触发
-    private: false,
-    // 是否发送触发提示
-    tips: false,
-    // 本地指令可以显式关闭 Steam API Key 检查
-    apiKey: true,
-    // 是否需要appid
-    appid: false,
-    // 是否需要steamId
-    steamId: false,
-    // 是否需要accessToken
-    accessToken: false
-  }) {
+  rule (name, reg, fnc, cfg = {}, title, desc) {
     if (!name) return false
     if (lodash.isPlainObject(name)) {
       lodash.forEach(name, (p, k) => {
-        this.rule(k, p.reg, p.fnc, p.cfg)
+        this.rule(k, p.reg, p.fnc, p.cfg, p.title, p.desc)
       })
     } else {
-      this.apps.push({ name, reg, fnc, cfg })
+      this.apps.push({ name, reg, fnc, cfg, title, desc })
     }
   }
 
@@ -91,18 +89,25 @@ export default class App {
       }
     }
 
+    // 注册扩展时检查已有指令，无需提前实例化框架的 plugin。
+    cls.definition = this
+    cls.commandPatterns = this.apps.map(item => item.reg)
     for (const { name, reg, fnc, cfg } of this.apps) {
-      rule.push({
-        reg,
-        fnc: name,
-        ...cfg
-      })
+      // 框架会在分发前处理 permission，改由下方在检查 DLC 开关后判断。
+      const { permission, ...options } = cfg
+      rule.push({ ...options, reg, fnc: name })
       cls.prototype[name] = async (e) => {
+        if (cfg.enabled && !cfg.enabled()) return false
+        if (!App.hasPermission(e, permission)) {
+          const role = { master: '机器人主人', owner: '群主', admin: '群管理员' }[permission]
+          await App.reply(e, '暂无权限，需要' + role + '权限')
+          return true
+        }
         if (cfg.apiKey !== false && !Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
           await App.reply(e, '没有配置apiKey不能调用Steam Web API哦\n先到https://steamcommunity.com/dev/apikey 申请一下apiKey\n然后使用 #steam添加apiKey + 申请到的apiKey\n之后再使用吧', { at: false })
           return true
         }
-        const key = `${name}:${e.user_id}`
+        const key = `${this.id}:${name}:${e.user_id}`
         if (throttle[key]) {
           await App.reply(e, Config.tips.repeatTips, { recallMsg: 5, at: true })
           return true

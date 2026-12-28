@@ -7,3 +7,8 @@ config/config
 data
 data.db
 temp
+
+# 本地 DLC 和自动生成的配置
+/dlc/*
+!/dlc/README.md
+/config/config/dlc_*.yaml

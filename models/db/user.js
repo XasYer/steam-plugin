@@ -89,10 +89,10 @@ export async function set (userId, steamId, isBind = true) {
         steamId
       }
     })
-    transaction.commit()
+    await transaction.commit()
     return res
   } catch (error) {
-    transaction.rollback()
+    await transaction.rollback()
     throw error
   }
 }

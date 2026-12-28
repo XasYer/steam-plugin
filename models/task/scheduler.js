@@ -27,14 +27,23 @@ export function createTask (name, getTime, run) {
     }
   }
 
-  function startTimer () {
-    const time = getTime(Config.push)
-    if (cancel && time === scheduledTime) return
+  function stopTimer () {
     cancel?.()
     cancel = undefined
-    if (!time || Number(time) === 0) return
+    scheduledTime = undefined
+  }
+
+  function startTimer (config = Config.push, strict = false) {
+    const time = getTime(config)
+    if (cancel && time === scheduledTime) return
+    stopTimer()
+    if (time === false || (!strict && !time)) return
     try {
+      if (strict && !((typeof time === 'string' && time.trim()) || Number.isFinite(time))) {
+        throw new Error('任务时间必须为分钟数或 cron 表达式')
+      }
       const minutes = Number(time)
+      if (minutes === 0) return
       if (!Number.isNaN(minutes)) {
         const delay = minutes * 60000
         if (delay < 1 || delay > 2147483647) throw new Error('间隔超出定时器范围')
@@ -47,9 +56,10 @@ export function createTask (name, getTime, run) {
       }
       scheduledTime = time
     } catch (error) {
+      if (strict) throw new Error(name + ' 定时设置无效，' + error.message)
       logger.error(`${name}定时设置无效 (${time})`, error.message)
     }
   }
 
-  return { startTimer, callback }
+  return { startTimer, stopTimer, callback }
 }

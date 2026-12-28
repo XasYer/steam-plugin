@@ -15,6 +15,10 @@ const rule = {
 
       const token = await utils.steam.getAccessToken(e.user_id)
       _.forEach(helpUtil.helpList, (group) => {
+        if (group.enabled && !group.enabled()) return
+        const list = group.list.filter(item => helpUtil.available(item) && App.hasPermission(e, item.permission))
+        if (!list.length) return
+        group = { ...group, list }
         switch (group.auth) {
           case 'master':
             if (!e.isMaster) {

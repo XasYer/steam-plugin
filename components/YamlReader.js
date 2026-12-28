@@ -54,16 +54,36 @@ export default class YamlReader {
   /** 初始化或升级用户配置。注释和顺序以新版为准，即使键名没有变化也要同步。 */
   static syncConfig (defaultPath, filePath) {
     const template = fs.readFileSync(defaultPath, 'utf8')
+    return this.syncTemplate(template, filePath, defaultPath)
+  }
+
+  // 扩展的模板由设置声明生成，与主配置共用注释、旧值及删除项的合并规则。
+  static syncTemplate (template, filePath, defaultPath = filePath, { wholeFields = false, keepUnknown = false } = {}) {
     const doc = parseConfig(template, defaultPath)
     if (!doc.contents) throw new Error(`默认配置文件 ${defaultPath} 为空`)
     if (!fs.existsSync(filePath)) {
-      fs.copyFileSync(defaultPath, filePath)
+      if (defaultPath === filePath) fs.writeFileSync(filePath, template, { flag: 'wx' })
+      else fs.copyFileSync(defaultPath, filePath)
       return
     }
     const source = fs.readFileSync(filePath, 'utf8')
     if (source === template) return
     const current = parseConfig(source, filePath)
-    mergeValues(doc, doc.contents, current.toJS())
+    const values = current.toJS()
+    // DLC 的对象和数组是一个整体，内部字段由扩展管理。
+    if (wholeFields) {
+      for (const { key } of doc.contents.items) {
+        if (values && Object.hasOwn(values, key.value)) doc.set(key.value, doc.createNode(values[key.value]))
+      }
+      // 新版首次启动通过前，旧版独有字段仍保留在本地 YAML 中。
+      if (keepUnknown) {
+        for (const [key, value] of Object.entries(values || {})) {
+          if (!doc.has(key)) doc.set(key, doc.createNode(value))
+        }
+      }
+    } else {
+      mergeValues(doc, doc.contents, values)
+    }
     const result = stringify(doc, source)
     if (result === source) return
     // 按运行时的解析方式验证最终文本，允许 1.0 和 1 这样的等价写法。

@@ -14,6 +14,7 @@ const interval = cfg => (cfg.enable || cfg.stateChange) && cfg.time
 const task = createTask('游玩和状态推送', interval, check)
 export const callback = task.callback
 let recheckTimer
+let stopped = false
 
 function needsRecheck (cfg) {
   const time = interval(cfg)
@@ -22,14 +23,21 @@ function needsRecheck (cfg) {
 }
 
 export function startTimer () {
+  stopped = false
   task.startTimer()
   if (!needsRecheck(Config.push)) clearTimeout(recheckTimer)
+}
+
+export function stopTimer () {
+  stopped = true
+  task.stopTimer()
+  clearTimeout(recheckTimer)
 }
 
 // 所有待确认用户共用一次复查，和定时、手动轮询共用执行锁。
 function scheduleRecheck (ids, sampledAt) {
   clearTimeout(recheckTimer)
-  if (!ids.size || !needsRecheck(Config.push)) return
+  if (stopped || !ids.size || !needsRecheck(Config.push)) return
   // 发图耗时较长时，等本轮释放执行锁后再复查。
   const delay = Math.max(0, sampledAt + 60000 - Date.now())
   recheckTimer = setTimeout(() => callback({ recheck: ids }), delay)

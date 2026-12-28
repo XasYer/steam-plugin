@@ -16,24 +16,31 @@ export function supportGuoba () {
       icon: 'mdi:steam'
     },
     configInfo: {
-      schemas: setting.getGuobasChemas(),
+      get schemas () {
+        return setting.getGuobasChemas()
+      },
       getConfigData () {
-        const data = {}
-        for (const file of Config.files) {
-          const name = file.replace('.yaml', '')
-          data[name] = Config.getDefOrConfig(name)
-        }
-        return data
+        return Config.getConfigGroups(true)
       },
       setConfigData (data, { Result }) {
-        const config = Config.getCfg()
-
+        const config = Config.getConfigGroups()
+        const updates = []
         for (const key in data) {
-          const split = key.split('.')
-          if (lodash.isEqual(config[split[1]], data[key])) continue
-          Config.modify(split[0], split[1], data[key])
+          const [name, field] = key.split('.')
+          const group = setting.cfgSchema[name]
+          if (!Object.hasOwn(config, name) || !group?.cfg || !Object.hasOwn(group.cfg, field)) continue
+          if (group.dlc && group.cfg[field].sensitive && data[key] === '••••••••') continue
+          const value = group.dlc ? setting.parseDlcValue(group.cfg[field], data[key]) : data[key]
+          if (value === undefined) return Result.error(`请检查「${group.cfg[field].key}」的设置值`)
+          if (!lodash.isEqual(config[name][field], value)) updates.push([name, field, value])
         }
-        return Result.ok({}, '𝑪𝒊𝒂𝒍𝒍𝒐～(∠・ω< )⌒★')
+        const pending = updates.map(args => Config.modify(...args))
+        const success = () => Result.ok({}, '𝑪𝒊𝒂𝒍𝒍𝒐～(∠・ω< )⌒★')
+        if (!updates.some(([name, key]) => setting.cfgSchema[name].dlc && key === 'enabled')) return success()
+        return Promise.all(pending).then(results => {
+          const error = results.find(item => item instanceof Error)
+          return error ? Result.error('设置失败，' + error.message) : success()
+        })
       }
     }
   }

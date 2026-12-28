@@ -5,12 +5,22 @@ import * as userInventory from './userInventory.js'
 import * as userWishlist from './userWishlist.js'
 import { Config } from '#components'
 
+const timers = [play, familyInventory, userInventory, userWishlist, priceChange]
+let active = false
+
 export function startTask () {
-  play.startTimer()
-  familyInventory.startTimer()
-  userInventory.startTimer()
-  userWishlist.startTimer()
-  priceChange.startTimer()
+  if (active) return
+  active = true
+  refreshTask()
+}
+
+export function refreshTask () {
+  if (active) timers.forEach(task => task.startTimer())
+}
+
+export function stopTask () {
+  active = false
+  timers.forEach(task => task.stopTimer())
 }
 
 export async function runNow () {

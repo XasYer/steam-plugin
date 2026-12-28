@@ -1,11 +1,6 @@
 import { App, Config, Render } from '#components'
-import lodash from 'lodash'
 import { setting } from '#models'
-
-const keys = lodash.chain(setting.getCfgSchemaMap())
-  .map(i => i.key)
-  .sortBy(str => -str.length)
-  .value()
+import { redis } from '#lib'
 
 const appInfo = {
   id: 'setting',
@@ -14,7 +9,7 @@ const appInfo = {
 
 const rule = {
   setting: {
-    reg: App.getReg(`设置\\s*(${keys.join('|')})?[\\s+]*(.*)`),
+    reg: App.getReg('设置\\s*(.*)'),
     fnc: async e => {
       if (!e.isMaster) {
         return '只有主人才可以设置哦~'
@@ -25,36 +20,28 @@ const rule = {
         return true
       }
 
-      if (regRet[1]) {
+      // 扩展晚于内置指令注册。按最长名称匹配，设置名按字面量处理。
+      const text = regRet[1].trim()
+      const keys = Object.keys(cfgSchemaMap).sort((a, b) => b.length - a.length)
+      const key = keys.find(k => text.toLowerCase().startsWith(k.toLowerCase()))
+      if (key) {
         // 设置模式
-        let val = regRet[2] || ''
+        let val = text.slice(key.length).replace(/^[\s+]+/, '')
 
         // 避免旧版子项被当作游玩推送总开关。
-        if (regRet[1] === '推送' && /^模式/.test(val.trim())) {
+        if (key === '推送' && /^模式/.test(val.trim())) {
           return '推送已统一为图片，使用 #steam设置图片1 选择 Puppeteer，#steam设置图片2 选择 Canvas'
         }
 
-        if (/apiKey/i.test(regRet[1])) {
+        if (key === 'apiKey') {
           e.msg = e.msg.replace('设置', '添加')
           return false
         }
 
-        const toggleKeys = [
-          '随机Bot',
-          '推送api'
-        ]
-        const key = (() => {
-          for (const i of toggleKeys) {
-            if (new RegExp(i, 'i').test(regRet[1])) {
-              return i
-            }
-          }
-          return regRet[1]
-        })()
-
         if (key == '全部') {
           val = !/关闭/.test(val)
           for (const i of keys) {
+            if (setting.cfgSchema[cfgSchemaMap[i].fileName].dlc) continue
             if (typeof cfgSchemaMap[i].def == 'boolean') {
               if (cfgSchemaMap[i].key == '全部') {
                 await redis.set('steam-plugin:set-all', val ? 1 : 0)
@@ -65,8 +52,13 @@ const rule = {
           }
         } else {
           const cfgSchema = cfgSchemaMap[key]
-          if (cfgSchema.type !== 'array') {
-            if (cfgSchema.input) {
+          const dlc = setting.cfgSchema[cfgSchema.fileName].dlc
+          if (dlc || cfgSchema.type !== 'array') {
+            if (dlc) {
+              if (cfgSchema.sensitive) return '敏感项请在本地 YAML 或锅巴面板中设置'
+              val = setting.parseDlcValue(cfgSchema, val)
+              if (val === undefined) return `请检查「${key}」的设置值，${cfgSchema.desc || cfgSchema.type}`
+            } else if (cfgSchema.input) {
               val = cfgSchema.input(val)
             } else if (cfgSchema.type === 'number') {
               val = val * 1 || cfgSchema.def
@@ -75,18 +67,19 @@ const rule = {
             } else if (cfgSchema.type === 'string') {
               val = val.trim() || cfgSchema.def
             }
-            Config.modify(cfgSchema.fileName, cfgSchema.cfgKey, val)
+            const error = await Config.modify(cfgSchema.fileName, cfgSchema.cfgKey, val)
+            if (error instanceof Error) return '设置失败，' + error.message
           }
         }
       }
 
       const schema = setting.cfgSchema
-      const cfg = Config.getCfg()
-      cfg.setAll = (await redis.get('steam-plugin:set-all')) == 1
+      const groups = Config.getConfigGroups()
+      groups.setAll = { setAll: (await redis.get('steam-plugin:set-all')) == 1 }
 
       return await Render.render('setting/index', {
         schema,
-        cfg
+        groups
       }, { e, scale: 1.4 })
     }
   },

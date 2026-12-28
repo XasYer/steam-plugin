@@ -5,7 +5,7 @@ import { pushTimedGames } from './gameUpdates.js'
 
 const redisKey = 'steam-plugin:user-wishlist-time:'
 
-export const { startTimer, callback } = createTask('愿望单推送', cfg => cfg.userWishlistChange && cfg.userWishlistTime, check)
+export const { startTimer, stopTimer, callback } = createTask('愿望单推送', cfg => cfg.userWishlistChange && cfg.userWishlistTime, check)
 
 async function check () {
   const subscriptions = await db.push.getAll({ wishlist: true })

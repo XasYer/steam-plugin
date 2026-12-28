@@ -3,7 +3,9 @@ import { db, utils, task, api } from '#models'
 import _ from 'lodash'
 import { groupSnapshot } from '../models/group.js'
 
-task.startTask()
+// 由内置应用或 DLC 加载器启动，单独导入模块时不运行推送。
+export const enable = () => task.startTask()
+export const disable = () => task.stopTask()
 
 const appInfo = {
   id: 'push',

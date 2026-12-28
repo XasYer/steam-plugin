@@ -1,0 +1,632 @@
+# DLC 扩展指南
+
+项目默认只提供这份指南。如需试用，请将[问候助手示例](#问候助手示例)复制到本地，发送 `#steam加载DLC greeting`。
+
+[安装和移除](#安装和移除) · [管理指令](#管理指令) · [版本和依赖](#版本和依赖) · [数据库和 Redis](#数据库和-redis) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
+
+每个 DLC 安装在 `steam-plugin/dlc/` 下的独立子目录，入口为 `index.js`。目录名可以包含小写英文字母、数字、下划线和短横线，首字符须为字母或数字。入口可以通过相对路径导入同目录下的其他文件。
+
+主插件在 [components/dlc/](../components/dlc/) 中实现加载、运行和更新，在 [apps/dlc.js](../apps/dlc.js) 中定义管理指令。安装扩展时只需使用项目根目录下的 `dlc/`。
+
+## 安装和移除
+
+**请先检查来源和代码。** 安装和更新可能立即执行仓库中的代码。DLC 在机器人进程内运行，能访问该进程的文件、网络和凭据。
+
+- **从 Git 安装**　机器人主人发送 `#steam安装DLC https://github.com/作者/仓库.git greeting`。请替换为真实的 HTTPS 克隆地址。仓库根目录需要有 `index.js`。安装成功后自动加载。
+- **手动安装**　将入口文件放到 `dlc/greeting/index.js`，发送 `#steam加载DLC greeting` 或重启机器人。不要多套一层目录。
+- **查看与设置**　打开 `#steam帮助` 查看对应分组。主人可使用 `#steam设置` 或锅巴面板调整选项。即使开关关闭，加载时仍会导入入口文件。
+- **彻底移除**　先发送 `#steam卸载DLC greeting`，再将目录移出 `dlc/`。保留原配置和目录名，装回时就能沿用设置。
+
+修改扩展代码后可以用 `#steam重载DLC greeting` 应用变更。通过设置指令和锅巴修改配置后直接生效。手动编辑 YAML 的热更新沿用主插件的 `watchFile` 设置。
+
+Git 只跟踪 `dlc/README.md`，忽略此目录下的其他文件和自动生成的 `config/config/dlc_<目录名>.yaml`。迁移机器人时请单独备份本地 DLC 和配置。
+
+开发时可以选用下面的声明式写法，或复用内置模块的[原生 App 写法](#原生-app-写法)。两种方式共用配置、帮助、权限与生命周期。
+
+## 管理指令
+
+以下指令仅机器人主人可用，无需 Steam API Key。参数推荐使用目录名，也可使用已加载扩展的名称。
+
+| 指令 | 作用 |
+| --- | --- |
+| `#steamDLC列表` | 扫描本地目录，显示已启用、已停用、等待依赖、未加载和加载失败等状态 |
+| `#steamDLC详情 greeting` | 查看版本、作者、简介、仓库、最低版本、依赖状态、指令和任务数量、耗时及失败次数 |
+| `#steam安装DLC HTTPS仓库地址 [目录名]` | 从可信 Git 仓库安装并加载，方括号内的参数可以省略 |
+| `#steam更新DLC greeting` | 从该 DLC 的 Git 远程仓库拉取新提交并重载 |
+| `#steam更新DLC 全部` | 按已知依赖顺序更新本地 DLC，先更新依赖再更新使用它的扩展，汇总每项结果，也可用 `#steam更新全部DLC` |
+| `#steam加载DLC greeting` | 首次安装或卸载后，从本地目录加载 |
+| `#steam启用DLC greeting` | 打开总开关，启动失败会将开关恢复为关闭 |
+| `#steam停用DLC greeting` | 关闭总开关，保留设置入口 |
+| `#steam重载DLC greeting` | 读取新版代码、更新配置和指令。启动失败时尝试恢复原来的代码和 YAML |
+| `#steam卸载DLC greeting` | 移除本次运行中的规则、帮助、设置入口、任务和监听，保留文件与数据 |
+| `#steamDLC日志 greeting` | 主人私聊查看最近 10 条独立日志 |
+
+### Git 安装与更新
+
+- 机器人运行环境需能执行 `git`。只接收 HTTPS 克隆地址，请勿在消息中附带账号、密码或令牌。不会自动安装 npm 依赖。
+- 省略目录名时取仓库名，去掉末尾的 `.git`，转为小写并将点替换为短横线。例如 `My.Tools.git` 会安装到 `dlc/my-tools/`。同名目录已存在时不会覆盖。
+- 更新使用 DLC 自身独立 Git 仓库的 `origin` 和当前分支的远程同名分支。声明中的 `repository` 只供展示。手动复制的目录没有独立仓库时会跳过，可手动替换文件再发送 `#steam重载DLC greeting`。
+- 更新仅允许快进。检测到本地改动、未跟踪文件或分支分叉时会停止更新该项。已是最新版本时不会重启。已卸载的扩展仅更新磁盘文件。
+- 停用或等待依赖时，更新不会强制启动扩展。首次启动成功前，旧版独有的字段会保留在原 YAML 中，设置页只显示新版声明的字段。回退所需的分支和提交号保存在该仓库的 `.git/steam-dlc-pending.json`，不会另存配置内容。
+- 如果新版入口无效、依赖检查或启动失败，会尝试回退到原提交并恢复原配置。连续更新了多个尚未启动的版本时，首次启用失败会尝试回到这轮更新前的版本，并保持关闭。若本地有改动或分支、提交已变化，请先检查仓库。已提交的数据库迁移和扩展自行执行的外部操作无法自动撤销。
+
+代码更新由管理指令触发。卸载后若目录仍在，重启时会再次扫描该目录。需要长期停用可关闭开关，彻底移除可在卸载后将目录移出 `dlc/`。下次以原目录名安装时，可以继续使用原来的配置和数据库。
+
+支持按插件串行操作的 TRSS 会单独替换 DLC 指令，保留内置应用和其他插件。宿主不支持或同步失败时，通过管理应用转发新增指令，扩展内部按优先级排序，跨插件优先级需要重启后生效。支持 `node:module.registerHooks` 的 Node.js 会一起刷新扩展目录内的相对导入。较早的 Node.js 修改了被导入的子模块后可能仍需重启。外部依赖更新后也请重启。
+
+### 版本和依赖
+
+将以下字段放在声明式入口的顶层。原生写法也可以使用同名具名导出。字段均可省略。
+
+```js
+export default {
+  name: '问候扩展', // 帮助分组和开关名称。
+  version: '1.2.0', // 使用一到三段数字，未声明时为 0.0.0。
+  author: '示例作者', // 显示在详情中。
+  description: '根据本地设置生成问候', // 用一句话说明用途。
+  repository: 'https://example.com/greeting', // 替换为实际仓库地址。
+  minPluginVersion: '1.13.3', // 所需的 Steam 主插件最低版本。
+  dependencies: { greeting: '0.0.0' }, // 依赖的目录名与最低版本。
+  timeout: 10000, // 每个生命周期函数的等待上限，单位为毫秒。
+  init ({ logger }) {
+    logger.info('初始化完成') // 日志自动带上当前扩展的目录名。
+  }
+}
+```
+
+- 只检查是否存在时可写 `dependencies: ['greeting']`。加载器会先加载本地依赖，检查最低版本和循环依赖。不会自动下载依赖。缺少依赖时请先安装对应 DLC，再加载目标扩展。
+- 依赖被停用或卸载时，使用它的 DLC 暂停运行，保留各自开关。重载下游扩展不会重新加载手动卸载的依赖。用 `#steam加载DLC 目录名` 恢复依赖后，原先开启的 DLC 会自动恢复。重载时也会检查新版本能否满足现有依赖方的要求。
+- 入口导入最长等待 10 秒。生命周期函数默认各等待 10 秒，可将 `timeout` 设为 1～120000。超时后会清理受管理的资源并继续加载其他扩展。长操作应响应 `ctx.signal`。同步死循环、顶层副作用以及已经提交的数据库操作无法通过超时或重载回滚。
+- `ctx.logger` 支持 `debug`、`info`、`warn` 和 `error`，每个扩展在内存保留最近 50 条日志。详情按处理函数汇总调用次数、失败次数、平均耗时和最高耗时，最多列出 20 项。日志和统计在重载成功后重新累计。
+
+## 问候助手示例
+
+创建 `dlc/greeting/index.js`，写入下面的代码并加载。
+
+```js
+export default {
+  name: '问候助手', // 扩展名，也是 #steam设置问候助手关闭 中的开关名。
+  // 自定义设置会随扩展自动注册到设置页和锅巴面板。
+  settings: {
+    // greeting 是 YAML 字段名，指令通过 config.greeting 读取它。
+    greeting: {
+      key: '问候语', // 主人使用 #steam设置问候语早上好 修改此项。
+      def: '你好', // 默认值为字符串，首次生成配置时写入。
+      desc: '问候时使用的文字' // 设置说明，也会写入 YAML 注释。
+    }
+  },
+  // 每个数组元素对应一条指令。
+  commands: [
+    {
+      name: '问候', // 帮助页显示的主指令名称，省略 # 和 steam。
+      aliases: ['打招呼'], // 可选的别名数组，共用主指令的 run 函数。
+      args: '昵称', // 帮助页的参数提示，允许在指令后用空格追加昵称。
+      desc: '向指定的人打招呼', // 帮助页中的指令说明。
+      // 这里的规则在加载指令时读取，不会写入配置文件。
+      cfg: {
+        apiKey: false, // 本地问候无需配置 Steam API Key。
+        steamPrefix: false // 只接受短指令，是否需要 # 由全局 requireHashTag 决定。
+      },
+      // e 是消息事件，第二个参数中取出指令参数 args 和当前配置 config。
+      run (e, { args, config }) {
+        // 优先使用指定昵称，否则读取发送人昵称，最终由主插件回复返回的文字。
+        return `${config.greeting}，${args || e.sender?.nickname || '朋友'}！`
+      }
+    }
+  ]
+}
+```
+
+- 发送 `#问候 小叶` 或 `#打招呼 小叶` 可以收到「你好，小叶！」。
+- 主人发送 `#steam设置问候语早上好` 修改内容。下次执行指令时会使用新值。
+- 主人发送 `#steam设置问候助手关闭` 停用整个扩展，发送 `#steam设置问候助手开启` 恢复。主插件的「全部设置」不会切换扩展。
+- 这个例子的配置文件是 `config/config/dlc_greeting.yaml`。
+
+## 配置文件如何生成
+
+机器人启动时扫描 `dlc/<目录名>/index.js`。扩展声明和指令通过校验后，加载器自动添加 `enabled` 总开关，再根据 `settings` 生成 `config/config/dlc_<目录名>.yaml`。扩展无需在 `config/default_config/` 下额外维护模板。
+
+首次加载[问候助手](#问候助手示例)时，会创建 `config/config/dlc_greeting.yaml`。
+
+```yaml
+# 问候助手 · 启用该 DLC 的指令、帮助、任务和事件
+enabled: true
+# 问候语 · 问候时使用的文字
+greeting: 你好
+```
+
+- `greeting` 来自 `settings` 的字段名，初始值取自 `def`，注释由 `key` 和可选的 `desc` 组成。主人发送 `#steam设置问候语早上好` 后，文件中会保存 `greeting: 早上好`。
+- 加载或重载时按最新声明更新字段顺序和注释。保留同名字段的旧值，新增字段使用默认值，删除已移除或未声明的字段。改字段名会被视为删除旧项并新增一项。
+- 通过设置指令或锅巴修改后立即生效。手动修改 YAML 需要开启 `watchFile` 才能热更新，否则重启后生效。
+- `commands[].cfg` 中的 `steamPrefix`、`group` 等规则只在加载代码时读取。修改这些规则后请重载对应 DLC。
+
+## 扩展声明
+
+| 字段 | 含义 |
+| --- | --- |
+| `name` | 扩展名称，兼作总开关指令名。系统自动提供 `config.enabled`，默认开启 |
+| `settings` | 可选配置。字段名以英文字母开头，后续可使用字母、数字和下划线。各扩展的字段名彼此独立 |
+| `commands` | 可选的指令数组。每条指令需要 `name`、`run`，建议填写 `desc` 供帮助页显示 |
+| `commands[].name` | 主指令名称，显示在帮助页 |
+| `commands[].aliases` | 可选的别名数组，和主指令共用参数、前缀及处理函数 |
+| `commands[].args` | 可选，填写一个字符串或一组参数名。声明类型决定帮助页的提示和 `ctx.args` 的类型 |
+| `commands[].reg` | 可选的自定义正则，直接匹配消息，捕获结果从 `ctx.match` 读取 |
+| `commands[].title` | 自定义帮助标题，设为 `false` 可隐藏此条指令 |
+| `tasks`、`events` | 定时任务与事件列表，支持无指令的后台扩展 |
+| `cfg`、`commands[].cfg` | 支持 `permission`、`priority`，沿用主插件的 `apiKey`、`group`、`private`、`tips`、`steamId`、`appid`、`accessToken` 检查。默认要求已配置 Steam API Key，纯本地功能可设 `apiKey: false` |
+
+### 指令和别名
+
+在指令中填写 `name: '问候'` 和 `aliases: ['打招呼']`，就可以使用 `#问候` 或 `#打招呼`。帮助页只展示主指令 `#问候 昵称`。没有别名时可以省略 `aliases`。
+
+主指令和别名都按字面匹配，检查重名时忽略大小写。扩展最外层的 `name` 用于设置和帮助分组，与指令名称相互独立。
+
+### 指令参数
+
+只需要一段文字时，使用 `args: '昵称'`。发送 `#问候 小叶 同学`，`ctx.args` 就是字符串 `'小叶 同学'`，其中的空格会保留。省略 `args` 声明时，指令不接受附加文字。
+
+需要分别读取多个值时，按顺序把参数名写进数组。可以把下面的指令对象加入扩展的 `commands` 数组。
+
+```js
+{
+  name: '约玩', // 主指令。
+  aliases: ['约游戏'], // 别名使用相同的参数顺序。
+  args: ['时间', '游戏名'], // 帮助页显示「#约玩 时间 游戏名」。
+  desc: '生成一条游戏邀请', // 帮助页说明。
+  cfg: {
+    apiKey: false // 只拼接文字，无需访问 Steam。
+  },
+  run (e, { args }) {
+    const [time, game] = args // 按声明顺序读取两个字符串。
+    if (!time || !game) return '用法示例 #约玩 20:00 Left 4 Dead 2' // 自行检查必填项。
+    return `${time} 一起玩《${game}》吧！` // 由主插件回复。
+  }
+}
+```
+
+| 消息 | `ctx.args` |
+| --- | --- |
+| `#约玩 20:00 Left 4 Dead 2` | `['20:00', 'Left 4 Dead 2']` |
+| `#约游戏 “周五 晚上” 双人成行` | `['周五 晚上', '双人成行']` |
+| `#约玩 20:00` | `['20:00']` |
+| `#约玩` | `[]` |
+
+数组模式按空白分隔参数，最后一项接收剩余整段文字。前面的参数含空格时，可用英文双引号、英文单引号或中文双引号包起来。参数值保持字符串类型，缺少的项不补位。没有输入时，字符串模式返回 `''`，数组模式返回 `[]`。
+
+两种模式都可以通过 `ctx.rawArgs` 获取去掉首尾空白的整段参数，保留输入中的引号和内部空格。
+
+### 指令前缀
+
+在每条指令的 `cfg` 中设置 `steamPrefix`，同一条指令的别名沿用该选项。指令名和别名直接写文字，省略 `#` 和 `steam`，不含空白。
+
+主插件的 `config/config/other.yaml` 中，`requireHashTag` 控制短指令、带 Steam 前缀的指令和别名是否必须带 `#`。默认值为 `false`，修改后重启生效。帮助页统一展示带 `#` 的写法。
+
+| `cfg.steamPrefix` | `requireHashTag: true` | `requireHashTag: false` 额外支持 |
+| --- | --- | --- |
+| `true` | `#steam问候 小叶` | `steam问候 小叶` |
+| `false` | `#问候 小叶` | `问候 小叶` |
+| 省略 | `#问候 小叶`、`#steam问候 小叶` | `问候 小叶`、`steam问候 小叶` |
+
+`steamPrefix` 只影响对应的 DLC 指令。修改设置仍使用主插件的 `#steam设置` 指令。
+
+扩展名称、设置指令名需要避免与其他设置重名。加载器优先保留内置指令，再依次加载扩展。指令冲突、配置冲突、入口抛错或声明无效时跳过该扩展，并在日志里指出原因。
+
+### 自定义正则
+
+需要直接识别社区链接、紧贴指令的数字或多个捕获组时，给指令填写 `reg`。以下对象可以放入 `commands` 数组。
+
+```js
+{
+  name: '社区链接识别', // 用作帮助标题，不参与正则匹配。
+  reg: /steamcommunity\.com\/app\/(\d+)/i, // 第一个捕获组为 AppID。
+  desc: '从 Steam 社区链接提取 AppID', // 显示在帮助页。
+  cfg: {
+    apiKey: false, // 只解析链接，不请求 Steam。
+    permission: 'all', // 允许所有人触发。
+    priority: 20 // 数字越小越早匹配。
+  },
+  run (e, { match }) {
+    return 'AppID ' + match[1] // 例如 https://steamcommunity.com/app/730 中的 730。
+  }
+}
+```
+
+`reg` 直接匹配整条消息 `e.msg`，不会追加 `#`、`steam` 或参数规则。别名写进正则，不能同时声明 `aliases`。`ctx.match` 保留完整匹配、各个捕获组和命名分组。`rawArgs` 取第一组并去掉首尾空白，`args` 仍可用于拆分这一组。加载器去掉 `g` 和 `y` 标志，避免连续消息互相影响。需要保留主插件前缀规则时可用 `App.getReg('...')`。
+
+### 权限和优先级
+
+扩展顶层的 `cfg` 提供指令默认值，单条指令的 `cfg` 可以覆盖同名字段。设置 `cfg.permission` 后，主插件会在查 Steam 绑定、请求接口和调用处理函数前检查权限，帮助页也只显示当前用户能使用的指令。
+
+| `permission` | 可以使用的人 |
+| --- | --- |
+| `'all'` | 所有人，默认值 |
+| `'admin'` | 群管理员、群主、机器人主人 |
+| `'owner'` | 群主、机器人主人 |
+| `'master'` | 机器人主人 |
+
+私聊中只有机器人主人能使用 `admin` 和 `owner` 指令。要限制为群消息，另加 `group: true`。权限检查只适用于指令，事件和定时任务由开发者决定处理范围。
+
+`cfg.priority` 接受有限数字，越小越先执行，可以用 `0`。未指定时沿用原生应用的 `priority` 或主插件的指令优先级。相同优先级的指令按声明顺序匹配。处理函数返回 `false` 时，框架继续尝试其他规则。应避免同名指令和完全相同的正则。不同正则也可能匹配同一条消息，例如商店链接已由内置游戏详情处理，编写自定义匹配时请留意优先级。
+
+### 原生 App 写法
+
+已有 `apps/` 模块可以沿用 `new App(appInfo, rule).create()`，保留原来的 `reg`、`fnc` 和 `cfg`。下面是一个完整的 `dlc/number/index.js`。
+
+```js
+import { App } from '#components' // 复用 Steam 插件的指令封装。
+
+const appInfo = {
+  id: 'number', // 应用标识，配置文件仍按 DLC 目录名命名。
+  name: '数字工具', // 默认用作帮助分组和设置开关名。
+  cfg: {
+    apiKey: false, // 该应用默认无需 Steam API Key。
+    permission: 'admin', // 默认只允许管理员及更高权限。
+    priority: 15 // 应用内指令的默认优先级。
+  }
+}
+
+const rule = {
+  readNumber: {
+    reg: App.getReg('读数字\\s*(\\d+)'), // 接受 #steam读数字42。
+    title: '#steam读数字 数字', // 替代内部方法名，显示在帮助页。
+    desc: '显示输入的数字', // 帮助说明。
+    cfg: { permission: 'all', priority: 10 }, // 这条指令向所有人开放。
+    fnc (e, { match, config }) {
+      return config.label + match[1] // 原有参数和 DLC 上下文可以一起使用。
+    }
+  }
+}
+
+export const settings = {
+  label: { key: '数字前缀', def: '数字为' } // 生成 dlc_number.yaml 中的 label 字段。
+}
+
+export const app = new App(appInfo, rule).create() // 导出主插件生成的应用类。
+```
+
+每个入口选择 `commands` 或 `app` 其中一种。原生写法可按上例用具名导出声明 `settings`、`cfg`、`tasks`、`events` 和生命周期函数，也可将这些选项放在默认导出的对象中。需要另起开关名时可以导出 `name`。未显式指定时，若应用名与已有设置同名，会自动在应用名前加 `DLC`。迁移时请调整相对导入路径，移除原有重复指令，把模块顶层的任务启动逻辑移到 `enable` 中。
+
+### 定时任务和事件
+
+没有指令的 DLC 也可以单独运行。以下入口统计群成员减少事件，定时输出汇总。
+
+```js
+let count = 0 // 只记录本次启用期间收到的事件数。
+
+export default {
+  name: '群事件计数', // 自动生成独立开关。
+  settings: {
+    interval: {
+      key: '事件汇总间隔', // 通过 #steam设置事件汇总间隔10 修改。
+      def: 5, // 单位为分钟。
+      min: 0, // 设置为 0 暂停汇总，继续接收事件。
+      integer: true // 该示例只接受整数分钟。
+    }
+  },
+  enable () {
+    count = 0 // 每次重新启用时清零。
+  },
+  events: [
+    {
+      event: 'notice.group.decrease', // 框架提供的 Bot 事件名。
+      run (e, ctx) {
+        if (e.group_id) count++ // 只统计带群号的事件。
+      }
+    }
+  ],
+  tasks: [
+    {
+      name: '输出事件汇总', // 在同一 DLC 内唯一，用于日志。
+      cron: config => config.interval, // 配置变化时自动重新计算间隔。
+      run ({ id, signal }) {
+        if (signal.aborted) return // 停用后不再输出结果。
+        console.log(id, '本次收到的退群事件数', count)
+        count = 0 // 开始下一轮计数。
+      }
+    }
+  ]
+}
+```
+
+- `cron` 可以填正数分钟、cron 表达式（如 `'0 */5 * * * *'`），或同步读取配置并返回其中一种值的函数。返回 `0` 或 `false` 可暂停该任务。无效的时间或 cron 表达式会导致启动失败，并清理已注册的任务和监听。上一次执行未结束时跳过本次触发。
+- `events` 使用宿主的 `Bot.on` 订阅，通过 `Bot.off` 或 `Bot.removeListener` 解绑。实际事件名以宿主为准。若宿主缺少订阅或解绑能力，声明事件的 DLC 会记录错误并跳过加载。事件处理函数需要发消息时请自行调用框架接口。
+- 开关关闭后会停止调度、移除监听，并丢弃仍在执行的指令返回值和自动错误回复。重新启用也不会补发。扩展自行调用 `e.reply` 或其他发送接口前，请检查 `ctx.signal.aborted`。
+
+### 生命周期
+
+以下函数均可省略，支持 `async`。可以只提供启动钩子，不声明指令、任务或事件。
+
+| 函数 | 调用时机 |
+| --- | --- |
+| `init(ctx)` | 加载后首次启用时执行一次。启动时已关闭的 DLC 会等到开启才初始化 |
+| `enable(ctx)` | 每次启用时执行。完成后开始接收指令、事件和定时任务 |
+| `onConfigChange(ctx, oldConfig)` | 启用期间有效配置发生变化时执行。`ctx.config` 是新值，第二个参数是旧值。开关切换由 `enable` 和 `disable` 处理 |
+| `disable(ctx)` | 停用时先取消调度、解绑事件并中止本次 `signal`，再调用此函数清理自行创建的资源 |
+| `destroy(ctx)` | 已初始化的 DLC 在卸载时执行。首次启动中途出错或 `init` 超时时也会在 `disable` 后调用，请兼容资源尚未全部创建的情况。宿主卸载通知依赖其 `addCleanup` 支持 |
+
+生命周期、任务和事件共用 `ctx.id`、`ctx.config`、`ctx.signal`、`ctx.api`、`ctx.db`、`ctx.utils`、`ctx.Render`。`id` 是目录名。每次启用都会生成新的 `signal`，长期保存的回调应在 `enable` 中重新绑定。开关关闭时仍须导入入口以获取声明，请勿在模块顶层启动定时器或订阅事件。
+
+### 设置类型
+
+`key` 是 `#steam设置` 后面的名称，`def` 是默认值。类型由默认值推断。还可提供 `title` 作为显示标题，`desc` 作为设置说明。
+
+```js
+// 将下列配置声明放在扩展的导出对象中。
+settings: {
+  // 数字项，运行时读取 config.count。
+  count: {
+    key: '问候次数', // 设置指令中的名称。
+    def: 1, // 默认问候一次。
+    min: 1, // 允许的最小值，包含 1。
+    max: 5, // 允许的最大值，包含 5。
+    integer: true // 拒绝小数。
+  },
+  // 布尔项，运行时读取 config.nickname。
+  nickname: {
+    key: '问候昵称', // 使用 #steam设置问候昵称开启 或关闭。
+    def: true // 默认开启。
+  },
+  // 字符串项，运行时读取 config.greeting。
+  greeting: {
+    key: '问候语', // 设置时在名称后附加新文字。
+    def: '你好' // 默认使用的问候语。
+  }
+}
+```
+
+布尔值使用「开启」和「关闭」。数字可指定上下限，`integer: true` 表示仅允许整数。字符串会出现在设置页，请勿用来保存密钥。
+
+### 复杂配置和敏感字段
+
+```js
+// 将以下字段放入 settings。
+settings: {
+  groups: { key: '问候群号', def: [] }, // 数组，群号建议使用字符串。
+  style: { key: '问候样式', def: { size: 20 } }, // 对象，升级时整体保留用户填写的内容。
+  mode: { key: '问候模式', def: '简短', options: ['简短', '完整'] }, // 字符串枚举。
+  level: { key: '问候级别', def: 1, options: [1, 2, 4] }, // 数字枚举。
+  token: { key: '问候凭据', def: '', sensitive: true } // 敏感字符串，默认值必须为空。
+}
+```
+
+- 数组与对象可以在 YAML 中直接编写，聊天指令和锅巴面板使用 JSON。例如 `#steam设置问候群号["123","456"]` 或 `#steam设置问候样式{"size":28}`。设置页仅展示数量或配置状态。
+- 枚举默认值必须包含在 `options` 中，所有选项的类型应一致。`#steam设置问候模式完整` 会生效，列表外的值会被拒绝。
+- 敏感项只允许通过本地 YAML 或锅巴写入。面板使用掩码，未修改掩码时保留旧值，清空输入可删除原值。`ctx.config` 提供真实内容，YAML 仍为明文。不要在聊天、模板或日志中直接输出凭据。
+
+### 指令运行
+
+`run(e, ctx)` 支持同步或异步函数。返回文字、图片消息或消息数组会由主插件回复。自行调用 `e.reply` 后返回 `true` 可避免重复回复。仅限主人使用的指令可声明 `cfg: { permission: 'master' }`。
+
+- `e` 为机器人消息事件，包含用户、群、机器人等信息。
+- `ctx.args` 为字符串或字符串数组，`ctx.rawArgs` 为未拆分的参数文本，`ctx.config` 为当前扩展的配置。
+- `ctx.api`、`ctx.db`、`ctx.utils` 和 `ctx.Render` 分别提供现有的 Steam 接口、数据库方法、工具和渲染器。
+- `ctx.uid`、`ctx.nums` 与主插件一致。声明相应的 `cfg` 后还可使用 `ctx.steamId`、`ctx.appid` 等参数。
+
+建议把网络和数据库操作放在指令、任务或事件的处理函数中，避免入口加载时发送消息、启动长任务或等待外部接口。
+
+### 在指令外读取配置
+
+在独立模块或定时任务中，可以通过 `Config.getDlcConfig('greeting')` 获取问候助手的当前配置。参数是 `dlc/` 下的目录名，省略 `dlc_` 和 `.yaml`。在 `run` 调用的辅助函数中，也可以直接传入本次指令的 `ctx.config`。
+
+例如，在 `dlc/greeting/settings.js` 中定义一个函数。
+
+```js
+import { Config } from '#components' // 使用主插件提供的配置管理器。
+
+export function getGreeting () {
+  const config = Config.getDlcConfig('greeting') // 调用时读取，使用与 ctx.config 相同的校验和默认值。
+  return config?.enabled ? config.greeting : '' // 未加载或已关闭时不发送问候。
+}
+```
+
+其他文件可通过 `import { getGreeting } from './settings.js'` 导入并调用。DLC 注册前查询会返回 `undefined`，因此要在函数执行时读取，避免在模块顶层缓存结果。关闭 DLC 后仍能读取配置，独立任务应自行检查 `enabled`。
+
+设置指令或锅巴保存后，下次调用就能读到新值。手动修改 YAML 时，热更新取决于主插件的 `watchFile` 设置。
+
+## 数据库和 Redis
+
+`ctx.db` 保留主插件已有的 `user`、`push` 等接口，另提供扩展专用的 `define`、`table`、`DataTypes` 和 `migrate`。下面的代码可以放入入口对象。
+
+```js
+async init ({ db }) {
+  // define 只定义 Sequelize 模型，表名自动包含 DLC 标识。
+  const Note = db.define('notes', {
+    text: { type: db.DataTypes.TEXT, allowNull: false } // 一条记录的正文。
+  })
+
+  // 从版本 1 开始，每个版本只执行一次。
+  await db.migrate(1, async ({ transaction }) => {
+    await Note.sync({ transaction }) // 在当前事务中建表。
+  })
+
+  // 增量修改必须传入同一个 transaction，以便失败时整体回滚。
+  await db.migrate(2, async ({ query, table, DataTypes, transaction }) => {
+    await query.addColumn(table('notes'), 'pinned', {
+      type: DataTypes.BOOLEAN, defaultValue: false // 为历史记录提供默认值。
+    }, { transaction })
+  })
+}
+```
+
+每个 DLC 按目录名独立记录版本。迁移版本从 1 连续递增，保留历史步骤，已完成的版本会跳过。表结构升级后，请同步更新模型字段。重载旧版代码不会撤销已成功提交的迁移。
+
+```js
+// 在指令、任务或事件中使用 ctx.redis，键会自动加上 steam-plugin:dlc:<目录名>: 前缀。
+await ctx.redis.set('count', '1') // 写入当前扩展的数据。
+await ctx.redis.expire('count', 3600) // 一小时后过期。
+const count = await ctx.redis.get('count') // 读取同一条记录。
+await ctx.redis.del('count') // 只删除本扩展的这一个键。
+```
+
+`ctx.redis` 还提供 `exists`、`ttl`、`setEx`、`incr`、`incrBy`、`decr`、`hGet`、`hSet`、`hDel`、`hGetAll`。其他 Redis 接口可配合 `ctx.redis.key('count')` 获取带前缀的完整键。数据隔离依靠命名约定，DLC 仍在机器人进程内运行。
+
+## 渲染图片
+
+### 自动定位本地模板
+
+在扩展内使用 `ctx.render('card', data)`，加载器会在当前扩展的 `resources/` 下寻找 `card.html` 和 `card.canvas.js`。两种模板同时存在时沿用 `#steam设置图片1` 或 `#steam设置图片2`，只有一种时直接使用已有模板。嵌套目录可以写成 `ctx.render('report/card', data)`。
+
+```js
+// 放入 commands 数组，复用问候助手的 greeting 设置。
+{
+  name: '问候卡片', // 发送 #问候卡片 小叶。
+  args: '昵称', // 接收一段文字。
+  cfg: { apiKey: false }, // 本地出图无需 API Key。
+  run (e, ctx) {
+    return ctx.render('card', { text: ctx.config.greeting + '，' + (ctx.args || '朋友') })
+  }
+}
+```
+
+HTML 模板可以使用 `{{dlcResPath}}` 引用本地资源，`{{pluResPath}}` 仍指向主插件的资源目录。下面是 `resources/card.html`。
+
+```html
+<main id="container" style="width:360px;padding:24px;background:#17283d;color:white">
+  <h1>{{text}}</h1>
+</main>
+```
+
+Canvas 模板导出 `render(data, ctx)` 或默认函数。可直接返回图片消息，也可返回图片 Buffer。下面是 `resources/card.canvas.js`。
+
+```js
+import { createCanvas } from '@napi-rs/canvas' // 复用主插件的 Canvas 依赖。
+
+export function render ({ text }) {
+  const canvas = createCanvas(408, 112) // 画布大小。
+  const pen = canvas.getContext('2d') // 获取绘图上下文。
+  pen.fillStyle = '#17283d' // 背景颜色。
+  pen.fillRect(0, 0, canvas.width, canvas.height) // 填满画布。
+  pen.fillStyle = '#ffffff' // 文字颜色。
+  pen.font = 'bold 28px sans-serif' // 使用系统字体。
+  pen.fillText(text, 24, 66, 360) // 限制文字宽度。
+  return canvas.toBuffer('image/png') // 加载器自动转换为图片消息。
+}
+```
+
+### 复用内置模板
+
+把下面的对象加入[问候助手](#问候助手示例)的 `commands` 数组，与原指令用逗号分隔。重载后发送 `#问候卡 小叶`，机器人会使用当前问候语生成图片。这个例子无需 Steam API Key 或网络图片。
+
+```js
+{
+  name: '问候卡', // 发送 #问候卡 小叶。
+  args: '昵称', // 不填时使用发送人的昵称。
+  desc: '生成一张问候卡', // 帮助页说明。
+  cfg: { apiKey: false }, // 只使用本地数据。
+  run (e, { args, config, Render }) {
+    const nickname = args || e.sender?.nickname || '朋友'
+    // 直接返回渲染结果，主插件会回复图片，无需再调用 e.reply。
+    return Render.render('inventory/index', {
+      data: [{ // 每个对象对应一个分组。
+        title: '今日问候', // 分组标题。
+        games: [{ // 这个模板用 games 表示卡片列表。
+          name: `${config.greeting}，${nickname}！`, // 卡片主标题。
+          detail: '祝你今天也玩得开心。', // 第二行文字。
+          desc: `来自 ${e.sender?.nickname || '朋友'}`, // 第三行文字。
+          noImg: true // 纯文字卡片，跳过封面请求。
+        }]
+      }]
+    })
+  }
+}
+```
+
+`inventory/index` 会按主插件的 `renderType` 设置选择 Puppeteer（1）或 Canvas（2），并沿用自适应列数和最大展示数量。想展示游戏封面，可以去掉 `noImg`，改为填写 `appid: 570` 或 `image` 图片地址。其他模板的数据结构见 [Render.js](../components/Render.js)。
+
+### 自定义 HTML 模板
+
+若需要直接指定 `tplFile`，也可把模板和指令放在同一个 DLC 目录下。自定义 HTML 使用 Puppeteer，即使主插件选用了 Canvas，也需要可用的浏览器渲染器。
+
+在 `dlc/greeting/postcard.html` 中写入模板。截图范围由 `#container` 确定。来自消息的文字用 `{{变量名}}` 输出，让模板引擎自动转义。
+
+```html
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Microsoft YaHei", sans-serif; }
+  #container { width: 480px; padding: 32px; color: #f6fbff; background: linear-gradient(120deg, #14283e, #19586a); }
+  small { color: #93ebdd; letter-spacing: 3px; }
+  h1 { margin: 26px 0 8px; overflow-wrap: anywhere; }
+  p { margin: 0; color: #d3e6f0; }
+</style>
+<main id="container">
+  <small>今日问候</small>
+  <h1>{{greeting}}，{{nickname}}！</h1>
+  <p>祝你今天也玩得开心。</p>
+</main>
+</html>
+```
+
+再创建 `dlc/greeting/postcard.js`，从当前文件定位模板，避免依赖机器人的启动目录。
+
+```js
+import { fileURLToPath } from 'node:url' // 把本地文件 URL 转换为当前系统的路径。
+import { Render } from '#components' // 在独立模块里直接导入主插件渲染器。
+
+const tplFile = fileURLToPath(new URL('./postcard.html', import.meta.url))
+
+export default {
+  name: '明信片', // 发送 #明信片 小叶。
+  args: '昵称', // 可选的收件人。
+  desc: '用自定义模板生成明信片', // 帮助页说明。
+  cfg: { apiKey: false }, // 不请求 Steam。
+  run (e, { args, config }) {
+    return Render.render('dlc/greeting-postcard', {
+      tplFile, // 使用 DLC 目录中的 HTML 文件。
+      greeting: config.greeting, // 对应模板中的 {{greeting}}。
+      nickname: args || e.sender?.nickname || '朋友' // 对应模板中的 {{nickname}}。
+    })
+  }
+}
+```
+
+在 `dlc/greeting/index.js` 顶部添加 `import postcard from './postcard.js'`，再把 `postcard` 放进 `commands` 数组。重载后发送 `#明信片 小叶` 即可查看效果。
+
+## 直接调用主插件函数
+
+DLC 可以直接复用主插件导出的函数，无需模拟发送机器人指令。在 `run(e, ctx)` 中可从 `ctx` 取用常用模块。独立文件可以通过主插件 [package.json](../package.json) 中的导入别名访问同一批模块。
+
+| 模块入口 | 指令内调用 | 用途 |
+| --- | --- | --- |
+| [#models](../models/index.js) | `ctx.utils.formatDuration(95, 'minutes')` | 格式化为 `1小时35分钟` |
+| [#models](../models/index.js) | `await ctx.db.user.getBind(e.user_id)` | 读取发送人当前绑定的 SteamID |
+| [#models](../models/index.js) | `await ctx.api.ISteamUser.GetPlayerSummaries(steamId)` | 请求 Steam 玩家资料，返回玩家数组 |
+| [#components](../components/index.js) | `ctx.Render.render(path, params)` | 渲染图片。也可导入 `Config`、`Version` 等组件 |
+| [#lib](../lib/index.js) | 通过 `import { logger, segment } from '#lib'` 导入 | 使用框架日志和消息段工具 |
+
+### 在指令中调用
+
+把下面的对象加入 `commands`。发送 `#绑定资料` 时，先查询当前绑定，再通过主插件的 Steam 接口读取昵称，并用工具函数转换好友码。
+
+```js
+{
+  name: '绑定资料', // 查询发送人当前绑定的账号。
+  desc: '查看 Steam 昵称和好友码', // 帮助页说明。
+  cfg: { apiKey: true }, // 访问 Steam Web API，使用主插件配置的密钥。
+  async run (e, { db, api, utils }) {
+    const steamId = await db.user.getBind(e.user_id) // 本地数据库查询。
+    if (!steamId) return '请先发送 #steam绑定 好友码'
+    const [player] = await api.ISteamUser.GetPlayerSummaries(steamId) // 取数组中的第一位玩家。
+    if (!player) return '暂时没有查到玩家资料'
+    const code = utils.steam.getFriendCode(steamId) // 在本地转换，保留字符串精度。
+    return `${player.personaname} · 好友码 ${code}`
+  }
+}
+```
+
+### 在独立模块中调用
+
+例如在 `dlc/greeting/format.js` 中直接导入 `#models`，调用工具函数时不需要传入 `e` 或 `ctx`。
+
+```js
+import { utils } from '#models' // 主插件导出的工具集合。
+
+export function formatPlaytime (minutes) {
+  return utils.formatDuration(minutes, 'minutes') || '0分钟' // Steam 游玩时长以分钟计。
+}
+```
+
+在同目录下用 `import { formatPlaytime } from './format.js'` 导入，调用 `formatPlaytime(95)` 就会得到 `1小时35分钟`。
+
+这些别名适用于主插件的包作用域。若 DLC 目录中另有 `package.json`，请在该包中配置相应的导入路径，或从 DLC 入口使用相对路径，例如 `import { utils } from '../../models/index.js'`。独立任务直接调用函数时不会经过指令的 `cfg` 检查，需要自行处理启用状态和权限。

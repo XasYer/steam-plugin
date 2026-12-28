@@ -7,7 +7,7 @@ import { pushTimedGames } from './gameUpdates.js'
 
 const redisKey = 'steam-plugin:family-inventory-time:'
 
-export const { startTimer, callback } = createTask('家庭库存推送', cfg => cfg.familyInventotyAdd && cfg.familyInventotyTime, check)
+export const { startTimer, stopTimer, callback } = createTask('家庭库存推送', cfg => cfg.familyInventotyAdd && cfg.familyInventotyTime, check)
 
 async function check () {
   const subscriptions = await db.familyInventoryPush.getAll()
