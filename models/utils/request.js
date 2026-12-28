@@ -251,6 +251,8 @@ export default async function request (url, options = {}, retry = { count: 0, ke
   const reqOptions = { ...options }
   delete reqOptions.proxyField
   delete reqOptions.defaultBaseURL
+  const method = String(reqOptions.method || 'GET').toUpperCase()
+  const isIdempotent = method === 'GET' || method === 'HEAD' || method === 'OPTIONS'
 
   try {
     const res = await axios.request({
@@ -276,29 +278,32 @@ export default async function request (url, options = {}, retry = { count: 0, ke
     if (status === 429 && key) {
       cooldownUntil.set(key, Date.now() + cooldownMs)
       redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 }).catch(() => {})
-      tried.add(key)
-      if (retry.count < maxRetry && allKeys.some(k => !tried.has(k))) {
-        const nextCount = retry.count + 1
-        logger.error(`请求api失败: ${url}, 状态码: ${status}, 更换apiKey开始重试第${nextCount}次`)
-        return request(url, options, { count: nextCount, keys: allKeys, tried, triedNodes, triedProxies })
+      if (isIdempotent) {
+        tried.add(key)
+        if (retry.count < maxRetry && allKeys.some(k => !tried.has(k))) {
+          const nextCount = retry.count + 1
+          logger.error(`请求api失败: ${url}, 状态码: ${status}, 更换apiKey开始重试第${nextCount}次`)
+          return request(url, options, { count: nextCount, keys: allKeys, tried, triedNodes, triedProxies })
+        }
       }
     }
-    // 网络错误、超时或反代 5xx 时，若配置了多个反代/代理节点则自动冷却故障节点并切换重试。
+    // 仅对幂等请求（GET/HEAD/OPTIONS）自动切换备用反代/代理节点，避免 POST 超时重试导致重复写操作。
+    // 切换节点后重置已尝试的 API Key 集合，防止单 Key/多节点场景下切节点后丢失 key 参数。
     const nodeError = !status || status >= 500 || status === 429
-    if (nodeError && baseCandidates.length > 1) {
+    if (isIdempotent && nodeError && baseCandidates.length > 1) {
       proxyCooldownUntil.set(baseURL, Date.now() + proxyCooldownMs)
       triedNodes.add(baseURL)
       if (baseCandidates.some(node => !triedNodes.has(node))) {
         logger.warn(`反代节点请求失败 (${status || err.code || err.message})，切换备用反代节点重试: ${url}`)
-        return request(url, options, { count: retry.count, keys: allKeys, tried, triedNodes, triedProxies })
+        return request(url, options, { count: retry.count, keys: allKeys, tried: new Set(), triedNodes, triedProxies })
       }
     }
-    if (nodeError && selectedProxy && proxyCandidates.length > 1) {
+    if (isIdempotent && nodeError && selectedProxy && proxyCandidates.length > 1) {
       proxyCooldownUntil.set(selectedProxy, Date.now() + proxyCooldownMs)
       triedProxies.add(selectedProxy)
       if (proxyCandidates.some(node => !triedProxies.has(node))) {
         logger.warn(`代理节点请求失败 (${status || err.code || err.message})，切换备用代理重试: ${url}`)
-        return request(url, options, { count: retry.count, keys: allKeys, tried, triedNodes, triedProxies })
+        return request(url, options, { count: retry.count, keys: allKeys, tried: new Set(), triedNodes, triedProxies })
       }
     }
     throw err

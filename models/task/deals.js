@@ -67,9 +67,11 @@ async function check () {
         if (!readable) continue
         const known = new Set(previous?.ids || [])
         const fresh = games.filter(game => !known.has(game.signature))
-        if (fresh.length && utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) continue
-        if (!fresh.length || await sendMessage(subscription, await deals.renderWishlistDeals('共同愿望单新优惠', { games: fresh, readable, total }))) {
-          fresh.forEach(game => known.add(game.signature))
+        const limit = Math.max(1, Number(Config.other.statsCount) || 10)
+        const batch = fresh.slice(0, limit)
+        if (batch.length && utils.bot.isGroupMuted(subscription.botId, subscription.groupId)) continue
+        if (!batch.length || await sendMessage(subscription, await deals.renderWishlistDeals('共同愿望单新优惠', { games: batch, readable, total }))) {
+          batch.forEach(game => known.add(game.signature))
           const nextIds = readable === total
             ? games.filter(game => known.has(game.signature)).map(game => game.signature)
             : [...known]

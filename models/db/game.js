@@ -33,13 +33,15 @@ export const table = sequelize.define('game', {
   }
 }, {
   freezeTableName: true,
-  indexes: [{ fields: ['appid'] }]
+  indexes: [{ unique: true, name: 'game_appid_unique', fields: ['appid'] }]
 })
 
 await table.sync()
+await sequelize.query('DELETE FROM game WHERE id NOT IN (SELECT MAX(id) FROM game GROUP BY appid)')
+await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS game_appid_unique ON game (appid)')
 
 /**
- * 添加或更新游戏信息（避免并发写入重复 appid）
+ * 添加或更新游戏信息（依赖 appid 唯一索引 + ON CONFLICT 原子 upsert，避免并发插入重复行）
  * @param {GameColumns[]} games
  */
 export async function add (games) {
@@ -50,21 +52,32 @@ export async function add (games) {
       games = [games]
     }
   }
-  const normalized = _.uniqBy(games.map(i => ({ ...i, appid: String(i.appid) })), 'appid')
+  const normalized = _.uniqBy(
+    games.filter(i => i && i.appid != null).map(i => ({
+      appid: String(i.appid),
+      name: String(i.name ?? ''),
+      community: i.community ?? false,
+      header: i.header ?? false
+    })),
+    'appid'
+  )
   if (!normalized.length) return []
-  const existing = await table.findAll({
-    where: { appid: { [Op.in]: normalized.map(i => i.appid) } },
-    attributes: ['appid'],
-    raw: true
-  })
-  const known = new Set(existing.map(i => i.appid))
-  const toInsert = normalized.filter(i => !known.has(i.appid))
-  const toUpdate = normalized.filter(i => known.has(i.appid))
-  const inserted = toInsert.length ? (await table.bulkCreate(toInsert)).map(i => i.dataValues) : []
-  for (const item of toUpdate) {
-    await table.update(item, { where: { appid: item.appid } })
+  const now = new Date().toISOString()
+  for (const chunk of _.chunk(normalized, 100)) {
+    const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')
+    const replacements = chunk.flatMap(item => [item.appid, item.name, item.community, item.header, now, now])
+    await sequelize.query(
+      `INSERT INTO game (appid, name, community, header, createdAt, updatedAt)
+       VALUES ${placeholders}
+       ON CONFLICT(appid) DO UPDATE SET
+         name = excluded.name,
+         community = excluded.community,
+         header = excluded.header,
+         updatedAt = excluded.updatedAt`,
+      { replacements }
+    )
   }
-  return [...inserted, ...toUpdate]
+  return normalized
 }
 
 /**
