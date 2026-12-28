@@ -3,30 +3,21 @@ import moment from 'moment'
 import { api, db, group, utils } from '#models'
 import { Config, Render } from '#components'
 
-export function compareSnapshots (before, after, { days = 7, since = 0 } = {}) {
+export function compareSnapshots (before, after) {
   const beforeList = typeof before === 'string' ? JSON.parse(before) : (before || [])
   const previous = new Map(beforeList.map(game => [String(game.appid), game]))
   const gains = []
   const added = []
-  const maxPeriodMinutes = Math.max(1, Number(days) || 7) * 24 * 60
   for (const game of after) {
     const old = previous.get(String(game.appid))
     const forever = Math.max(0, Number(game.playtime_forever || 0))
-    let delta = 0
-    if (old) {
-      delta = Math.max(0, forever - Number(old.playtime_forever || 0))
-    } else {
+    if (!old) {
+      // 没有基线快照记录的游戏（新购入或从隐藏/私密状态恢复公开）仅记为首次记录，
+      // 不把无法确认归属的历史或近期累计时长计入本期游玩增量。
       added.push(game)
-      // 游戏不在基线快照中时（可能是新购入，也可能是隐藏/私密游戏重新公开），
-      // 绝不把历史累计时长直接算作本期游玩，优先用近两周游玩时长 playtime_2weeks 约束。
-      const recent2Weeks = game.playtime_2weeks != null ? Math.max(0, Number(game.playtime_2weeks) || 0) : null
-      const lastPlayed = Number(game.rtime_last_played || 0)
-      if (recent2Weeks != null) {
-        delta = Math.min(forever, recent2Weeks, maxPeriodMinutes)
-      } else if (days > 14 && since > 0 && lastPlayed >= since) {
-        delta = Math.min(forever, maxPeriodMinutes)
-      }
+      continue
     }
+    const delta = Math.max(0, forever - Number(old.playtime_forever || 0))
     if (delta) gains.push({ appid: String(game.appid), name: game.name, minutes: delta })
   }
   return {
@@ -104,10 +95,7 @@ export async function buildGroupReport (botId, groupId, days, captured) {
     compared++
     if (Math.abs(Number(before.capturedAt) - start.unix()) > 3600) partial++
 
-    const delta = compareSnapshots(before.games, member.games, {
-      days,
-      since: Math.max(start.unix(), Number(before.capturedAt))
-    })
+    const delta = compareSnapshots(before.games, member.games)
     totalMinutes += delta.minutes
     if (delta.minutes) userDeltaEntries.push({ member, minutes: delta.minutes })
 

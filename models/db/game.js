@@ -32,13 +32,18 @@ export const table = sequelize.define('game', {
     defaultValue: false
   }
 }, {
-  freezeTableName: true,
-  indexes: [{ unique: true, name: 'game_appid_unique', fields: ['appid'] }]
+  freezeTableName: true
 })
 
 await table.sync()
-await sequelize.query('DELETE FROM game WHERE id NOT IN (SELECT MAX(id) FROM game GROUP BY appid)')
-await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS game_appid_unique ON game (appid)')
+const [existingIndexes] = await sequelize.query("PRAGMA index_list('game')")
+const hasUniqueAppid = Array.isArray(existingIndexes) && existingIndexes.some(
+  idx => idx.name === 'game_appid_unique' && Number(idx.unique) === 1
+)
+if (!hasUniqueAppid) {
+  await sequelize.query('DELETE FROM game WHERE id NOT IN (SELECT MAX(id) FROM game GROUP BY appid)')
+  await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS game_appid_unique ON game (appid)')
+}
 
 /**
  * 添加或更新游戏信息（依赖 appid 唯一索引 + ON CONFLICT 原子 upsert，避免并发插入重复行）

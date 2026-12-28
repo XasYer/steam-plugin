@@ -166,20 +166,30 @@ async function syncKeyStats (keys, day) {
 
 async function acquireKey (keys, tried, day) {
   const all = uniqueKeys(keys)
-  if (!all.length) return { key: '', total: 0 }
+  if (!all.length) return { key: '', total: 0, allCooling: false, waitSeconds: 0 }
+
+  const nowMs = Date.now()
   if (all.length === 1) {
     const only = all[0]
-    if (tried.has(only)) return { key: '', total: 1 }
-    return { key: only, total: 1 }
+    if (tried.has(only)) return { key: '', total: 1, allCooling: false, waitSeconds: 0 }
+    if (isCooling(only, nowMs)) {
+      const waitSeconds = Math.max(1, Math.ceil(((cooldownUntil.get(only) || nowMs) - nowMs) / 1000))
+      return { key: '', total: 1, allCooling: true, waitSeconds }
+    }
+    return { key: only, total: 1, allCooling: false, waitSeconds: 0 }
   }
 
   await syncKeyStats(all, day)
-  const nowMs = Date.now()
   const untried = all.filter(k => !tried.has(k))
-  if (!untried.length) return { key: '', total: all.length }
+  if (!untried.length) return { key: '', total: all.length, allCooling: false, waitSeconds: 0 }
 
   const healthy = untried.filter(k => !isCooling(k, nowMs))
-  const pool = healthy.length ? healthy : untried
+  if (!healthy.length) {
+    const earliest = Math.min(...untried.map(k => cooldownUntil.get(k) || nowMs))
+    const waitSeconds = Math.max(1, Math.ceil((earliest - nowMs) / 1000))
+    return { key: '', total: all.length, allCooling: true, waitSeconds }
+  }
+  const pool = healthy
 
   // 优先级：当前并发数最少 -> 今日使用量最少 -> 轮询游标分散，杜绝并发同时扎堆单个 Key。
   const start = rrCursor % pool.length
@@ -238,6 +248,11 @@ export default async function request (url, options = {}, retry = { count: 0, ke
   const needKeyFlag = isSteamApi && !options.params?.access_token
   if (needKeyFlag) {
     const picked = await acquireKey(allKeys, tried, now)
+    if (picked.allCooling) {
+      const err = new Error(`Steam API Key 正在限流冷却中（剩余约 ${picked.waitSeconds} 秒），请稍后再试`)
+      err.status = 429
+      throw err
+    }
     key = picked.key
     if (key && picked.total > 1) {
       logger.info(`获取请求的key: ${key.slice(0, 5)}...${key.slice(-5)}`)
@@ -275,12 +290,20 @@ export default async function request (url, options = {}, retry = { count: 0, ke
     return res.data
   } catch (err) {
     const status = err.status ?? err.response?.status
+    const hasAltBase = isIdempotent && baseCandidates.length > 1 && baseCandidates.some(node => node !== baseURL && !triedNodes.has(node))
+    const hasAltProxy = isIdempotent && selectedProxy && proxyCandidates.length > 1 && proxyCandidates.some(node => node !== selectedProxy && !triedProxies.has(node))
+
     if (status === 429 && key) {
-      cooldownUntil.set(key, Date.now() + cooldownMs)
-      redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 }).catch(() => {})
-      if (isIdempotent) {
+      // 多 Key 时立刻冷却当前 Key 并切换其他健康 Key；
+      // 单 Key 且存在未尝试的备用代理/反代节点时，先尝试切换节点排查是否为节点 IP 限流，所有节点均 429 再冷却 Key。
+      const shouldCoolKey = allKeys.length > 1 || (!hasAltBase && !hasAltProxy)
+      if (shouldCoolKey) {
+        cooldownUntil.set(key, Date.now() + cooldownMs)
+        redis.set(`${redis429Key}${key}`, 1, { EX: 60 * 10 }).catch(() => {})
+      }
+      if (isIdempotent && allKeys.length > 1) {
         tried.add(key)
-        if (retry.count < maxRetry && allKeys.some(k => !tried.has(k))) {
+        if (retry.count < maxRetry && allKeys.some(k => !tried.has(k) && !isCooling(k))) {
           const nextCount = retry.count + 1
           logger.error(`请求api失败: ${url}, 状态码: ${status}, 更换apiKey开始重试第${nextCount}次`)
           return request(url, options, { count: nextCount, keys: allKeys, tried, triedNodes, triedProxies })
@@ -290,21 +313,17 @@ export default async function request (url, options = {}, retry = { count: 0, ke
     // 仅对幂等请求（GET/HEAD/OPTIONS）自动切换备用反代/代理节点，避免 POST 超时重试导致重复写操作。
     // 切换节点后重置已尝试的 API Key 集合，防止单 Key/多节点场景下切节点后丢失 key 参数。
     const nodeError = !status || status >= 500 || status === 429
-    if (isIdempotent && nodeError && baseCandidates.length > 1) {
+    if (isIdempotent && nodeError && hasAltBase) {
       proxyCooldownUntil.set(baseURL, Date.now() + proxyCooldownMs)
       triedNodes.add(baseURL)
-      if (baseCandidates.some(node => !triedNodes.has(node))) {
-        logger.warn(`反代节点请求失败 (${status || err.code || err.message})，切换备用反代节点重试: ${url}`)
-        return request(url, options, { count: retry.count, keys: allKeys, tried: new Set(), triedNodes, triedProxies })
-      }
+      logger.warn(`反代节点请求失败 (${status || err.code || err.message})，切换备用反代节点重试: ${url}`)
+      return request(url, options, { count: retry.count, keys: allKeys, tried: new Set(), triedNodes, triedProxies })
     }
-    if (isIdempotent && nodeError && selectedProxy && proxyCandidates.length > 1) {
+    if (isIdempotent && nodeError && hasAltProxy) {
       proxyCooldownUntil.set(selectedProxy, Date.now() + proxyCooldownMs)
       triedProxies.add(selectedProxy)
-      if (proxyCandidates.some(node => !triedProxies.has(node))) {
-        logger.warn(`代理节点请求失败 (${status || err.code || err.message})，切换备用代理重试: ${url}`)
-        return request(url, options, { count: retry.count, keys: allKeys, tried: new Set(), triedNodes, triedProxies })
-      }
+      logger.warn(`代理节点请求失败 (${status || err.code || err.message})，切换备用代理重试: ${url}`)
+      return request(url, options, { count: retry.count, keys: allKeys, tried: new Set(), triedNodes, triedProxies })
     }
     throw err
   } finally {
