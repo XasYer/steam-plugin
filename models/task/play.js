@@ -109,6 +109,8 @@ async function check ({ recheck } = {}) {
         await db.stats.record(target, change.events).catch(error => logger.error('更新 Steam 统计失败', error.message))
       }
       if (!cfg.statusFilterGroup && !utils.bot.checkGroup(groupId).success) continue
+      // 禁言不影响状态采样及统计，跳过头像、渲染和发送。
+      if (utils.bot.isGroupMuted(botId, groupId)) continue
       const user = { userId: target.userId, nickname }
       if (target.play) delivery.play ||= user
       if (target.state) delivery.status ||= user

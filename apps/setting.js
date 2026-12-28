@@ -1,5 +1,5 @@
 import { App, Config, Render } from '#components'
-import { setting } from '#models'
+import { setting, utils } from '#models'
 import { redis } from '#lib'
 
 const appInfo = {
@@ -97,6 +97,7 @@ const rule = {
           : isBot ? 'whiteBotList' : 'whiteGroupList'
         const data = Config.push[target]
         if (regRet[3] || !regRet[1]) {
+          if (data.length >= 15) return utils.bot.replySmart(e, [regRet[2] + '名单列表', ...data.map(String)], { forceForward: true })
           return `${regRet[2]}名单列表:\n${data.join('\n') || '空'}`
         }
         const type = regRet[1] === '添加' ? 'add' : 'del'

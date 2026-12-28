@@ -124,7 +124,7 @@ function drawCard (ctx, image, card, coverHeight) {
   ctx.restore()
 }
 
-export async function render (data, layout) {
+export async function render (data, layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale, cards } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -136,6 +136,6 @@ export async function render (data, layout) {
   await drawImages(ctx, slots, (ctx, image, { card }) => {
     if (card) drawCard(ctx, image, card, layout.coverHeight)
     else avatar(ctx, image, width - 76, 25, 50, '#52897c')
-  }, AbortSignal.timeout(12000))
+  }, signal)
   return toImage(canvas)
 }

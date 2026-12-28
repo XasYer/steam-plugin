@@ -4,7 +4,7 @@ import { utils } from '#models'
 import { Version } from '#components'
 import { drawImages, drawBackgroundColor, createCanvas, toImage, shortenText } from './canvas.js'
 
-export async function render (data, lineItemCount) {
+export async function render (data, lineItemCount, signal = AbortSignal.timeout(12000)) {
   // 每一项的宽高间距
   const gameWidth = 468
   const gameHeight = 93
@@ -206,6 +206,6 @@ export async function render (data, lineItemCount) {
   ctx.textAlign = 'center'
   ctx.fillText(`Created By ${Version.BotName} v${Version.BotVersion} & ${Version.pluginName} v${Version.pluginVersion}`, centerX, startY + 30)
 
-  await drawImages(ctx, images)
+  await drawImages(ctx, images, undefined, signal)
   return toImage(canvas)
 }

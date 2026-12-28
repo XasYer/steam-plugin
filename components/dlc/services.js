@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { format } from 'node:util'
-import { Config, Render, Version } from '#components'
+import { Render, Version } from '#components'
 import { db } from '#models'
 import { logger, redis, segment } from '#lib'
 import { importDlcFile } from './loader.js'
@@ -50,17 +50,20 @@ async function renderLocal (runtime, name, data = {}) {
   const root = join(Version.pluginPath, 'dlc', runtime.id, 'resources')
   const html = join(root, name + '.html')
   const canvas = join(root, name + '.canvas.js')
-  if ((Config.other.renderType == 2 || !existsSync(html)) && existsSync(canvas)) {
+  const hasHtml = existsSync(html)
+  const ctx = runtime.context()
+  const draw = existsSync(canvas) ? async signal => {
     const mod = await importDlcFile(canvas, runtime.revision)
     const render = mod.render || mod.default
     if (typeof render !== 'function') throw new Error('Canvas 模板需要导出 render 函数')
-    const result = await render(data, runtime.context())
+    signal.throwIfAborted()
+    const result = await render(data, { ...ctx, signal })
     return Buffer.isBuffer(result) ? segment.image(result) : result
-  }
-  if (!existsSync(html)) throw new Error('未找到 DLC 模板 ' + name)
+  } : undefined
+  if (!hasHtml && !draw) throw new Error('未找到 DLC 模板 ' + name)
   return Render.render('dlc/' + runtime.id + '/' + name, {
     ...data, tplFile: html, dlcResPath: root.replaceAll('\\', '/') + '/'
-  })
+  }, { draw, canvasOnly: !hasHtml, signal: ctx.signal })
 }
 
 export function createServices (runtime) {

@@ -1,6 +1,7 @@
 import { Bot, common, logger, segment } from '#lib'
 import { Config, Version } from '#components'
 import { db } from '#models'
+import { LruCache } from './cache.js'
 
 /**
  * 获得bot
@@ -125,13 +126,22 @@ export async function getUserAvatar (botId, uid, gid) {
   }
 }
 
-/**
-   * 获取某个群的群成员列表
-   * @param {string} botId
-   * @param {string} groupId
-   * @returns {Promise<string[]>}
-   */
-export async function getGroupMemberList (botId, groupId) {
+const members = new LruCache(200, 60000)
+
+// 同群同时查询共享请求。清理退群数据时绕过缓存，同时防止早先的慢请求覆盖新名单。
+export async function getGroupMemberList (botId, groupId, force = false) {
+  const key = JSON.stringify([String(botId), String(groupId)])
+  let job = !force && members.get(key)
+  if (!job) {
+    job = readMembers(botId, groupId)
+    members.set(key, job)
+  }
+  const ids = await job
+  if (!ids.length && members.get(key) === job) members.delete(key)
+  return [...ids]
+}
+
+async function readMembers (botId, groupId) {
   try {
     const bot = getBot(botId)
     let ids
@@ -155,7 +165,8 @@ export async function getGroupMemberList (botId, groupId) {
       : Number.isSafeInteger(id) && id !== 0)
     if (!valid) return []
     return ids.map(String)
-  } catch {
+  } catch (error) {
+    logger.warn('获取群成员列表失败', botId, groupId, error)
     return []
   }
 }
@@ -182,6 +193,41 @@ export function getAtUid (at, id) {
 }
 
 /**
+ * 判断机器人在目标群内是否处于禁言状态（单独禁言或非管理员遇全员禁言）
+ * @param {string} botId
+ * @param {string} groupId
+ * @returns {boolean}
+ */
+export function isGroupMuted (botId, groupId) {
+  try {
+    const bot = getBot(botId)
+    if (!bot || Version.BotName === 'Karin' || typeof bot.pickGroup !== 'function') return false
+    const group = bot.pickGroup(toYunzaiId(groupId))
+    if (!group) return false
+    const muteLeft = Number(group.mute_left)
+    if (muteLeft > 0) return true
+    if (group.all_muted && !group.is_admin && !group.is_owner) return true
+    return false
+  } catch {
+    return false
+  }
+}
+
+function isSendSuccess (result) {
+  if (!result || result.status === 'failed' || result.status === 'error' || result.success === false) return false
+  if (result.retcode != null && Number(result.retcode) !== 0) return false
+  if (typeof result === 'object') {
+    const hasError = Array.isArray(result.error) ? result.error.length > 0 : Boolean(result.error)
+    const hasData = Array.isArray(result.data) ? result.data.length > 0 : false
+    const hasMsgId = Array.isArray(result.message_id)
+      ? result.message_id.length > 0
+      : Boolean(result.message_id || result.messageId || result.seq)
+    if (!hasData && !hasMsgId && (hasError || Array.isArray(result.message_id))) return false
+  }
+  return true
+}
+
+/**
    * 主动发送群消息
    * @param {string} botId
    * @param {string} gid
@@ -194,11 +240,19 @@ export async function sendGroupMsg (botId, gid, msg) {
     if (!bot) {
       return false
     }
-    if (Version.BotName === 'Karin') {
-      return await Bot.sendMsg(botId, { scene: 'group', peer: gid }, msg)
-    } else {
-      return await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
+    if (isGroupMuted(botId, gid)) {
+      logger.debug(`群 ${gid} 处于禁言状态，跳过主动发送`)
+      return false
     }
+    const result = Version.BotName === 'Karin'
+      ? await Bot.sendMsg(botId, { scene: 'group', peer: gid }, msg)
+      : await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
+    if (!isSendSuccess(result)) {
+      const err = Array.isArray(result?.error) ? result.error[0] : result?.error
+      logger.warn(`群消息发送失败: ${gid}`, err?.message || err?.code || '')
+      return false
+    }
+    return result
   } catch (error) {
     logger.error(`群消息发送失败: ${gid}`, error)
     return false
@@ -206,24 +260,57 @@ export async function sendGroupMsg (botId, gid, msg) {
 }
 
 /**
-   * 制作并发送转发消息
+   * 制作并发送转发消息（适配器不支持时自动回退普通文本回复）
    * @param {any} e
-   * @param {any} msg
+   * @param {any[]} msg
+   * @param {string} [title]
    */
-export async function makeForwardMsg (e, msg) {
+export async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
+  const list = Array.isArray(msg) ? msg.filter(Boolean) : [msg].filter(Boolean)
+  if (!list.length) return ''
   try {
     if (Version.BotName === 'Karin') {
-      msg = msg.map(i => typeof i === 'string' ? segment.text(i) : i)
-      msg = common.makeForward(msg, e.selfId, e.bot.account.name)
-      return await e.bot.sendForwardMsg(e.contact, msg)
-    } else {
-      msg = await common.makeForwardMsg(e, msg)
-      return await e.reply(msg)
+      const nodes = list.map(i => typeof i === 'string' ? segment.text(i) : i)
+      const forward = common.makeForward(nodes, e.selfId, e.bot?.account?.name || title)
+      const sent = await e.bot.sendForwardMsg(e.contact, forward)
+      if (sent !== false) return sent
+    } else if (typeof common?.makeForwardMsg === 'function') {
+      const forward = await common.makeForwardMsg(e, list, title)
+      if (forward) {
+        const sent = await e.reply(forward)
+        if (sent !== false) return sent
+      }
     }
   } catch (error) {
-    logger.error('发送转发消息失败', error)
-    return ''
+    logger.warn('发送转发消息失败，回退普通文本回复', error.message)
   }
+  const fallback = list.every(item => typeof item === 'string') ? list.join('\n\n') : list
+  return await e.reply(fallback)
+}
+
+/**
+ * 智能回复：短内容直接发文本，长内容或多段引导自动折叠为合并转发消息避免刷屏。
+ * @param {any} e
+ * @param {string|string[]} content
+ * @param {{ title?: string, thresholdLines?: number, thresholdChars?: number, forceForward?: boolean }} [options]
+ * @returns {Promise<boolean|string>}
+ */
+export async function replySmart (e, content, {
+  title = 'Steam 助手引导',
+  thresholdLines = 8,
+  thresholdChars = 260,
+  forceForward = false
+} = {}) {
+  const blocks = (Array.isArray(content) ? content : [content]).map(item => String(item || '').trim()).filter(Boolean)
+  if (!blocks.length) return true
+  const joined = blocks.join('\n\n')
+  const lineCount = joined.split('\n').length
+  const shouldForward = forceForward || (blocks.length >= 2 && (lineCount > thresholdLines || joined.length > thresholdChars))
+  if (shouldForward) {
+    await makeForwardMsg(e, blocks, title)
+    return true
+  }
+  return joined
 }
 
 /**

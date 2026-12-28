@@ -95,7 +95,7 @@ function tile (ctx, card, image, tone, { columns, coverHeight: h }) {
     lineGap ? width - 2 * pad : width - 2 * pad - 36 - max)
 }
 
-export async function render (data, layout) {
+export async function render (data, layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale, cards } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -113,6 +113,6 @@ export async function render (data, layout) {
     if (card.hero) hero(ctx, card, image, tone)
     else tile(ctx, card, image, tone, layout)
     ctx.restore()
-  }, AbortSignal.timeout(12000))
+  }, signal)
   return toImage(canvas)
 }

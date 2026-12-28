@@ -230,7 +230,7 @@ function drawStatus (ctx, page, layout, add) {
   }
 }
 
-export async function render (page, layout) {
+export async function render (page, layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -255,6 +255,6 @@ export async function render (page, layout) {
   else drawStatus(ctx, page, layout, add)
   await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
     for (const draw of slot.draws) draw(image)
-  }, AbortSignal.timeout(12000))
+  }, signal)
   return toImage(canvas)
 }

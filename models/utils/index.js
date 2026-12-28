@@ -1,5 +1,6 @@
 import fs from 'fs'
-import axios from 'axios'
+import { downloadAsset } from './assets.js'
+import { randomUUID } from 'node:crypto'
 import moment from 'moment'
 import { join } from 'path'
 import { logger } from '#lib'
@@ -51,9 +52,7 @@ export async function getImgUrlBuffer (url, retry = 3) {
   retry = Number(retry) || 3
   for (let i = 0; i < retry; i++) {
     try {
-      const buffer = await axios.get(url, {
-        responseType: 'arraybuffer'
-      }).then(res => res.data)
+      const buffer = await downloadAsset(url, { timeout: 15000 }).then(res => res.data)
       if (Version.BotName === 'Karin') {
         return `base64://${buffer.toString('base64')}`
       } else {
@@ -78,18 +77,19 @@ export async function saveImg (url, retry = 3) {
   for (let i = 0; i < retry; i++) {
     try {
       let ext = ''
-      const buffer = await axios.get(url, {
-        responseType: 'arraybuffer'
-      }).then(res => {
-        ext = res.headers['content-type']?.split('/')?.pop() || 'png'
+      const buffer = await downloadAsset(url, { timeout: 15000 }).then(res => {
+        const raw = res.headers['content-type']?.split(';')[0]?.split('/').pop() || ''
+        ext = raw.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
         return res.data
       })
-      const filename = `${Date.now()}.${ext}`
+      const filename = `${randomUUID()}.${ext}`
       const filepath = join(tempDir, filename)
       fs.writeFileSync(filepath, buffer)
       setTimeout(() => {
-        fs.unlinkSync(filepath)
-      }, 1000 * 60 * 10) // 10分钟后删除
+        fs.rm(filepath, { force: true }, error => {
+          if (error) logger.warn('清理临时图片失败', error)
+        })
+      }, 1000 * 60 * 10).unref() // 10分钟后删除
       return filepath.replace(/\\/g, '/')
     } catch (error) {
       logger.error(`保存图片${url}失败, 第${i + 1}次重试\n${error.message}`)

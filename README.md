@@ -97,6 +97,7 @@ pnpm install --filter=steam-plugin
 示例中的「阿橘」是 QQ 群名片，「Mikan」是同一位玩家的 Steam 昵称。玩家名片以 Steam 昵称为主，库存、群友查询和个人动态以 QQ 群名片为主，没有群名片时使用 QQ 昵称。两个名字相同或只能获取一个时只显示一次。直接查询未绑定的好友码或 SteamID 时只展示 Steam 资料。
 
 > `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
+> 两种模板都可用时，Puppeteer 截图失败或超时会自动改用 Canvas 生成本次图片。两次尝试共用 30 秒，之后的请求仍按原设置渲染。
 
 <a name="profile"></a>
 

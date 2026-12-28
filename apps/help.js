@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import { help as helpUtil, utils } from '#models'
+import { help as helpUtil, db } from '#models'
 import { App, Render, Version } from '#components'
 
 const appInfo = {
@@ -13,7 +13,9 @@ const rule = {
     fnc: async e => {
       const helpGroup = []
 
-      const token = await utils.steam.getAccessToken(e.user_id)
+      // 帮助页只展示当前绑定账号有登录记录的功能，不主动刷新令牌。
+      const steamId = await db.user.getBind(e.user_id)
+      const hasToken = steamId && await db.token.hasLogin(e.user_id, steamId)
       _.forEach(helpUtil.helpList, (group) => {
         if (group.enabled && !group.enabled()) return
         const list = group.list.filter(item => helpUtil.available(item) && App.hasPermission(e, item.permission))
@@ -26,7 +28,7 @@ const rule = {
             }
             break
           case 'accessToken':
-            if (!token.success) {
+            if (!hasToken) {
               return true
             }
         }
@@ -41,7 +43,7 @@ const rule = {
         helpGroup.push(group)
       })
       const themeData = await helpUtil.helpTheme.getThemeData({
-        colCount: token.success ? 4 : 3,
+        colCount: hasToken ? 4 : 3,
         colWidth: 275
       })
       return await Render.render('help/index', {

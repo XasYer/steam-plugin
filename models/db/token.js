@@ -95,6 +95,14 @@ export async function set (userId, accessToken, cookie = '', refreshToken = '') 
   }
 }
 
+export async function hasLogin (userId, steamId) {
+  const token = await table.findOne({
+    attributes: ['id'],
+    where: { userId: String(userId), steamId: String(steamId) }
+  })
+  return !!token
+}
+
 /**
  * 查询accessToken
  * @param {string} userId

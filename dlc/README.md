@@ -466,6 +466,8 @@ await ctx.redis.del('count') // 只删除本扩展的这一个键。
 
 在扩展内使用 `ctx.render('card', data)`，加载器会在当前扩展的 `resources/` 下寻找 `card.html` 和 `card.canvas.js`。两种模板同时存在时沿用 `#steam设置图片1` 或 `#steam设置图片2`，只有一种时直接使用已有模板。嵌套目录可以写成 `ctx.render('report/card', data)`。
 
+提供两种模板时，Puppeteer 截图失败或超时会自动调用同名 Canvas 模板。两次尝试共用 30 秒。Canvas 模板里的 `ctx.signal` 会在渲染超时或 DLC 停用时取消，可传给 `fetch` 等支持取消的操作。
+
 ```js
 // 放入 commands 数组，复用问候助手的 greeting 设置。
 {

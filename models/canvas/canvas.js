@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { remoteImage } from './images.js'
 import { join } from 'path'
 import { logger, segment } from '#lib'
 import { Version } from '#components'
@@ -33,8 +33,7 @@ const renderTimes = new WeakMap()
 export const loadImage = async (source, options = {}, signal) => {
   try {
     if (source?.startsWith?.('http')) {
-      const buffer = (await axios.get(source, { responseType: 'arraybuffer', timeout: 5000, signal })).data
-      return await canvasPKG.loadImage(buffer, options)
+      return await remoteImage(source, options, signal, canvasPKG.loadImage)
     } else {
       return await canvasPKG.loadImage(source, options)
     }
@@ -59,6 +58,7 @@ function drawSlot (ctx, image, { x, y, width, height, radius }) {
 
 // 共享迭代器限制并发。解码后立即绘制，加载失败时自定义绘制函数可补上占位图。
 export async function drawImages (ctx, slots, draw = drawSlot, signal) {
+  signal ??= AbortSignal.timeout(12000)
   const queue = slots.values()
   async function worker () {
     for (const slot of queue) {

@@ -276,11 +276,10 @@ function drawCollection (ctx, card, layout, slots) {
   }
 }
 
-export async function render (card, layout) {
+export async function render (card, layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
-  const signal = AbortSignal.timeout(12000)
   ctx.scale(scale, scale)
   ctx.imageSmoothingQuality = 'high'
   if (card.row) {

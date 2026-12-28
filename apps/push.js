@@ -168,7 +168,7 @@ const rule = {
       if (!e.isMaster) {
         return '只有主人才能操作哦~'
       }
-      const memberIds = await utils.bot.getGroupMemberList(e.self_id, e.group_id)
+      const memberIds = await utils.bot.getGroupMemberList(e.self_id, e.group_id, true)
       if (!memberIds.length) {
         return '获取群成员列表失败，未清理任何数据，请稍后再试~'
       }
@@ -252,27 +252,30 @@ const rule = {
     },
     fnc: async e => {
       const isAll = e.msg.includes('全部')
-      let list = []
-      if (isAll) {
-        list = await db.push.getAll({}, false)
-        if (!list.length) {
-          return Config.tips.noSteamIdTips
-        }
-      } else if (!e.group_id) {
-        return '请在群内使用'
-      } else {
-        const memberList = await utils.bot.getGroupMemberList(e.self_id, e.group_id)
-        list = memberList.length
-          ? await db.push.getAllByUserIds(memberList, {})
-          : await db.push.getAllByGroupId(e.group_id, {})
-        if (!list.length) {
-          return '本群还没有推送用户哦'
-        }
-      }
       const playing = e.msg.includes('在玩什么')
-      const page = await groupSnapshot(e, list, playing, isAll)
-      if (!page) return '获取玩家状态失败, 再试一次叭'
-      return await Render.render('group/index', { page }) || Config.tips.makeImageFailedTips
+      const key = JSON.stringify(['group', e.self_id, e.group_id, playing, isAll])
+      return utils.request.singleFlight(key, async () => {
+        let list = []
+        if (isAll) {
+          list = await db.push.getAll({}, false)
+          if (!list.length) {
+            return Config.tips.noSteamIdTips
+          }
+        } else if (!e.group_id) {
+          return '请在群内使用'
+        } else {
+          const memberList = await utils.bot.getGroupMemberList(e.self_id, e.group_id)
+          list = memberList.length
+            ? await db.push.getAllByUserIds(memberList, {})
+            : await db.push.getAllByGroupId(e.group_id, {})
+          if (!list.length) {
+            return '本群还没有推送用户哦'
+          }
+        }
+        const page = await groupSnapshot(e, list, playing, isAll)
+        if (!page) return '获取玩家状态失败, 再试一次叭'
+        return await Render.render('group/index', { page }) || Config.tips.makeImageFailedTips
+      })
     }
   },
   run: {

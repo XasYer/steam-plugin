@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { downloadAsset } from '../utils/assets.js'
 import { logger, segment } from '#lib'
 import { Config, Version } from '#components'
 import { utils } from '#models'
@@ -23,11 +23,7 @@ async function download (url) {
   if (!url) return null
   if (Buffer.isBuffer(url)) return url
   try {
-    const { data } = await axios.get(url, {
-      responseType: 'arraybuffer',
-      timeout: 12000,
-      maxContentLength: 16 * 1024 * 1024
-    })
+    const { data } = await downloadAsset(url, { timeout: 12000 })
     return data
   } catch (err) {
     logger.debug('[Steam 状态] 素材获取失败', err.code)

@@ -127,7 +127,7 @@ function drawCard (ctx, image, { x, y, game, rank, cardHeight, hidePlaytime }, s
   ctx.restore()
 }
 
-export async function render (data, columns) {
+export async function render (data, columns, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const page = layout(data, columns)
   // 过大的库存等比缩放，限制画布内存和 JPEG 边长，保留全部待展示的卡片。
@@ -136,6 +136,6 @@ export async function render (data, columns) {
   ctx.scale(scale, scale)
   drawPage(ctx, page, data)
   const sample = canvasPKG.createCanvas(8, 6).getContext('2d')
-  await drawImages(ctx, page.slots, (ctx, image, slot) => drawCard(ctx, image, slot, sample))
+  await drawImages(ctx, page.slots, (ctx, image, slot) => drawCard(ctx, image, slot, sample), signal)
   return toImage(canvas)
 }

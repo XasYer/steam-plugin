@@ -189,7 +189,7 @@ async function detail (ctx, layout, signal) {
   }, signal)
 }
 
-export async function render (layout) {
+export async function render (layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale, footer } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -197,7 +197,7 @@ export async function render (layout) {
   ctx.textBaseline = 'middle'
   ctx.imageSmoothingQuality = 'high'
   const draw = layout.cards ? search : detail
-  await draw(ctx, layout, AbortSignal.timeout(12000))
+  await draw(ctx, layout, signal)
   ctx.textAlign = 'right'
   text(ctx, footer, width - 30, height - 27, 15, dim)
   return toImage(canvas)

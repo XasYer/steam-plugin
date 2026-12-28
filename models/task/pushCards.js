@@ -2,12 +2,19 @@ import _ from 'lodash'
 import moment from 'moment'
 import { Render, Config } from '#components'
 import { utils } from '#models'
+import { createPool } from '../utils/pool.js'
 import { displayLimit, gridColumns } from '../gridColumns.js'
 
-export async function sendCard ({ botId, groupId }, card) {
-  const image = await Render.render('push/index', { card })
-  if (!image || typeof image === 'string') throw new Error('推送图片生成失败')
-  return await utils.bot.sendGroupMsg(botId, groupId, image) !== false
+// 并发检查库存时限制同时出图数量，避免多张长图占满内存。
+const renderPush = createPool(() => 2)
+
+export function sendCard ({ botId, groupId }, card) {
+  return renderPush(async () => {
+    if (utils.bot.isGroupMuted(botId, groupId)) return false
+    const image = await Render.render('push/index', { card })
+    if (!image || typeof image === 'string') throw new Error('推送图片生成失败')
+    return await utils.bot.sendGroupMsg(botId, groupId, image) !== false
+  })
 }
 
 const gameName = item => item.name || `AppID ${item.appid}`
