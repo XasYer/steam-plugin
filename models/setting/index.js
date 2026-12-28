@@ -81,7 +81,7 @@ export const cfgSchema = {
           { label: 'puppeteer', value: 1 },
           { label: 'canvas', value: 2 }
         ],
-        desc: '游戏列表、库存、愿望单和推送图片使用的渲染器，1 为 Puppeteer，2 为 Canvas'
+        desc: '搜索、游戏详情、库存、愿望单、群友查询和推送图片使用的渲染器，1 为 Puppeteer，2 为 Canvas'
       },
       renderScale: {
         title: '渲染精度',

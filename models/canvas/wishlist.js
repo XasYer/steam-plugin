@@ -1,19 +1,11 @@
 import { Config } from '#components'
 import palette from '../../resources/push/palette.cjs'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
-import { avatar, box, icon, photo, steamMark, text } from './drawing.js'
+import { avatar, box, fit, icon, photo, steamMark, text } from './drawing.js'
 
 const white = '#f4fbf9'
 const dim = '#adc0c6'
 const mint = '#82efd1'
-
-// 价格不可截断，金额较长时只压缩数字所在的区域。
-function fit (ctx, value, x, y, size, color, limit, font = 'Bold') {
-  ctx.font = `${size}px ${font}`
-  ctx.fillStyle = color
-  ctx.fillText(value, x, y, limit)
-  return Math.min(limit, ctx.measureText(value).width)
-}
 
 function header (ctx, data, layout) {
   const { width, height, sectionTop, sales, savings } = layout

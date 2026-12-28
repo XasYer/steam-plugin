@@ -62,7 +62,10 @@ export async function drawImages (ctx, slots, draw = drawSlot, signal) {
   const queue = slots.values()
   async function worker () {
     for (const slot of queue) {
-      const image = slot.source && !signal?.aborted ? await loadImage(slot.source, {}, signal) : null
+      let image = slot.source && !signal?.aborted ? await loadImage(slot.source, {}, signal) : null
+      if (!image && slot.fallback && slot.fallback !== slot.source && !signal?.aborted) {
+        image = await loadImage(slot.fallback, {}, signal)
+      }
       draw(ctx, image, slot)
     }
   }

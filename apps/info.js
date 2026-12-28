@@ -2,6 +2,7 @@ import moment from 'moment'
 import { segment } from '#lib'
 import { utils, api } from '#models'
 import { App, Config, Render } from '#components'
+import { storeDetail } from '../models/store.js'
 import { boundUserId, qqNickname } from '../models/playerNames.js'
 
 const appInfo = {
@@ -9,58 +10,36 @@ const appInfo = {
   name: 'Steam信息'
 }
 
+async function gameDetail (appid) {
+  const data = await storeDetail(appid, Config.other.countryCode)
+  return data ? Render.render('store/index', data) : false
+}
+
 const rule = {
   urlGameInfo: {
-    reg: /store.steampowered.com\/(?:agecheck\/)?(app|sub|bundle)\/(\d+)\//,
+    reg: /store\.steampowered\.com\/(?:agecheck\/)?(app|sub|bundle)\/(\d+)\b/i,
     fnc: async e => {
-      const [, type, appid] = rule.urlGameInfo.reg.exec(e.msg)
-      const typeMap = {
-        app: 'appid',
-        sub: 'packageid',
-        bundle: 'bundleid'
-      }
-      const infoMap = await api.IStoreBrowseService.GetItems({ [typeMap[type]]: appid }, {
-        include_reviews: true,
-        include_tag_count: 5,
-        include_basic_info: true,
-        include_release: true,
-        include_assets: true,
-        include_included_items: true
+      const [, match, appid] = rule.urlGameInfo.reg.exec(e.msg)
+      const type = match.toLowerCase()
+      if (type === 'app') return gameDetail(appid)
+      const key = type === 'sub' ? 'packageid' : 'bundleid'
+      const items = await api.IStoreBrowseService.GetItems({ [key]: appid }, {
+        include_assets: true, include_release: true, include_included_items: true
       }).catch(() => ({}))
-      if (!infoMap[appid]) {
-        return false
+      const info = items[appid]
+      if (!info) return false
+      const kind = type === 'sub' ? '礼包' : '捆绑包'
+      const msg = []
+      if (info.assets?.asset_url_format && info.assets.header) {
+        const path = info.assets.asset_url_format.replace(/\$\{FILENAME\}/, info.assets.header)
+        msg.push(segment.image(utils.steam.getStaticUrl(path)))
       }
-      const info = infoMap[appid]
-      // eslint-disable-next-line no-template-curly-in-string
-      const header = utils.steam.getStaticUrl(info.assets.asset_url_format.replace('${FILENAME}', info.assets.header))
-      const msg = [segment.image(header)]
-      switch (type) {
-        case 'app': {
-          const tagsCN = await api.IStoreService.GetLocalizedNameForTags(info.tagids).catch(() => [])
-          msg.push([
-            `appid: ${appid}`,
-            `游戏名称: ${info.name}`,
-            `游戏简介: ${info.basic_info.short_description}`,
-            `全部评测: ${info.reviews.summary_filtered.review_score_label} (${info.reviews.summary_filtered.review_count}篇评测中有${info.reviews.summary_filtered.percent_positive}%为好评)`,
-            `发行日期: ${
-            info.release.steam_release_date
-            ? moment.unix(info.release.steam_release_date).format('YYYY-MM-DD')
-            : info.release.custom_release_date_message
-            }`,
-            `玩家标签: ${tagsCN.map(i => i.name).join(',')}`,
-            `游戏价格: ${getPrice(info)}`
-          ].join('\n'))
-          break
-        }
-        default:
-          msg.push([
-            `${type === 'sub' ? '礼包' : '捆绑包'}名称: ${info.name}`,
-            `${type === 'sub' ? '礼包' : '捆绑包'}价格: ${getPrice(info)}`,
-            '包含游戏:',
-            ...info.included_items.included_apps.map(i => `${i.name}: ${getPrice(i)}`)
-          ].join('\n'))
-          break
-      }
+      msg.push([
+        `${kind}名称: ${info.name}`,
+        `${kind}价格: ${getPrice(info)}`,
+        '包含游戏:',
+        ...(info.included_items?.included_apps || []).map(i => `${i.name}: ${getPrice(i)}`)
+      ].join('\n'))
       return msg
     }
   },
@@ -70,13 +49,7 @@ const rule = {
       appid: true
     },
     fnc: async (e, { appid }) => {
-      const msg = await rule.urlGameInfo.fnc({
-        msg: `https://store.steampowered.com/app/${appid}/`
-      })
-      if (msg) {
-        return msg
-      }
-      return `没有找到${appid}相关信息`
+      return await gameDetail(appid) || `没有找到${appid}相关信息`
     }
   },
   code: {
@@ -146,7 +119,7 @@ function getPrice (info) {
     } else {
       price = info.best_purchase_option.formatted_final_price
     }
-  } else if (info.release.is_coming_soon) {
+  } else if (info.release?.is_coming_soon) {
     price = '暂未发售'
   } else {
     price = '未知'

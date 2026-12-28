@@ -2,6 +2,7 @@ import { pushLayout } from '../models/pushLayout.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
+import { storeLayout } from '../models/storeLayout.js'
 import { displayLimit, gridColumns, gridRows } from '../models/gridColumns.js'
 import { join } from 'path'
 import { puppeteer } from '#lib'
@@ -51,7 +52,10 @@ const Render = {
       },
       ...params
     }
-    if (path === 'group/index') {
+    if (path === 'store/index') {
+      data.layout = storeLayout(params, Config.other.renderScale)
+      if (Config.other.renderType == 2) return canvas.store.render(data.layout)
+    } else if (path === 'group/index') {
       data.layout = groupLayout(params.page, Config.other.renderScale)
       if (Config.other.renderType == 2) return canvas.group.render(params.page, data.layout)
     } else if (path === 'push/index') {

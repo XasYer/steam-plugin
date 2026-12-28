@@ -1,0 +1,91 @@
+@font-face { font-family: MiSans; src: url("../common/font/MiSans-Normal.ttf"); }
+@font-face { font-family: MiSans; font-weight: 700; src: url("../common/font/MiSans-Bold.ttf"); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font: 16px/1.25 MiSans, sans-serif; transform-origin: 0 0; }
+main { --mint: #82efd1; --dim: #b6cbd0; --green: #b4f395; --line: #b6cbd033;
+  position: relative; overflow: hidden; white-space: nowrap; color: #f4fbf9; }
+main, article { --bg: #1a343d; }
+.search { background: linear-gradient(155deg,#214447,#142b32 49%,#162634); }
+header, h1, .query, .meta, .meta strong, .rating, .price, .tags, .stats, .parent, .meter, .fact { display: flex; align-items: center; }
+header, .query { padding: 0 30px; justify-content: space-between; color: var(--dim); }
+header { height: 90px; }
+h1, .query b { font-size: 30px; color: #f4fbf9; gap: 12px; }
+h1 svg { width: 36px; height: 36px; }
+.icon { width: 1.12em; height: 1.12em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.query { height: 35px; gap: 10px; }
+.query .icon { color: var(--mint); width: 25px; height: 25px; }
+.query b { font-size: 25px; max-width: 440px; }
+.query span { margin-left: auto; white-space: pre; }
+[data-fit] { display: block; min-width: 0; overflow: hidden; }
+article { position: absolute; left: 30px; right: 30px; border-radius: 16px; overflow: hidden; background: var(--bg); }
+.art { position: absolute; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #254159; }
+.art svg { position: absolute; height: 56%; color: #89abc5; }
+img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.row { background: linear-gradient(105deg,#142b3200,#142b32a8),linear-gradient(#ffffff10,#ffffff10),var(--bg); }
+.row .art { left: 12px; top: 50%; transform: translateY(-50%); width: 198px; height: 92px; }
+.caption { position: absolute; }
+.row .caption { top: 50%; transform: translateY(-50%); left: 226px; width: 370px; }
+.meta, .subtitle { font-size: 15px; color: var(--dim); }
+.meta { gap: 9px; height: 24px; }
+.meta strong, .rating { gap: 5px; color: var(--mint); font-weight: 700; }
+.row .meta strong { background: #82efd11c; line-height: 24px; padding: 0 8px; border-radius: 5px; }
+.meta strong.dlc { color: #ffdc9b; background: #ffc57320; }
+.row h2 { margin: 7px 0; font-size: 21px; line-height: 28px; }
+.rating { font-size: 15px; }
+.row .rating { position: absolute; top: 2px; left: 196px; padding-left: 13px; border-left: 1px solid var(--line); }
+.mixed { --mint: #ffca90; }
+.subtitle { overflow: hidden; text-overflow: ellipsis; line-height: 22px; }
+.row .subtitle:empty { display: none; }
+.price { gap: 11px; line-height: 1.18; }
+.price strong { background: var(--green); color: #133713; font-size: 19px; padding: 4px 9px; border-radius: 6px; }
+.price b { font-size: 34px; max-width: 185px; }
+.price del { font-size: 18px; color: var(--dim); max-width: 96px; }
+.row .price { flex-direction: column; align-items: end; gap: 5px; position: absolute; right: 18px; width: 120px; top: 50%; transform: translateY(-50%); }
+.row .price strong { font-size: 16px; padding: 3px 7px; }
+.row .price b { font-size: 26px; max-width: 100%; }
+.row .price del { font-size: 15px; max-width: 100%; }
+.hero .art { left: 11%; width: 112%; inset-block: 0; background: transparent; }
+.hero::after, .backdrop::after { content: ""; position: absolute; inset: 0; }
+.hero::after { background: linear-gradient(90deg,var(--bg) 12%,transparent 68%),linear-gradient(90deg,#051b22bf,transparent 65%); }
+.hero .caption, .hero .price { left: 26px; z-index: 1; }
+.hero .caption { top: 29px; width: 385px; }
+.hero .meta strong { padding-right: 12px; margin-right: 3px; border-right: 1px solid #b6cbd066; }
+.hero h2 { margin: 10px 0 7px; font-size: 36px; line-height: 48px; }
+.hero .rating, .hero .subtitle { display: inline-flex; vertical-align: middle; }
+.hero .subtitle { margin-left: 10px; max-width: 260px; }
+.hero .price { position: absolute; bottom: 32px; }
+.detail { background: var(--bg); }
+section { position: relative; }
+.backdrop { position: absolute; inset: 0; }
+.backdrop::after { background: linear-gradient(180deg,#020e17aa,transparent 30%,transparent 40%,var(--bg)),linear-gradient(90deg,#0c202272,transparent 59%); }
+.detail header { position: relative; height: 82px; color: #f4fbf9; }
+.detail h1 { font-size: 22px; }
+.detail h1 svg { width: 28px; height: 28px; }
+.detail h2 { position: absolute; left: 30px; right: 30px; font-size: 42px; line-height: 56px; }
+.tags { position: absolute; bottom: 0; left: 30px; gap: 8px; }
+.tags span { background: #b6cbd026; font-size: 15px; line-height: 27px; text-align: center; border-radius: 5px; }
+.parent { height: 84px; margin: 20px 30px 0; background: #ffcb7614; padding: 12px 14px; gap: 16px; border-radius: 12px; }
+.parent .art { position: relative; width: 128px; height: 60px; border-radius: 6px; }
+.parent b { font-size: 19px; max-width: 568px; color: #ffdf99; margin-bottom: 5px; }
+.parent span, .note, .rating span, .fact > span, footer, .empty { color: var(--dim); }
+.stats { height: 120px; margin: 0 30px; border-bottom: 1px solid var(--line); }
+.cost { width: 390px; padding-right: 18px; }
+.note { margin-top: 9px; }
+.note b { color: var(--green); }
+.reviews { padding-left: 36px; border-left: 1px solid var(--line); width: 350px; }
+.reviews .rating { font-size: 20px; gap: 7px; }
+.rating span { font: 15px MiSans; margin-left: auto; }
+.empty { font-size: 19px; line-height: 58px; }
+.meter { margin-top: 7px; gap: 14px; font-size: 24px; }
+.meter i, .meter em { display: block; height: 8px; border-radius: 4px; }
+.meter i { flex: 1; background: var(--line); }
+.meter em { background: var(--mint); }
+p { padding: 21px 30px 0; font-size: 19px; line-height: 32px; }
+.fact { position: absolute; align-items: start; left: 30px; font-size: 17px; line-height: 27px; }
+.fact > span { width: 112px; }
+.fact div { width: 628px; }
+.platforms { display: flex; gap: 7px; align-items: center; }
+.platforms .icon { color: var(--dim); }
+.platforms .icon + .icon { margin-left: 13px; }
+footer { position: absolute; bottom: 0; left: 30px; right: 30px; font-size: 15px; line-height: 54px; text-align: right; }
+.detail footer { border-top: 1px solid var(--line); }

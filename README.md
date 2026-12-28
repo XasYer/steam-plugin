@@ -75,7 +75,7 @@ pnpm install --filter=steam-plugin
 
 ## 功能
 
-[玩家名片](#profile) · [库存和愿望单](#library) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
+[玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
 
 <details>
 <summary>查看完整帮助图（#steam帮助）</summary>
@@ -88,7 +88,7 @@ pnpm install --filter=steam-plugin
 
 示例中的「阿橘」是 QQ 群名片，「Mikan」是同一位玩家的 Steam 昵称。玩家名片以 Steam 昵称为主，库存、群友查询和个人动态以 QQ 群名片为主，没有群名片时使用 QQ 昵称。两个名字相同或只能获取一个时只显示一次。直接查询未绑定的好友码或 SteamID 时只展示 Steam 资料。
 
-> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
+> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
 
 <a name="profile"></a>
 
@@ -115,7 +115,7 @@ pnpm install --filter=steam-plugin
 
 ### 库存和愿望单
 
-`#steam库存` 默认按累计游玩时长排列游戏，卡片配色取自各自的封面。库存封面墙、愿望单、搜索结果和新增游戏推送会先应用展示上限，再按实际展示的项目数选列。
+`#steam库存` 默认按累计游玩时长排列游戏，卡片配色取自各自的封面。库存封面墙、愿望单、最近游玩和新增游戏推送会先应用展示上限，再按实际展示的项目数选列。
 
 | 网格项目数 | 列数 |
 | --- | --- |
@@ -179,6 +179,18 @@ pnpm install --filter=steam-plugin
 ![愿望单中的 6 款游戏及折后总价](./docs/previews/wishlist.jpg)
 
 </details>
+
+<a name="store"></a>
+
+### 搜索和游戏详情
+
+`#steam搜索 艾尔登法环` 按 Steam 返回的顺序列出结果，游戏名与关键词完全匹配时放大展示。每项都标明类型和 AppID，DLC 还会列出所需本体。搜索和库存共用展示上限，主图也算一项。
+
+发送 `#steam游戏详情 1245620` 或游戏的 Steam 商店链接，可以查看价格、评测、游戏截图、支持平台和简体中文支持情况。下图中的价格、折扣和评测数据仅供演示。
+
+| 搜索结果 | 游戏详情 |
+| --- | --- |
+| ![艾尔登法环搜索结果，包含两款游戏和三款 DLC](./docs/previews/store-search.jpg) | ![艾尔登法环的特惠、评测、截图及发行信息](./docs/previews/store-detail.jpg) |
 
 <a name="group"></a>
 

@@ -1,5 +1,5 @@
-import { api } from '#models'
-import { App, Render } from '#components'
+import { App, Config, Render } from '#components'
+import { searchStore } from '../models/store.js'
 
 const appInfo = {
   id: 'search',
@@ -17,36 +17,9 @@ const rule = {
       if (!name) {
         return '要搜什么?'
       }
-      const result = await api.store.search(name)
-      const games = result.split('</a>').map(i => {
-        if (!i.includes('appid')) {
-          return null
-        }
-        const appid = i.match(/data-ds-appid="(\d+)"/)?.[1]
-        const name = i.match(/class="match_name">(.*?)<\/div>/)?.[1]
-        const price = i.match(/class="match_price">(.*?)<\/div>/)?.[1]
-        const image = i.match(/<img src="(.*?)">/)?.[1]
-        return {
-          appid,
-          name,
-          image,
-          price: price
-            ? {
-                discount: 0,
-                original: price
-              }
-            : null
-        }
-      }).filter(Boolean)
-      if (!games.length) {
-        return '没有搜索到相关的游戏, 换个关键词试试?'
-      }
-      const screenshotOptions = {
-        title: `${name} 搜索结果`,
-        games
-
-      }
-      return await Render.render('inventory/index', { data: [screenshotOptions] })
+      const data = await searchStore(name, Config.other)
+      if (!data) return '没有搜索到相关的游戏, 换个关键词试试?'
+      return Render.render('store/index', data)
     }
   }
 }

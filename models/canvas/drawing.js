@@ -42,6 +42,14 @@ export function bars (ctx, x, y, color) {
   heights.forEach((h, i) => box(ctx, x + i * 5.5, y - h / 2, 3.2, h, color, 2))
 }
 
+// 在给定宽度内完整显示金额和已经断行的文本。
+export function fit (ctx, value, x, y, size, color, limit, font = 'Bold') {
+  ctx.font = `${size}px ${font}`
+  ctx.fillStyle = color
+  ctx.fillText(value, x, y, limit)
+  return Math.min(limit, ctx.measureText(value).width)
+}
+
 export function text (ctx, value, x, y, size, color, width, font = 'MiSans') {
   ctx.font = `${size}px ${font}`
   ctx.fillStyle = color
@@ -80,6 +88,11 @@ export function steamMark (ctx, x, y, foreground, background, size = 38) {
 }
 
 const paths = {
+  monitor: 'M2 4h20v13H2zM8 21h8M12 17v4',
+  language: 'M2 5h12m-6-3v3M4 8c1 4 4 7 8 8M12 5c-1 5-4 10-10 12m10 4 5-12 5 12m-8-4h6',
+  search: 'M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5.4 5.4',
+  check: 'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M7.7 12l2.9 3 5.8-6',
+  like: 'M7 10v11H3V10zM7 10l4-5 1-3c2 0 3 1.5 3 3l-1 4h5a2 2 0 0 1 2 2.4l-1.6 7.9a2 2 0 0 1-2 1.7H7',
   tag: 'M3 4a1 1 0 0 1 1-1h8l9 9a1.5 1.5 0 0 1 0 2l-7 7a1.5 1.5 0 0 1-2 0l-9-9zM8 8h.1',
   reduction: 'M2 5l8 8 4-4 8 9m-7 0h7v-7',
   heart: 'M12 21C7 16.6 2 13 2 7.9A5.3 5.3 0 0 1 12 5.5a5.3 5.3 0 0 1 10 2.4C22 13 17 16.6 12 21Z',

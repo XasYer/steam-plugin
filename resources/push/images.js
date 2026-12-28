@@ -26,7 +26,10 @@ document.addEventListener('load', event => {
 document.addEventListener('error', event => {
   const img = event.target
   if (!(img instanceof HTMLImageElement)) return
-  if (img.hasAttribute('crossorigin')) {
+  if (img.dataset.fallback && img.dataset.fallback !== img.src) {
+    img.src = img.dataset.fallback
+    delete img.dataset.fallback
+  } else if (img.hasAttribute('crossorigin')) {
     img.removeAttribute('crossorigin')
     img.removeAttribute('data-tone')
     img.src = img.src
