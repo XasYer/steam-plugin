@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import { LruCache } from '../utils/cache.js'
 import { sequelize, DataTypes, Op } from './base.js'
 
 /**
@@ -37,19 +38,39 @@ export const table = sequelize.define('game', {
 
 await table.sync()
 
+// 旧数据库中同一 AppID 可能有多条记录，保留更新时间最近的一条。
+const indexes = await sequelize.getQueryInterface().showIndex('game')
+if (!indexes.some(i => i.unique && i.fields.length === 1 && i.fields[0].attribute === 'appid')) {
+  await sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
+    await sequelize.query(`DELETE FROM game WHERE id IN (
+      SELECT id FROM (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY appid ORDER BY updatedAt DESC, id DESC) AS rn FROM game
+      ) WHERE rn > 1
+    )`, { transaction })
+    await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS game_appid_unique ON game (appid)', { transaction })
+  })
+}
+
+const memory = new LruCache(2000, 30 * 60 * 1000)
+
 /**
- * 添加游戏信息
+ * 按 AppID 批量添加或更新游戏信息
  * @param {GameColumns[]} games
  */
 export async function add (games) {
-  if (!Array.isArray(games)) {
-    if (typeof games === 'object') {
-      games = Object.values(games)
-    } else {
-      games = [games]
-    }
+  if (!games) return []
+  const list = Array.isArray(games) ? games : games.appid != null ? [games] : Object.values(games)
+  const rows = _.uniqBy(list.filter(game => game?.appid != null).map(game => ({
+    appid: String(game.appid), name: game.name, community: game.community, header: game.header
+  })), 'appid')
+  for (const batch of _.chunk(rows, 100)) {
+    await table.bulkCreate(batch, {
+      conflictAttributes: ['appid'],
+      updateOnDuplicate: ['name', 'community', 'header', 'updatedAt']
+    })
+    for (const { appid } of batch) memory.delete(appid)
   }
-  return (await table.bulkCreate(games.map(i => ({ ...i, appid: String(i.appid) })))).map(i => i.dataValues)
+  return rows
 }
 
 /**
@@ -59,13 +80,21 @@ export async function add (games) {
  */
 export async function get (appids) {
   if (!Array.isArray(appids)) appids = [appids]
-  return await table.findAll({
-    where: {
-      appid: {
-        [Op.in]: appids.map(String)
-      }
+  const result = {}
+  const missing = []
+  for (const appid of new Set(appids.map(String))) {
+    const hit = memory.get(appid)
+    if (hit) result[appid] = { ...hit }
+    else missing.push(appid)
+  }
+  if (missing.length) {
+    const rows = await table.findAll({ where: { appid: { [Op.in]: missing } } })
+    for (const { dataValues: row } of rows) {
+      memory.set(row.appid, row)
+      result[row.appid] = { ...row }
     }
-  }).then(res => res.map(i => i.dataValues)).then(i => _.keyBy(i, 'appid'))
+  }
+  return result
 }
 
 /**
@@ -80,12 +109,7 @@ export async function get (appids) {
  */
 export async function set (appid, info = {}) {
   appid = String(appid)
-  const item = await table.findOne({
-    where: {
-      appid
-    }
-  })
-  if (!item) return false
-  await item.update(info)
-  return true
+  const [count] = await table.update(info, { where: { appid } })
+  memory.delete(appid)
+  return count > 0
 }

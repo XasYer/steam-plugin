@@ -2,6 +2,7 @@ import _ from 'lodash'
 import moment from 'moment'
 import { api, db } from '#models'
 import { Config } from '#components'
+import { logger } from '#lib'
 import { randomBytes } from 'crypto'
 import { redact } from '../../components/redact.js'
 
@@ -341,54 +342,34 @@ export async function getGameSchineseInfo (appids) {
   if (!appids.length) {
     return {}
   }
-  try {
-    // 先从数据库中找出对应的游戏名
-    const appInfo = await db.game.get(appids)
-    const cacheAppids = Object.keys(appInfo)
-    // 找到没有被缓存的appid
-    const noCacheAppids = _.difference(appids, cacheAppids)
-    // 找到缓存超过3天的appid
-    const now = moment().unix()
-    const cacheExpiredAppids = cacheAppids.filter(i => {
-      const lastUpdatedTime = moment(appInfo[i].updatedAt).unix()
-      return (now - lastUpdatedTime) > 3 * 24 * 60 * 60
-    })
-    const hasCacheAppids = [...noCacheAppids, ...cacheExpiredAppids]
-    if (hasCacheAppids.length) {
-      // 获取游戏名
-      const info = await api.IStoreBrowseService.GetItems(hasCacheAppids, { include_assets: true })
-      const cache = hasCacheAppids.map(i => info[i]
-        ? ({
-            appid: String(i),
-            name: info[i].name,
-            community: info[i].assets?.community_icon,
-            header: info[i].assets?.header
-          })
-        : null).filter(Boolean)
-      const newCache = []
-      const expiredCache = []
-      cache.forEach(i => {
-        if (noCacheAppids.includes(i.appid)) {
-          newCache.push(i)
-        } else if (cacheExpiredAppids.includes(i.appid)) {
-          expiredCache.push(i)
-        }
-      })
-      // 缓存游戏名
-      if (newCache.length) {
-        await db.game.add(newCache)
-      }
-      if (expiredCache.length) {
-        for (const i of expiredCache) {
-          await db.game.set(i.appid, i)
-        }
-      }
-      Object.assign(appInfo, _.keyBy(cache, 'appid'))
-    }
-    return appInfo
-  } catch (error) {
+  // 拿不到新数据时仍可使用已命中或过期的名称和封面。
+  const appInfo = await db.game.get(appids).catch(error => {
+    logger.warn('读取游戏缓存失败', error)
     return {}
+  })
+  const cutoff = Date.now() - 3 * 86400000
+  const missing = appids.filter(id => !(Date.parse(appInfo[id]?.updatedAt) >= cutoff))
+  if (!missing.length) return appInfo
+  try {
+    const info = await api.IStoreBrowseService.GetItems(missing, { include_assets: true })
+    const rows = []
+    for (const appid of missing) {
+      const game = info[appid]
+      if (!game?.name) continue
+      const item = {
+        appid,
+        name: game.name,
+        community: game.assets?.community_icon || appInfo[appid]?.community,
+        header: game.assets?.header || appInfo[appid]?.header
+      }
+      rows.push(item)
+      appInfo[appid] = item
+    }
+    if (rows.length) await db.game.add(rows)
+  } catch (error) {
+    logger.warn('更新游戏缓存失败，使用已有信息', error)
   }
+  return appInfo
 }
 
 /**
