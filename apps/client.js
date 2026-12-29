@@ -1,5 +1,7 @@
-import { App, Render } from '#components'
-import { api } from '#models'
+import { App, Config, Render } from '#components'
+import { api, utils } from '#models'
+import { displayLimit } from '../models/gridColumns.js'
+import { clientSheet } from '../models/pictures/client.js'
 
 const appInfo = {
   id: 'client',
@@ -40,63 +42,36 @@ const rule = {
       if (!res) {
         return `没有获取到客户端游戏列表${instanceid ? ', 请检查instanceid是否正确' : ''}`
       }
-      // 需要更新的游戏
-      const updateList = []
-      // 已安装的游戏
-      const installList = []
-      // 未安装的游戏
-      const uninstallList = []
-      res.apps.forEach(i => {
-        if (i.app_type !== 'game') {
-          return
-        }
-        const info = {
-          appid: i.appid,
-          name: i.app
-        }
-        if (i.installed) {
-          if (i.target_buildid && i.target_buildid !== i.source_buildid) {
-            // 还可以细分
-            // queue_position -1: 未安排下载 0: 已安排
-            // rt_time_scheduled: 计划下载时间
-            // download_paused true: 暂停下载 false: 正在下载
-            updateList.push({
-              ...info,
-              desc: `${formatBytes(i.bytes_downloaded)} / ${formatBytes(i.bytes_to_download)}`
-            })
-          } else {
-            installList.push(info)
+      const groups = [
+        { title: '有更新', icon: 'download', games: [] },
+        { title: '已安装', icon: 'check', games: [] },
+        { title: '未安装', icon: 'box', games: [] }
+      ]
+      for (const app of res.apps || []) {
+        if (app.app_type !== 'game') continue
+        const update = +app.target_buildid > 0 && +app.target_buildid !== +app.source_buildid
+        groups[app.installed ? (update ? 0 : 1) : 2].games.push(app)
+      }
+      const limit = displayLimit(Config.other.hiddenLength)
+      for (const group of groups) {
+        group.count = group.games.length
+        group.games = group.games.slice(0, limit)
+      }
+      const ids = groups.flatMap(g => g.games.map(i => i.appid))
+      if (!ids.length) return '游戏列表为空'
+      const details = await utils.steam.getGameSchineseInfo(ids)
+      for (const group of groups) {
+        group.games = group.games.map(game => {
+          const item = details[game.appid]
+          return {
+            ...game, name: item?.name || game.app || '未知游戏',
+            image: utils.steam.getHeaderImgUrlByAppid(game.appid, 'apps', item?.header),
+            fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
           }
-        } else {
-          uninstallList.push(info)
-        }
-      })
-      const data = []
-      if (updateList.length) {
-        data.push({
-          title: '有更新的游戏',
-          games: updateList
         })
       }
-      if (installList.length) {
-        data.push({
-          title: '已安装的游戏',
-          games: installList
-        })
-      }
-      if (uninstallList.length) {
-        data.push({
-          title: '未安装的游戏',
-          games: uninstallList
-        })
-      }
-      if (!data.length) {
-        return '游戏列表为空'
-      }
-      return await Render.render('inventory/index', {
-        data,
-        schinese: true
-      })
+      const available = res.bytes_available ?? res.client_info?.bytes_available
+      return Render.render('common/sheet', { sheet: clientSheet(groups, available) })
     }
   },
   install: {
@@ -148,16 +123,6 @@ const rule = {
       return `已发送${download ? '继续' : '暂停'}下载请求`
     }
   }
-}
-
-function formatBytes (bytes, fractionDigits = 2) {
-  if (!bytes) return '0 B'
-
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(fractionDigits))} ${sizes[i]}`
 }
 
 export const app = new App(appInfo, rule).create()

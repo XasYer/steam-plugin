@@ -43,8 +43,7 @@ export function gameWidth (count) {
 }
 
 // 以实际展示的游戏数计算列数，最后一行居中，避免一个封面占满整行。
-export function coverGrid (p, games, y, infoHeight, draw) {
-  const columns = gridColumns(games.length)
+export function coverGrid (p, games, y, infoHeight, draw, columns = gridColumns(games.length)) {
   const w = Math.min(430, (p.width - 48) / columns - 16)
   const art = Math.round(w * 215 / 460)
   let i = 0
