@@ -1,4 +1,5 @@
-import { createCanvas, drawImages, toImage } from './canvas.js'
+import palette from '../../resources/push/palette.cjs'
+import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { box, photo, text, icon, steamMark } from './drawing.js'
 
 function drawRect (ctx, { x, y, w, h, color, r }) {
@@ -20,6 +21,24 @@ function drawLabel (ctx, { label, x, y, w, size, color, bold, align, min }) {
   text(ctx, label, left, y, size, color, w, font)
 }
 
+// 横幅从右向左融入底色，普通封面从上往下。色板和浏览器共用推送的取色算法。
+function drawCover (ctx, image, { x, y, w, h, r, cover, art }, bg) {
+  ctx.save()
+  box(ctx, x, y, w, h, bg, r)
+  ctx.clip()
+  const side = cover === 'right'
+  const left = side ? x + w - art : x
+  const top = side ? y : y + art * 0.8
+  photo(ctx, image, { x: left, y, w: side ? art : w, h: side ? h : art })
+  const fade = side
+    ? ctx.createLinearGradient(left, y, left + art * 0.34, y)
+    : ctx.createLinearGradient(x, top, x, y + art)
+  fade.addColorStop(0, side ? bg : bg + '00')
+  fade.addColorStop(1, side ? bg + '00' : bg)
+  box(ctx, left - 1, top, side ? art + 1 : w + 1, side ? h : art * 0.2 + 1, fade)
+  ctx.restore()
+}
+
 export async function render (layout, signal) {
   const { width, height, background, scale, panels, images, items } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -38,10 +57,14 @@ export async function render (layout, signal) {
     slots.get(key).places.push(item)
   }
   await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
+    let bg
     for (const place of slot.places) {
       if (place.pixel && !image) continue
       ctx.imageSmoothingEnabled = !place.pixel
-      photo(ctx, image, place)
+      if (place.cover) {
+        bg ??= palette(image, true, canvasPKG.createCanvas, true)?.bg || '#203849'
+        drawCover(ctx, image, place, bg)
+      } else photo(ctx, image, place)
     }
   }, signal)
   ctx.imageSmoothingEnabled = true
