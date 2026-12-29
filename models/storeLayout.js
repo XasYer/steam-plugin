@@ -79,5 +79,5 @@ export function storeLayout (data, renderScale) {
   const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1), 15500 / layout.height,
     Math.sqrt(16000000 / (width * layout.height)))
   const region = data.country === 'CN' ? '国区' : data.country
-  return { ...layout, width, scale, footer: 'steam-plugin · ' + region }
+  return { ...layout, width, scale, region, footer: 'steam-plugin · ' + region }
 }

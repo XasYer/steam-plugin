@@ -29,6 +29,11 @@ function drawCover (ctx, image, place, bg) {
   ctx.save()
   box(ctx, x, y, w, h, bg, r)
   ctx.clip()
+  if (cover === 'thumb') {
+    photo(ctx, image, { x: x + 12, y: y + (h - place.thumb) / 2, w: art, h: place.thumb, r: 9 })
+    ctx.restore()
+    return
+  }
   const side = cover === 'right'
   const left = side ? x + w - art : x
   const top = side ? y : y + art * 0.8

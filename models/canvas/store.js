@@ -1,3 +1,5 @@
+import { searchSheet } from '../pictures/store.js'
+import { renderManual } from './sheet.js'
 import { Config } from '#components'
 import palette from '../../resources/push/palette.cjs'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
@@ -190,6 +192,7 @@ async function detail (ctx, layout, signal) {
 }
 
 export async function render (layout, signal = AbortSignal.timeout(12000)) {
+  if (layout.cards) return renderManual(searchSheet({ layout }), layout.scale, signal)
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale, footer } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))

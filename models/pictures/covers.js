@@ -54,7 +54,8 @@ export function cover (p, game, x, y, w, h, art, side = 'right') {
   const r = side === 'right' ? 18 : 14
   p.rect(x + 1, y + 1, w + 4, h + 4, ink, r + 2)
   p.rect(x - 2, y - 2, w + 4, h + 4, ink, r + 2)
-  p.image(game.image, x, y, w, h, r, { cover: side, paper: true, art, fallback: game.fallback })
+  const thumb = side === 'thumb' ? Math.min(h - 24, Math.round(art * 215 / 460)) : undefined
+  p.image(game.image, x, y, w, h, r, { cover: side, paper: true, art, thumb, fallback: game.fallback })
 }
 
 export function coverGrid (p, games, y, infoHeight, draw, columns = gridColumns(games.length)) {

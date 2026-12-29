@@ -9,6 +9,7 @@ import { listSheet } from '../models/pictures/list.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
+import { searchSheet } from '../models/pictures/store.js'
 import { storeLayout } from '../models/storeLayout.js'
 import { chartsLayout } from '../models/chartsLayout.js'
 import { discountsLayout } from '../models/discountsLayout.js'
@@ -33,6 +34,7 @@ const panels = new Map([
 // 这些页面先给 DLC 提供原始布局。仅在需要内置模板时才排版，两个引擎共用结果。
 const manuals = new Map([
   ['inventory/recent', recentSheet],
+  ['store/index', data => data.games && searchSheet(data)],
   ['inventory/wishlist', wishlistSheet],
   ['inventory/gallery', gallerySheet]
 ])
@@ -165,10 +167,8 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     signal.throwIfAborted()
     if (image) return image
   }
-  const manual = manuals.get(path)
-  if (manual && !params.tplFile && !options.draw) {
-    return renderTemplate('common/sheet', { sheet: manual(data) }, options, signal, deadline)
-  }
+  const sheet = !params.tplFile && !options.draw && manuals.get(path)?.(data)
+  if (sheet) return renderTemplate('common/sheet', { sheet }, options, signal, deadline)
   const canDraw = typeof draw === 'function' && (draw === options.draw || canvas.hasCanvas)
   const drawImage = () => {
     signal.throwIfAborted()

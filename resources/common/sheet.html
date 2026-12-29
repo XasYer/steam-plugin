@@ -21,7 +21,7 @@
     <i style="left:{{p.x}}px;top:{{p.y}}px;width:{{p.w}}px;height:{{p.h}}px;background:{{if p.color.from}}linear-gradient({{p.color.vertical ? 180 : 90}}deg,{{p.color.from}},{{p.color.to}}){{else}}{{p.color}}{{/if}};border-radius:{{p.r}}px"></i>
     {{/each}}
     {{each layout.images p}}
-    <figure data-palette class="{{if p.paper}}paper {{/if}}{{if p.pixel}}pixel{{else if p.poster}}poster{{else if p.cover}}cover {{p.cover}}{{/if}}" style="{{if p.cover}}--art:{{p.art}}px;{{/if}}left:{{p.x}}px;top:{{p.y}}px;width:{{p.w}}px;height:{{p.h}}px;border-radius:{{p.r}}px">
+    <figure data-palette class="{{if p.paper}}paper {{/if}}{{if p.pixel}}pixel{{else if p.poster}}poster{{else if p.cover}}cover {{p.cover}}{{/if}}" style="{{if p.cover}}--art:{{p.art}}px;{{if p.thumb}}--thumb:{{p.thumb}}px;{{/if}}{{/if}}left:{{p.x}}px;top:{{p.y}}px;width:{{p.w}}px;height:{{p.h}}px;border-radius:{{p.r}}px">
       {{if p.cover}}<div>{{/if}}
       {{if !p.pixel}}<svg><use href="#steam"/></svg>{{/if}}
       {{if p.source}}<img src="{{p.source}}" data-fallback="{{p.fallback}}" {{if p.cover}}crossorigin="anonymous" data-tone="{{p.paper ? 'paper' : 'tile'}}"{{/if}} alt="">{{/if}}
