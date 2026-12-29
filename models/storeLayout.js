@@ -20,7 +20,7 @@ export function wrap (value, limit, maxLines) {
 
 function searchLayout ({ games, count, keyword }) {
   const totals = new Map()
-  let y = 140
+  let y = 220
   const cards = games.map(game => {
     const { kind, parent, hero, tags, name } = game
     totals.set(kind, (totals.get(kind) || 0) + 1)
@@ -28,11 +28,11 @@ function searchLayout ({ games, count, keyword }) {
     const subtitle = parent ? '需要本体《' + parent.name + '》' : tags.slice(0, hero ? 2 : 3).join(' · ')
     const height = hero ? 240 + (title.length - 1) * 48 : 116 + (title.length - 1) * 28
     const top = y
-    y += height + 14
+    y += height + 15
     return { ...game, top, height, title, subtitle }
   })
   return {
-    cards, height: y - 14 + 54,
+    cards, height: y - 15 + 85,
     keyword: wrap(keyword, 17, 1)[0],
     tally: Array.from(totals, ([name, n]) => n + ' 款' + (name === 'DLC' ? ' DLC' : name)).join('   /   '),
     total: '共 ' + count + ' 项结果' + (games.length < count ? '，展示 ' + games.length + ' 项' : '')
@@ -42,35 +42,38 @@ function searchLayout ({ games, count, keyword }) {
 function detailLayout ({ game, hero, description, facts, shots, platforms }) {
   const title = wrap(game.name, 17, 3)
   const tags = []
-  let x = 30
+  let x = 52
   for (const tag of game.tags) {
     const width = Math.min(200, Array.from(tag).length * 15 + 20)
-    if (x + width > 770) break
+    if (x + width > 750) break
     tags.push({ name: tag, x, width })
     x += width + 8
   }
-  const mast = 308 + (title.length - 1) * 56
-  const stats = mast + (game.parent ? 104 : 0)
-  const lines = wrap(description, 37, 6)
-  const copy = stats + 120
-  const gallery = copy + (lines.length ? 21 + lines.length * 32 : 0) + 22
-  const shotWidth = shots.length === 3 ? 238 : 364
+  const art = 245
+  const mast = 151 + art + 24 + title.length * 48 + (tags.length ? 40 : 0)
+  const stats = mast + 19 + (game.parent ? 102 : 0)
+  const lines = wrap(description, 36, 6)
+  const copy = stats + 124
+  const gallery = copy + (lines.length ? 18 + lines.length * 31 : 0)
+  const shotWidth = shots.length === 3 ? 236 : shots.length === 2 ? 360 : 472
   const shotHeight = Math.round(shotWidth * 9 / 16)
   const pictures = shots.map((source, i) => ({
-    source, x: shots.length === 1 ? (800 - shotWidth) / 2 : 30 + i * (shotWidth + (shots.length === 3 ? 13 : 12)),
+    source, x: shots.length === 1 ? (800 - shotWidth) / 2 : 32 + i * (shotWidth + (shots.length === 3 ? 14 : 16)),
     y: gallery, w: shotWidth, h: shotHeight
   }))
-  let y = gallery + (shots.length ? shotHeight + 22 : 0)
+  const factsTop = gallery + (shots.length ? shotHeight + 18 : 0)
+  let y = factsTop + 12
   const info = facts.map(([label, value]) => {
-    const lines = wrap(value, 36, 3)
+    const lines = wrap(value, 33, 3)
     const top = y
-    y += lines.length * 27 + 7
+    y += lines.length * 27 + 10
     return { label, lines, top }
   })
   const platformRow = platforms.systems || platforms.chinese ? { ...platforms, top: y } : null
-  if (platformRow) y += 34
+  if (platformRow) y += 37
+  const bottom = info.length || platformRow ? y + 12 : factsTop - 18
   const heading = (game.kind === 'DLC' ? 'DLC ' : game.kind) + '详情'
-  return { game, hero, heading, title, tags, mast, stats, copy, lines, pictures, info, platformRow, height: y + 66 }
+  return { game, hero, heading, title, tags, art, mast, stats, copy, lines, pictures, factsTop, info, platformRow, height: bottom + 85 }
 }
 
 export function storeLayout (data, renderScale) {
