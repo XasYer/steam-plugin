@@ -1,38 +1,6 @@
-import { page, masthead, chapter, footer, dark } from './manual.js'
-import { panelPage } from './panels.js'
+import { page, masthead, chapter, frame, footer, dark, tabs } from './manual.js'
 import { types } from '../subscriptions.js'
 import { mix } from './sheet.js'
-
-function accountPage (name, title, owner, summary, hour, symbol) {
-  const { p, t } = panelPage(name, title, 920, hour)
-  p.icon(symbol, 38, 119, 24, t.sub)
-  const end = 73 + Math.min(156, Array.from(owner).length * 22 + 2)
-  p.text(owner, 73, 131, end - 73, 22, t.ink, true)
-  p.rect(end + 14, 128, 6, 6, t.sub, 3)
-  p.text(summary, end + 36, 131, 440 - end, 22, t.sub, false, 'left', 17)
-  return { p, t }
-}
-
-function finish (p, t, y, note) {
-  p.rect(32, y + 28, 856, 1, t.line)
-  p.text('steam-plugin', 33, y + 60, 150, 16, t.muted, true)
-  p.text(note, 200, y + 60, 687, 16, t.muted, false, 'right')
-  return p.finish(y + 94)
-}
-
-function heading (p, t, y, title, count, symbol, detail = '') {
-  p.icon(symbol, 35, y + 25, 28, t.muted)
-  p.text(title, 75, y + 39, 212, 26, t.ink, true)
-  const x = 87 + title.length * 26
-  const w = Math.max(36, String(count).length * 13 + 18)
-  p.rect(x, y + 23, w, 32, t.off, 16)
-  p.text(count, x, y + 39, w, 19, t.sub, true, 'center')
-  const end = x + w + 13
-  const right = detail ? 868 - detail.length * 18 : 885
-  p.rect(end, y + 39, right - end, 1, t.line)
-  if (detail) p.text(detail, right + 10, y + 39, 875 - right, 18, t.muted, false, 'right')
-  return y + 73
-}
 
 function avatar (p, t, source, x, y, size) {
   p.rect(x - 2, y - 2, size + 4, size + 4, mix(t.panel, t.muted, 0.28), size / 2 + 2)
@@ -57,16 +25,13 @@ function badges (p, t, row, x, y, width, keys = types, large = false) {
 }
 
 function totals (p, t, counts) {
-  p.rect(32, 185, 856, 106, t.panel, 22)
   types.forEach(({ label, icon }, i) => {
-    const key = t.keys[i]
-    const x = 32 + 214 * i
-    if (i) p.rect(x, 211, 1, 54, t.line)
-    p.rect(x + 21, 213, 49, 49, mix(t.panel, key, 0.15), 15)
-    p.icon(icon, x + 31, 223, 29, key)
-    p.text(label, x + 81, 238, 70, 22, t.sub, true)
-    const start = x + 88 + label.length * 22
-    p.text(counts[i], start, 238, x + 195 - start, 34, t.ink, true, 'right', 15)
+    const x = 32 + 217 * i
+    frame(p, t, x, 185, 205, 86, tabs[[0, 1, 4, 3][i]], 14)
+    p.icon(icon, x + 17, 214, 28, dark)
+    p.text(label, x + 54, 228, 63, 20, dark, true)
+    const start = x + 61 + label.length * 20
+    p.text(counts[i], start, 228, x + 188 - start, 34, dark, true, 'right', 15)
   })
 }
 
@@ -80,24 +45,17 @@ function inlineAccount (p, t, row, x, y, w) {
 }
 
 function cards (p, t, rows, y, family) {
-  const step = family ? 96 : 157
-  const height = Math.ceil(rows.length / 2) * step - (family ? 0 : 14)
-  if (family) p.rect(32, y, 856, height, t.panel, 20)
+  const step = family ? 96 : 140
   rows.forEach((row, i) => {
     const single = i === rows.length - 1 && i % 2 === 0
     const x = 32 + i % 2 * 435
     const top = y + Math.floor(i / 2) * step
     const width = single ? 856 : 421
-    if (family) {
-      if (i % 2) p.rect(x - 7, top + 20, 1, 56, t.line)
-      if (i >= 2) p.rect(x + 18, top, width - 36, 1, t.line)
-    } else {
-      p.rect(x, top, width, 143, t.panel, 20)
-      badges(p, t, row, x + 18, top + 90, width - 36)
-    }
+    if (i % 2) p.rect(x - 7, top + 16, 1.5, step - 32, t.line)
+    if (i >= 2) p.rect(x + 18, top, width - 36, 1.5, t.line)
+    if (!family) badges(p, t, row, x + 18, top + 88, width - 36)
     inlineAccount(p, t, row, x + 19, top + 19, width - 38)
   })
-  return y + height
 }
 
 function memberTable (p, t, rows, y) {
@@ -107,10 +65,7 @@ function memberTable (p, t, rows, y) {
     if (!groups.has(id)) groups.set(id, [])
     groups.get(id).push(row)
   }
-  const height = 65 + rows.length * 84
-  p.rect(32, y, 856, height, t.panel, 21)
-  p.rect(32, y, 856, 65, t.tint, 21)
-  p.rect(32, y + 36, 856, 29, t.tint)
+  p.rect(34, y, 852, 65, t.off)
   p.text('群友', 54, y + 32, 184, 19, t.sub, true)
   p.text('Steam 账号', 253, y + 32, 240, 19, t.sub, true)
   types.forEach(({ label, icon }, i) => {
@@ -137,25 +92,36 @@ function memberTable (p, t, rows, y) {
       y += 84
     }
   }
-  return y
 }
 
-export function subscriptionsSheet (data, hour = new Date().getHours()) {
+export function subscriptionsSheet (data) {
   const { group, members, accounts, counts, personal, family, total, familyTotal } = data
-  const { p, t } = accountPage('subscriptions', '本群推送列表', group, members + ' 名群友 · ' + accounts + ' 个账号', hour, 'group')
+  const { p, t } = accountHeader('subscriptions', '本群推送列表', group, members + ' 名群友 · ' + accounts + ' 个账号', 'group')
   let y = 185
   if (personal.length) {
     totals(p, t, counts)
+    y = 291
     const table = personal.length > 6
-    y = heading(p, t, 291, '个人推送', total, 'group', table ? '✓ 已开启　− 未开启' : '彩色为已开启，灰色为未开启')
-    y = table ? memberTable(p, t, personal, y) : cards(p, t, personal, y, false)
+    const h = 64 + (table ? 65 + personal.length * 84 : Math.ceil(personal.length / 2) * 140)
+    chapter(p, t, {
+      x: 32, y, w: 856, h, title: '个人推送', icon: 'group', number: 1,
+      detail: total + ' 个账号　·　' + (table ? '✓ 已开启　− 未开启' : '彩色表示已开启')
+    })
+    if (table) memberTable(p, t, personal, y + 60)
+    else cards(p, t, personal, y + 60, false)
+    y += h + 20
   }
   if (family.length) {
-    y = heading(p, t, y, '家庭库存推送', familyTotal, 'home')
-    y = cards(p, t, family, y, true)
+    const h = 64 + Math.ceil(family.length / 2) * 96
+    chapter(p, t, {
+      x: 32, y, w: 856, h, title: '家庭库存推送', icon: 'home', number: personal.length ? 2 : 1,
+      color: tabs[2], detail: familyTotal + ' 个账号'
+    })
+    cards(p, t, family, y + 60, true)
+    y += h + 20
   }
   const hidden = total + familyTotal - personal.length - family.length
-  return finish(p, t, y, hidden ? '按展示上限隐藏 ' + hidden + ' 条订阅' : '按 Steam 账号统计 · 家庭库存单独列出')
+  return footer(p, t, y + 24, hidden ? '按展示上限隐藏 ' + hidden + ' 条订阅' : '按 Steam 账号统计 · 家庭库存单独列出')
 }
 
 function bindingMethod (p, t, row, x, cy) {
