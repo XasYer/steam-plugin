@@ -209,111 +209,19 @@ export function getCookie (steamId, accessToken) {
 }
 
 /**
- * 获取用户相关信息
+ * 推送和群友查询共用公开资料，统一补上中文游戏名与封面。
  * @param {string|string[]} steamIds
- * @returns {Promise<{
-*   steamid: string,
-*   communityvisibilitystate: number,
-*   profilestate: number,
-*   personaname: string,
-*   avatar: string,
-*   avatarmedium: string,
-*   avatarfull: string,
-*   lastlogoff?: number,
-*   personastate: number,
-*   timecreated: string,
-*   gameid?: string,
-*   gameextrainfo?: string,
-*   community_icon?: string
-*   header?: string
-* }[]>}
-*/
+ * @returns {Promise<Array<Awaited<ReturnType<typeof api.ISteamUser.GetPlayerSummaries>>[number] & {header?: string}>>}
+ */
 export async function getUserSummaries (steamIds) {
   if (_.isEmpty(steamIds)) return []
-  let type = Math.floor(Number(Config.push.pushApi)) || 2
-  if (type > 4 || type < 1) type = 2
-  if (type === 4) {
-    type = _.random(1, 3)
-  }
-  if (type === 1) {
-    let accessToken = null
-    const tokenList = await db.token.getAll()
-    while (!accessToken) {
-      const token = _.sample(tokenList)
-      if (!token) {
-        break
-      }
-      _.pull(tokenList, token)
-      accessToken = await refreshAccessToken(token)
-    }
-    if (accessToken) {
-      const data = await api.ISteamUserOAuth.GetUserSummaries(accessToken, steamIds).catch(err => {
-        if ([429, 401, 403].includes(err.status)) {
-          logger.info(`请求 ISteamUserOAuth.GetUserSummaries/v2 失败: ${err.status} 尝试使用 ISteamUser.GetPlayerSummaries/v2`)
-          return false
-        }
-        throw err
-      })
-      if (data !== false) return addGameInfo(data)
-    }
-    type = 2
-  }
-  if (type === 2) {
-    const data = await api.ISteamUser.GetPlayerSummaries(steamIds).catch(err => {
-      if (err.status === 429) {
-        logger.info('请求 ISteamUser/GetPlayerSummaries/v2 失败: 429 尝试使用 IPlayerService.GetPlayerLinkDetails 接口不同返回的参数会有不同')
-        return false
-      }
-      throw err
-    })
-    if (data !== false) return addGameInfo(data)
-  }
-  return await api.IPlayerService.GetPlayerLinkDetails(steamIds).then(async res => {
-    // 非steam游戏会返回 17579876560805036032 不知道是不是固定的
-    // 接口有时只返回公开资料，缺少状态时不能把这次采样算作离线。
-    const accounts = (res || []).filter(i => i?.public_data?.steamid && i.private_data?.persona_state != null)
-    const appids = accounts.map(i => i.private_data.game_id).filter(id => id && String(id).length <= 10)
-    const appInfo = {}
-    if (appids.length) {
-      Object.assign(appInfo, await getGameSchineseInfo(appids))
-    }
-    return accounts.map(i => {
-      const avatarhash = Buffer.from(i.public_data.sha_digest_avatar || '', 'base64').toString('hex')
-      const gameid = i.private_data.game_id
-      const info = appInfo[gameid] || {}
-      const gameextrainfo = info.name
-      return {
-        steamid: i.public_data.steamid,
-        communityvisibilitystate: i.public_data.visibility_state,
-        profilestate: i.public_data.profile_state,
-        personaname: i.public_data.persona_name,
-        avatar: avatarhash && `https://avatars.steamstatic.com/${avatarhash}.jpg`,
-        avatarmedium: avatarhash && `https://avatars.steamstatic.com/${avatarhash}_medium.jpg`,
-        avatarfull: avatarhash && `https://avatars.steamstatic.com/${avatarhash}_full.jpg`,
-        avatarhash,
-        personastate: i.private_data.persona_state,
-        timecreated: i.private_data.time_created,
-        gameid: (gameid && String(gameid).length <= 10) ? gameid : undefined,
-        gameextrainfo,
-        lastlogoff: i.private_data.last_logoff_time,
-        header: info.assets?.header || info.header
-        // TODO: 展示在好友列表的小图标
-        // community_icon: appInfo[gameid]?.assets?.community_icon
-      }
-    })
+  const data = await api.ISteamUser.GetPlayerSummaries(steamIds)
+  const players = data.filter(player => player?.steamid)
+  const games = await getGameSchineseInfo(players.map(player => player.gameid))
+  return players.map(player => {
+    const game = games[player.gameid]
+    return game ? { ...player, gameextrainfo: game.name || player.gameextrainfo, header: game.header } : player
   })
-}
-
-async function addGameInfo (data) {
-  const players = (data || []).filter(i => i?.steamid)
-  const names = await getGameSchineseInfo(players.map(i => i.gameid))
-  for (const player of players) {
-    const info = names[player.gameid]
-    if (!info) continue
-    player.gameextrainfo = info.name
-    player.header = info.header
-  }
-  return players
 }
 
 /**

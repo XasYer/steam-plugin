@@ -5,9 +5,9 @@ export function getBaseURL () {
 }
 
 /**
- * 获取迷你信息
- * @param {number} friendCode
- * @param {boolean} json
+ * 获取 Steam 社区迷你资料
+ * @param {string|number} friendCode 好友码
+ * @param {boolean} [json=false] 为 true 时请求 /json，默认返回 HTML
  * @returns {Promise<{
  *   level: number,
  *   level_class: string,
@@ -24,7 +24,7 @@ export function getBaseURL () {
  *     name: string,
  *     is_non_steam: boolean,
  *     logo: string,
- *     rich_presence: string
+ *     rich_presence?: string
  *   },
  *   profile_background?: {
  *     'video/webm': string,

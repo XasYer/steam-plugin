@@ -72,9 +72,12 @@ function identity (p, data, positions, bg, custom) {
 function playing (p, data, cover) {
   const bg = palette(cover, true, canvasPKG.createCanvas, 'paper')?.bg || paper.tint
   frame(p, paper, 32, 356, 736, 116, bg)
-  p.icon('playing', 270, 379, 25, paper.keys[0])
-  p.text('正在游玩', 306, 392, 400, 20, paper.keys[0], true)
-  p.text(data.gameName || 'AppID ' + data.gameId, 270, 435, 477, 29, paper.ink, true, 'left', 16)
+  const activity = data.richPresence
+  const labelY = activity ? 381 : 392
+  p.icon('playing', 270, labelY - 13, 25, paper.keys[0])
+  p.text('正在游玩', 306, labelY, 400, activity ? 19 : 20, paper.keys[0], true)
+  p.text(data.gameName || 'AppID ' + data.gameId, 270, activity ? 414 : 435, 477, activity ? 28 : 29, paper.ink, true, 'left', 16)
+  if (activity) p.text(activity, 270, 446, 477, 20, paper.sub, false, 'left', 17)
 }
 
 function details (p, data, y) {

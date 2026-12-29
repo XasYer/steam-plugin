@@ -17,6 +17,27 @@ async function gameDetail (appid) {
   return data ? Render.render('store/index', data) : false
 }
 
+// 两次查询之间可能切换游戏。以玩家摘要为准，迷你资料只补充当前游戏的活动。
+function gameActivity (info, game) {
+  if (!info.gameid || info.gameid === '0' || typeof game?.rich_presence !== 'string') return ''
+  // 社区通常只在封面路径里提供 AppID，缺少 ID 时再对照游戏名。
+  const appid = game.appid || (typeof game.logo === 'string' && game.logo.match(/\/apps\/(\d+)\//)?.[1])
+  if (appid && String(appid) !== String(info.gameid)) return ''
+  if (!appid && game.name && info.gameextrainfo && game.name !== info.gameextrainfo) return ''
+  return game.rich_presence.replace(/\s+/g, ' ').trim()
+}
+
+async function profileDetails (info) {
+  const friendCode = utils.steam.getFriendCode(info.steamid)
+  const result = await api.community.miniprofile(friendCode, true).catch(() => null)
+  const mini = typeof result === 'object' ? result : null
+  // 等级 0 有效。社区请求失败、返回 HTML 或缺少等级时才调用原接口。
+  const level = Number.isSafeInteger(mini?.level) && mini.level >= 0
+    ? mini.level
+    : await api.IPlayerService.GetSteamLevel(info.steamid).catch(() => null)
+  return { friendCode, level, richPresence: gameActivity(info, mini?.in_game) }
+}
+
 const rule = {
   urlGameInfo: {
     reg: /store\.steampowered\.com\/(?:agecheck\/)?(app|sub|bundle)\/(\d+)\b/i,
@@ -85,16 +106,16 @@ const rule = {
       }
 
       const uid = boundUserId(e, options)
-      const [bg, level, qqName] = await Promise.all([
+      const [bg, details, qqName] = await Promise.all([
         api.IPlayerService.GetProfileItemsEquipped(steamId).catch(() => ({})),
-        api.IPlayerService.GetSteamLevel(steamId).catch(() => null),
+        profileDetails(info),
         qqNickname(e, uid)
       ])
       const avatar = utils.steam.getStaticUrl(bg.animated_avatar?.image_small) || info.avatarfull
       const created = info.timecreated && moment.unix(info.timecreated)
       return Render.render('info/index', {
         steamId: info.steamid,
-        level,
+        ...details,
         background: utils.steam.getStaticUrl(bg.mini_profile_background?.image_large || bg.mini_profile_background?.image_small),
         frame: utils.steam.getStaticUrl(bg.avatar_frame?.image_small),
         avatar: Config.other.steamAvatar ? avatar : uid && await utils.bot.getUserAvatar(e.self_id, uid, e.group_id),
@@ -104,7 +125,6 @@ const rule = {
         status: utils.steam.getPersonaState(info.personastate),
         gameId: info.gameid,
         gameName: info.gameextrainfo,
-        friendCode: utils.steam.getFriendCode(info.steamid),
         createTime: created ? created.format('YYYY-MM-DD HH:mm:ss') : '',
         years: created ? moment().diff(created, 'years') : 0,
         lastTime: (info.lastlogoff && info.personastate === 0) ? moment.unix(info.lastlogoff).format('YYYY-MM-DD HH:mm:ss') : '',

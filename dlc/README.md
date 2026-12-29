@@ -534,7 +534,7 @@ export function render ({ name, status, gameName, friendCode, theme }) {
 | --- | --- | --- |
 | `help` | `help/index` | `helpGroup` 只保留可见分组，每组的 `list` 包含 `title` 和 `desc`，另有 `sheet` |
 | `settings`、`version` | `setting/index`、`help/version-info` | `sheet`，设置页只提供已脱敏的展示内容 |
-| `status` | `info/index` | `name`、`qqName`、`status`、`gameName`、`avatar`、`background`、`backgroundWebm`、`toGif` 等。自定义动图需由主题生成 |
+| `status` | `info/index` | `name`、`qqName`、`status`、`gameName`、`richPresence`、`avatar`、`background`、`backgroundWebm`、`toGif` 等。`richPresence` 为游戏内活动文案，无可见信息时为空字符串。自定义动图需由主题生成 |
 | `inventory` | `inventory/gallery` | 个人、家庭和私密库存共用。提供 `username`、`games`、`columns`、`rows`、`count`、`hidden` 等 |
 | `poster`、`list` | `inventory/image`、`inventory/index` | 库存海报和通用列表提供 `sheet`，海报还提供 `data` 游戏数组 |
 | `recent`、`wishlist` | `inventory/recent`、`inventory/wishlist` | 用户名、`games`、`count`、`layout`。降价推送列表可单独指定 `price-watch` |

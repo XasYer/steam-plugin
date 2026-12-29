@@ -61,6 +61,9 @@ async function settings (e) {
     if (key === '推送' && value.startsWith('模式')) {
       return '推送已统一为图片，使用 #steam设置图片1 选择 Puppeteer，#steam设置图片2 选择 Canvas'
     }
+    if (key === '推送' && /^(?:api|接口)/i.test(value)) {
+      return '推送默认使用 GetPlayerSummaries，已取消接口选择'
+    }
     if (key === 'apiKey') {
       e.msg = e.msg.replace('设置', '添加')
       return false

@@ -67,9 +67,8 @@ function collectAccounts (subscriptions, groupId) {
 
 export async function groupSnapshot (event, subscriptions, playing, all) {
   const accounts = collectAccounts(subscriptions, event.group_id)
-  const chunks = _.chunk([...accounts.keys()], 100)
-  const batches = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), ids => utils.steam.getUserSummaries(ids))
-  const players = batches.flat()
+  // GetPlayerSummaries 内部按 100 人分批，合并后只需查询一次同款游戏的资料。
+  const players = await utils.steam.getUserSummaries([...accounts.keys()])
   const now = moment()
   const games = new Map()
   const groups = Object.fromEntries(Object.keys(states).map(key => [key, []]))

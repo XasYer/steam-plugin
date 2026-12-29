@@ -15,8 +15,8 @@ function count (title, key, def, desc) {
   return { title, key, type: 'number', def, min: 1, input: n => Math.max(1, Number(n) || def), desc }
 }
 
-function inRange (min, max, fallback = min) {
-  return n => n >= min && n <= max ? Number(n) : fallback
+function inRange (min, max) {
+  return n => n >= min && n <= max ? Number(n) : min
 }
 
 // 降价、库存与愿望单订阅共用关闭、需登录、所有人三种权限。
@@ -239,23 +239,6 @@ export const cfgSchema = {
         type: 'string',
         def: '0 0 12 * * ?',
         desc: '愿望单推送时间间隔 可以是cron 也可以是数字 单位分钟'
-      },
-      pushApi: {
-        title: '推送接口',
-        key: '推送api',
-        type: 'number',
-        def: 2,
-        min: 1,
-        max: 4,
-        input: inRange(1, 4, 2),
-        component: 'RadioGroup',
-        options: [
-          { label: '需要access_token', value: 1 },
-          { label: '默认 可能会出现429', value: 2 },
-          { label: '需要请求两个接口', value: 3 },
-          { label: '随机', value: 4 }
-        ],
-        desc: '接口选项详见 default_config/push.yaml'
       },
       randomBot: toggle('随机推送Bot', '随机Bot', false, '有多个Bot在同一群群时随机选择一个在线的Bot推送状态 (仅限TRSS)'),
       statusFilterGroup: toggle('统计过滤黑白名单', '统计过滤群', true, '群统计是否过滤掉黑名单群和白名单群 关闭则每次都会获取所有群的状态'),

@@ -97,7 +97,6 @@ class Config {
    *  priceChange: number,
    *  priceChangeType: number,
    *  priceChangeTime: number|string,
-   *  pushApi: number,
    *  time: number|string,
    *  defaultPush: boolean,
    *  pushAfterLeave: boolean,
