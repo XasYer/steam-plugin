@@ -1,409 +1,171 @@
+// 保留每条指令的原始标题和说明，模块与权限筛选完成后再决定能否合并展示。
+function row (desc, commands, title = commands.map(([, name]) => name).join(' / ')) {
+  const summary = { title, desc, count: commands.length }
+  return commands.map(([app, name, hint]) => ({ app, title: '#steam' + name, desc: hint || desc, summary }))
+}
+
 export const helpList = [
   {
-    group: '账号绑定', icon: 'link', note: '可使用 SteamID 或好友码',
+    group: '账号绑定', icon: 'key', note: '可使用 SteamID 或好友码',
     list: [
-      {
-        app: 'bind',
-        title: '#steam',
-        desc: '查看已绑定的 SteamID'
-      },
-      {
-        app: 'info',
-        title: '#steam我的好友码',
-        desc: '查看自己的好友码'
-      },
-      {
-        app: 'bind',
-        title: '#steam绑定',
-        desc: '绑定 SteamID 或好友码'
-      },
-      {
-        app: 'bind',
-        title: '#steam解除绑定',
-        desc: '解除绑定 SteamID 或好友码'
-      },
-      {
-        app: 'QRLogin',
-        title: '#steam扫码登录',
-        desc: '查看 Steam 扫码登录说明'
-      }
+      ...row('查看已绑定账号或自己的好友码', [
+        ['bind', '', '查看已绑定的 SteamID'],
+        ['info', '我的好友码', '查看自己的好友码']
+      ], '#steam / #steam我的好友码'),
+      ...row('在指令后加 SteamID 或好友码', [
+        ['bind', '绑定', '绑定 SteamID 或好友码'],
+        ['bind', '解除绑定', '解除绑定 SteamID 或好友码']
+      ]),
+      ...row('查看手机端的扫码登录说明', [
+        ['QRLogin', '扫码登录', '查看 Steam 扫码登录说明']
+      ])
     ]
   },
   {
-    group: '个人游戏库', icon: 'user', note: '多数指令支持 @群友 或附上 SteamID',
+    group: '个人游戏库', icon: 'playing', note: '多数指令支持 @群友 或附上 SteamID',
     list: [
-      {
-        app: 'info',
-        title: '#steam状态',
-        desc: '查看 Steam 个人状态'
-      },
-      {
-        app: 'rollGame',
-        title: '#steam玩什么',
-        desc: '从库存随机推荐游戏'
-      },
-      {
-        app: 'inventory',
-        title: '#steam库存',
-        desc: '查看 Steam 库存'
-      },
-      {
-        app: 'inventory',
-        title: '#steam库存图片',
-        desc: '按游玩时长拼贴库存海报'
-      },
-      {
-        app: 'inventory',
-        title: '#steam最近游玩',
-        desc: '查看 Steam 最近游玩'
-      },
-      {
-        app: 'wishlist',
-        title: '#steam愿望单',
-        desc: '查看 Steam 愿望单'
-      },
-      {
-        app: 'achievement',
-        title: '#steam成就',
-        desc: '加 AppID 查看个人成就和解锁进度'
-      },
-      {
-        app: 'achievement',
-        title: '#steam统计',
-        desc: '加 AppID 查看个人游戏统计'
-      },
-      {
-        app: 'push',
-        title: '#steam开启游玩推送',
-        desc: '开启 Steam 个人游玩推送'
-      },
-      {
-        app: 'push',
-        title: '#steam关闭状态推送',
-        desc: '可选游玩、状态、库存或愿望单'
-      },
-      {
-        app: 'push',
-        title: '#steam开启家庭库存推送',
-        desc: '开启 Steam 家庭库存新增推送'
-      },
-      {
-        app: 'push',
-        title: '#steam关闭家庭库存推送',
-        desc: '关闭 Steam 家庭库存新增推送'
-      }
+      ...row('查看近两周游玩记录和状态，可 @群友', [
+        ['info', '状态', '查看 Steam 个人状态'],
+        ['inventory', '最近游玩', '查看 Steam 最近游玩']
+      ]),
+      ...row('浏览库存、生成海报或随机推荐游戏', [
+        ['inventory', '库存', '查看 Steam 库存'],
+        ['inventory', '库存图片', '按游玩时长拼贴库存海报'],
+        ['rollGame', '玩什么', '从库存随机推荐游戏'],
+        ['wishlist', '愿望单', '查看 Steam 愿望单']
+      ]),
+      ...row('加 AppID 查询个人成就或游戏统计', [
+        ['achievement', '成就', '加 AppID 查看个人成就和解锁进度'],
+        ['achievement', '统计', '加 AppID 查看个人游戏统计']
+      ]),
+      ...row('在群内订阅或取消对应的推送', [
+        ['push', '开启游玩推送', '开启 Steam 个人游玩推送'],
+        ['push', '关闭状态推送', '可选游玩、状态、库存或愿望单']
+      ], '(开启|关闭)(游玩|状态|库存|愿望单)推送'),
+      ...row('登录后订阅或取消家庭新增游戏提醒', [
+        ['push', '开启家庭库存推送', '开启 Steam 家庭库存新增推送'],
+        ['push', '关闭家庭库存推送', '关闭 Steam 家庭库存新增推送']
+      ], '(开启|关闭)家庭库存推送')
     ]
   },
   {
-    group: '登录后可用', icon: 'qr', note: '使用当前绑定账号',
+    group: '登录后可用', icon: 'lock', note: '使用当前绑定账号',
     auth: 'accessToken',
     list: [
-      {
-        app: 'QRLogin',
-        title: '#steam刷新ak',
-        desc: '刷新登录令牌'
-      },
-      {
-        app: 'QRLogin',
-        title: '#steam我的ak',
-        desc: '查看自己的登录令牌'
-      },
-      {
-        app: 'QRLogin',
-        title: '#steam删除ak',
-        desc: '删除登录令牌'
-      },
-      {
-        app: 'expend',
-        title: '#steam消费',
-        desc: '查看 Steam 消费总额'
-      },
-      {
-        app: 'inventory',
-        title: '#steam家庭库存',
-        desc: '查看家庭库存'
-      },
-      {
-        app: 'inventory',
-        title: '#steam私密库存',
-        desc: '查看私密库存'
-      },
-      {
-        app: 'inventory',
-        title: '#steam(添加|删除)私密游戏',
-        desc: '添加或删除私密游戏，需 AppID'
-      },
-      {
-        app: 'client',
-        title: '#steam客户端信息',
-        desc: '查看已登录的 Steam 客户端信息'
-      },
-      {
-        app: 'client',
-        title: '#steam客户端游戏列表',
-        desc: '查看客户端的游戏列表'
-      },
-      {
-        app: 'client',
-        title: '#steam客户端下载',
-        desc: '在客户端上下载游戏，需 AppID'
-      },
-      {
-        app: 'client',
-        title: '#steam客户端(恢复|暂停)下载',
-        desc: '恢复或暂停下载，需 AppID'
-      },
-      {
-        app: 'client',
-        title: '#steam客户端卸载',
-        desc: '在客户端上卸载游戏，需 AppID'
-      },
-      {
-        app: 'client',
-        title: '#steam客户端启动',
-        desc: '在客户端上启动游戏，需 AppID'
-      },
-      {
-        app: 'inventory',
-        title: '#steam入库',
-        desc: '添加免费游戏入库，需 AppID'
-      },
-      {
-        app: 'wishlist',
-        title: '#steam添加愿望单',
-        desc: '添加游戏到愿望单，需 AppID'
-      },
-      {
-        app: 'wishlist',
-        title: '#steam移除愿望单',
-        desc: '从愿望单删除游戏，需 AppID'
-      },
-      {
-        app: 'cart',
-        title: '#steam查看购物车',
-        desc: '查看购物车'
-      },
-      {
-        app: 'cart',
-        title: '#steam(添加|删除)购物车',
-        desc: '添加或删除购物车项目，需 AppID'
-      },
-      {
-        app: 'cart',
-        title: '#steam清空购物车',
-        desc: '清空购物车'
-      },
-      {
-        app: 'discounts',
-        title: '#steam探索队列',
-        desc: '查看探索队列'
-      },
-      {
-        app: 'discounts',
-        title: '#steam探索队列跳过',
-        desc: '附上 AppID，或使用探索队列全部跳过'
-      }
+      ...row('「我的ak」仅限私聊，消费可查总额', [
+        ['QRLogin', '我的ak', '查看自己的登录令牌'],
+        ['QRLogin', '刷新ak', '刷新登录令牌'],
+        ['QRLogin', '删除ak', '删除登录令牌'],
+        ['expend', '消费', '查看 Steam 消费总额']
+      ]),
+      ...row('用「#steam入库 AppID」领取免费游戏', [
+        ['inventory', '家庭库存', '查看家庭库存'],
+        ['inventory', '私密库存', '查看私密库存'],
+        ['inventory', '入库', '添加免费游戏入库，需 AppID']
+      ]),
+      ...row('加 AppID 修改私密游戏或愿望单', [
+        ['inventory', '(添加|删除)私密游戏', '添加或删除私密游戏，需 AppID'],
+        ['wishlist', '添加愿望单', '添加游戏到愿望单，需 AppID'],
+        ['wishlist', '移除愿望单', '从愿望单删除游戏，需 AppID']
+      ], '(添加|删除)私密游戏 / (添加|移除)愿望单'),
+      ...row('查看设备、安装状态和可用空间', [
+        ['client', '客户端信息', '查看已登录的 Steam 客户端信息'],
+        ['client', '客户端游戏列表', '查看客户端的游戏列表']
+      ]),
+      ...row('在操作后加 AppID，远程管理游戏', [
+        ['client', '客户端下载', '在客户端上下载游戏，需 AppID'],
+        ['client', '客户端(恢复|暂停)下载', '恢复或暂停下载，需 AppID'],
+        ['client', '客户端卸载', '在客户端上卸载游戏，需 AppID'],
+        ['client', '客户端启动', '在客户端上启动游戏，需 AppID']
+      ], '客户端(下载|恢复下载|暂停下载|启动|卸载)'),
+      ...row('添加或删除商品时附上 AppID', [
+        ['cart', '查看购物车', '查看购物车'],
+        ['cart', '(添加|删除)购物车', '添加或删除购物车项目，需 AppID'],
+        ['cart', '清空购物车', '清空购物车']
+      ], '(查看|添加|删除|清空)购物车'),
+      ...row('跳过单款需 AppID，也可用「探索队列全部跳过」', [
+        ['discounts', '探索队列', '查看探索队列'],
+        ['discounts', '探索队列跳过', '附上 AppID，或使用探索队列全部跳过']
+      ])
     ]
   },
   {
     group: '群聊与推送', icon: 'group',
     list: [
-      {
-        app: 'push',
-        title: '#steam推送列表',
-        desc: '查看本群推送列表'
-      },
-      {
-        app: 'push',
-        title: '#steam群友状态',
-        desc: '查看已绑定群友的在线状态'
-      },
-      {
-        app: 'stats',
-        title: '#steam群统计',
-        desc: '查看本群游玩和在线统计'
-      },
-      {
-        app: 'push',
-        title: '#steam添加降价推送',
-        desc: '添加游戏降价推送，需 AppID'
-      },
-      {
-        app: 'push',
-        title: '#steam删除降价推送',
-        desc: '移除游戏降价推送，需 AppID'
-      },
-      {
-        app: 'push',
-        title: '#steam降价推送列表',
-        desc: '查看降价推送列表以及现在的价格'
-      }
+      ...row('查看群友在线情况、群排行和推送订阅', [
+        ['push', '群友状态', '查看已绑定群友的在线状态'],
+        ['stats', '群统计', '查看本群游玩和在线统计'],
+        ['push', '推送列表', '查看本群推送列表']
+      ]),
+      ...row('附上 AppID，订阅或取消降价提醒', [
+        ['push', '添加降价推送', '添加游戏降价推送，需 AppID'],
+        ['push', '删除降价推送', '移除游戏降价推送，需 AppID']
+      ], '(添加|删除)降价推送'),
+      ...row('查看本群订阅游戏的最新价格', [
+        ['push', '降价推送列表', '查看降价推送列表以及现在的价格']
+      ])
     ]
   },
   {
-    group: '商店与排行榜', icon: 'tag',
+    group: '商店与排行榜', icon: 'cart',
     list: [
-      {
-        app: 'info',
-        title: '#steam游戏信息',
-        desc: '查看游戏详情，需 AppID'
-      },
-      {
-        app: 'achievement',
-        title: '#steam成就统计',
-        desc: '加 AppID 查看全球成就解锁率'
-      },
-      {
-        app: 'online',
-        title: '#steam在线人数',
-        desc: '查看某个游戏的在线人数，需 AppID'
-      },
-      {
-        app: 'search',
-        title: '#steam搜索',
-        desc: '搜索 Steam 游戏'
-      },
-      {
-        app: 'discounts',
-        title: '#steam特惠',
-        desc: '查看商店全部四个分区'
-      },
-      {
-        app: 'discounts',
-        title: '#steam优惠',
-        desc: '只看商店优惠'
-      },
-      {
-        app: 'discounts',
-        title: '#steam热销',
-        desc: '只看商店热销'
-      },
-      {
-        app: 'discounts',
-        title: '#steam新品',
-        desc: '只看商店新品'
-      },
-      {
-        app: 'discounts',
-        title: '#steam即将推出',
-        desc: '只看即将发售的游戏'
-      },
-      {
-        app: 'review',
-        title: '#steam评论',
-        desc: '查看某个游戏的热门评论，需 AppID'
-      },
-      {
-        app: 'review',
-        title: '#steam最新评论',
-        desc: '查看某个游戏的最新评论，需 AppID'
-      },
-      {
-        app: 'yearReview',
-        title: '#steam年度回顾分享图片',
-        desc: '按年份查看年度回顾分享图'
-      },
-      {
-        app: 'charts',
-        title: '#steam当前热玩排行',
-        desc: '查看 Steam 当前游玩人数排行'
-      },
-      {
-        app: 'charts',
-        title: '#steam每日热玩排行',
-        desc: '查看 Steam 每日玩家数排行'
-      },
-      {
-        app: 'charts',
-        title: '#steam热门新品排行',
-        desc: '最近三期新品，可在末尾加 2026-11'
-      },
-      {
-        app: 'charts',
-        title: '#steam热销排行',
-        desc: '查看 Steam 本周热销排行'
-      },
-      {
-        app: 'charts',
-        title: '#steam上周热销排行',
-        desc: '查看 Steam 上周热销排行'
-      },
-      {
-        app: 'charts',
-        title: '#steam年度畅销排行',
-        desc: '查询年度分档，可在末尾加年份'
-      },
-      {
-        app: 'charts',
-        title: '#steam年度新品排行',
-        desc: '可换成热玩、VR、Deck、控制器、试用版或 DLC'
-      }
+      ...row('搜索加关键词，后两项加 AppID', [
+        ['search', '搜索', '搜索 Steam 游戏'],
+        ['info', '游戏信息', '查看游戏详情，需 AppID'],
+        ['online', '在线人数', '查看某个游戏的在线人数，需 AppID']
+      ]),
+      ...row('特惠看全部，也可单独查看各分区', [
+        ['discounts', '特惠', '查看商店全部四个分区'],
+        ['discounts', '优惠', '只看商店优惠'],
+        ['discounts', '热销', '只看商店热销'],
+        ['discounts', '新品', '只看商店新品'],
+        ['discounts', '即将推出', '只看即将发售的游戏']
+      ]),
+      ...row('加 AppID 查全球成就解锁率或玩家评测', [
+        ['achievement', '成就统计', '加 AppID 查看全球成就解锁率'],
+        ['review', '评论', '查看某个游戏的热门评论，需 AppID'],
+        ['review', '最新评论', '查看某个游戏的最新评论，需 AppID']
+      ]),
+      ...row('热销排行看本周，加「上周」查上周', [
+        ['charts', '当前热玩排行', '查看 Steam 当前游玩人数排行'],
+        ['charts', '每日热玩排行', '查看 Steam 每日玩家数排行'],
+        ['charts', '热销排行', '查看 Steam 本周热销排行'],
+        ['charts', '上周热销排行', '查看 Steam 上周热销排行']
+      ], '(当前|每日)热玩排行 / 热销排行'),
+      ...row('新品可加月份，年度排行可加年份', [
+        ['charts', '热门新品排行', '最近三期新品，可在末尾加 2026-11'],
+        ['charts', '年度畅销排行', '查询年度分档，可在末尾加年份'],
+        ['charts', '年度新品排行', '可换成热玩、VR、Deck、控制器、试用版或 DLC']
+      ], '热门新品排行 / 年度(畅销|新品)排行'),
+      ...row('按年份查看 Steam 年度回顾', [
+        ['yearReview', '年度回顾分享图片', '按年份查看年度回顾分享图']
+      ])
     ]
   },
   {
     group: '插件管理', icon: 'crown', note: '仅机器人主人可用',
     auth: 'master',
     list: [
-      {
-        app: 'dlc',
-        title: '#steamDLC列表',
-        desc: '查看扩展、依赖和管理指令'
-      },
-      {
-        app: 'dlc',
-        title: '#steam安装DLC',
-        desc: '安装可信的 HTTPS Git 仓库'
-      },
-      {
-        app: 'dlc',
-        title: '#steam更新DLC',
-        desc: '指定扩展目录名或全部'
-      },
-      {
-        app: 'setting',
-        title: '#steam设置',
-        desc: '设置 Steam 相关功能'
-      },
-      {
-        app: 'push',
-        title: '#steam主动推送',
-        desc: '主动触发推送流程'
-      },
-      {
-        app: 'push',
-        title: '#steam清除退群用户数据',
-        desc: '清理本群已退群用户的推送记录'
-      },
-      {
-        app: 'setting',
-        title: '#steam添加推送(黑|白)名单',
-        desc: '将群聊加入推送黑白名单'
-      },
-      {
-        app: 'setting',
-        title: '#steam删除推送(黑|白)名单',
-        desc: '从推送黑白名单移除群聊'
-      },
-      {
-        app: 'setting',
-        title: '#steam推送(黑|白)名单列表',
-        desc: '查看推送(黑|白)名单列表'
-      },
-      {
-        app: 'setting',
-        title: '#steam添加推送bot(黑|白)名单',
-        desc: '将机器人加入推送黑白名单'
-      },
-      {
-        app: 'setting',
-        title: '#steam删除推送bot(黑|白)名单',
-        desc: '从推送黑白名单移除机器人'
-      },
-      {
-        app: 'setting',
-        title: '#steam推送bot(黑|白)名单列表',
-        desc: '查看推送机器人的黑白名单'
-      }
+      ...row('安装用可信仓库地址，更新用目录名或全部', [
+        ['dlc', 'DLC列表', '查看扩展、依赖和管理指令'],
+        ['dlc', '安装DLC', '安装可信的 HTTPS Git 仓库'],
+        ['dlc', '更新DLC', '指定扩展目录名或全部']
+      ]),
+      ...row('管理插件设置和本群推送记录', [
+        ['setting', '设置', '设置 Steam 相关功能'],
+        ['push', '主动推送', '主动触发推送流程'],
+        ['push', '清除退群用户数据', '清理本群已退群用户的推送记录']
+      ]),
+      ...row('群组查询用「推送(黑|白)名单列表」', [
+        ['setting', '添加推送(黑|白)名单', '将群聊加入推送黑白名单'],
+        ['setting', '删除推送(黑|白)名单', '从推送黑白名单移除群聊'],
+        ['setting', '推送(黑|白)名单列表', '查看推送(黑|白)名单列表']
+      ], '(添加|删除)推送(黑|白)名单'),
+      ...row('机器人查询用「推送bot(黑|白)名单列表」', [
+        ['setting', '添加推送bot(黑|白)名单', '将机器人加入推送黑白名单'],
+        ['setting', '删除推送bot(黑|白)名单', '从推送黑白名单移除机器人'],
+        ['setting', '推送bot(黑|白)名单列表', '查看推送机器人的黑白名单']
+      ], '(添加|删除)推送bot(黑|白)名单')
     ]
   }
 ]

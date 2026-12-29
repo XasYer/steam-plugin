@@ -20,7 +20,7 @@ const rule = {
         if (group.auth === 'master' && !e.isMaster) continue
         if (group.auth === 'accessToken' && !hasToken) continue
         const list = group.list.filter(item => helpUtil.available(item) && App.hasPermission(e, item.permission))
-          .map(({ title, desc }) => ({ title, desc }))
+          .map(({ title, desc, summary }) => ({ title, desc, summary }))
         if (list.length) helpGroup.push({ group: group.group, icon: group.icon, note: group.note, list })
       }
       return Render.render('help/index', { helpGroup })
