@@ -1,3 +1,4 @@
+import { page, masthead, chapter, footer, dark } from './manual.js'
 import { panelPage } from './panels.js'
 import { types } from '../subscriptions.js'
 import { mix } from './sheet.js'
@@ -163,54 +164,59 @@ function bindingMethod (p, t, row, x, cy) {
   p.text(row.qr ? '扫码绑定' : '普通绑定', x + 26, cy, 80, 18, color)
 }
 
-function selected (p, t, row, keys) {
-  const h = keys.length ? 247 : 158
-  const accent = t.keys[0]
-  p.rect(32, 185, 856, h, mix(t.panel, accent, 0.55), 22)
-  p.rect(33, 186, 854, h - 2, { from: mix(t.panel, accent, 0.14), to: mix(t.panel, t.keys[1], 0.09) }, 21)
-  p.rect(60, 208, 114, 114, mix(t.panel, accent, 0.75), 57)
-  p.rect(63, 211, 108, 108, t.panel, 54)
-  p.image(row.avatar, 67, 215, 100, 100, 50)
-  p.text('#' + row.index, 196, 230, 51, 21, accent, true, 'center', 15)
-  p.text(row.name, 254, 230, 313, 27, t.ink, true)
-  bindingMethod(p, t, row, 586, 230)
-  p.icon('star', 742, 218, 24, accent)
-  p.text('当前使用', 775, 230, 95, 21, accent, true)
-  p.text('SteamID', 196, 268, 91, 20, t.sub)
-  p.text(row.steamId, 289, 268, 410, 21, t.ink)
-  p.text('好友码', 196, 301, 91, 20, t.sub)
-  p.text(row.code, 289, 301, 410, 21, t.ink)
-  if (keys.length) {
-    p.rect(60, 343, 800, 1, t.line)
-    p.text('本群推送', 60, 387, 115, 20, t.ink, true)
-    badges(p, t, row, 196, 366, 664, keys, true)
-  }
-  return 185 + h
+function accountHeader (name, title, owner, summary, hour, symbol) {
+  const { p, t } = page(name, 920, hour)
+  const end = masthead(p, title)
+  p.icon(symbol, 34, 108, 24, dark)
+  const w = Math.min(204, Array.from(owner).length * 22 + 4)
+  p.text(owner, 69, 120, w, 22, dark, true, 'left', 17)
+  p.rect(84 + w, 110, 2, 20, '#956d3f')
+  p.text(summary, 103 + w, 120, end - w - 103, 21, dark, true, 'left', 16)
+  return { p, t }
 }
 
-export function bindingsSheet ({ owner, group, rows, keys }, hour = new Date().getHours()) {
-  const { p, t } = accountPage('bindings', '绑定账号', owner, '已绑定 ' + rows.length + ' 个 Steam 账号', hour, 'user')
-  // 仅置顶展示，保留数据库原序号，保证切换与解绑指令仍指向同一账号。
+function bindingRow (p, t, row, y, keys, current) {
+  const color = t.keys[current ? 0 : 1]
+  p.rect(54, y + 20, 84, 84, color, 42)
+  p.image(row.avatar, 58, y + 24, 76, 76, 38)
+  p.rect(155, y + 23, 58, 34, mix(t.panel, color, 0.15), 9)
+  p.text('#' + row.index, 155, y + 40, 58, 20, color, true, 'center', 14)
+  p.text(row.name, 226, y + 40, 516, 25, t.ink, true, 'left', 17)
+  bindingMethod(p, t, row, 759, y + 40)
+  p.text('SteamID', 155, y + 82, 82, 19, t.sub)
+  p.text(row.steamId, 241, y + 82, 235, 20, t.ink, false, 'left', 17)
+  p.rect(490, y + 71, 1.5, 22, t.line)
+  p.text('好友码', 510, y + 82, 68, 19, t.sub)
+  p.text(row.code, 581, y + 82, 280, 21, t.ink, true)
+  if (keys.length) {
+    p.text('本群推送', 54, y + 135, 97, 18, t.sub, true)
+    badges(p, t, row, 155, y + 114, 710, keys, true)
+  }
+}
+
+export function bindingsSheet ({ owner, group, rows, keys }, hour) {
+  const { p, t } = accountHeader('bindings', '绑定账号', owner, '已绑定 ' + rows.length + ' 个 Steam 账号', hour, 'user')
+  // 当前账号置顶，卡片仍显示绑定时的序号，方便切换与解绑。
   const current = rows.find(row => row.isBind)
   const others = rows.filter(row => row !== current)
-  let y = current ? selected(p, t, current, keys) : 185
-  if (others.length) y = heading(p, t, y, current ? '其他账号' : '全部账号', others.length, 'link')
-  for (const row of others) {
-    const h = keys.length ? 176 : 118
-    p.rect(32, y, 856, h, t.panel, 20)
-    avatar(p, t, row.avatar, 57, y + 22, 74)
-    p.rect(153, y + 26, 49, 32, t.off, 10)
-    p.text('#' + row.index, 153, y + 42, 49, 20, t.sub, true, 'center', 14)
-    p.text(row.name, 214, y + 42, 525, 24, t.ink, true)
-    bindingMethod(p, t, row, 759, y + 42)
-    p.text('SteamID', 153, y + 80, 83, 19, t.sub)
-    p.text(row.steamId, 237, y + 80, 240, 20, t.ink, false, 'left', 17)
-    p.rect(484, y + 69, 1, 22, t.line)
-    p.text('好友码', 505, y + 80, 70, 19, t.sub)
-    p.text(row.code, 578, y + 80, 267, 20, t.ink)
-    if (keys.length) badges(p, t, row, 153, y + 112, 710, keys, true)
-    y += h + 14
+  const step = keys.length ? 176 : 120
+  let y = 185
+  let number = 0
+  for (const list of [current ? [current] : [], others]) {
+    if (!list.length) continue
+    const active = list[0] === current
+    const h = 64 + step * list.length
+    chapter(p, t, {
+      x: 32, y, w: 856, h, number: ++number, icon: active ? 'star' : 'link',
+      title: active ? '当前使用' : current ? '其他账号' : '全部账号',
+      detail: active ? '' : list.length + ' 个账号'
+    })
+    list.forEach((row, i) => {
+      const top = y + 61 + step * i
+      if (i) p.rect(54, top, 812, 1.5, t.line)
+      bindingRow(p, t, row, top, keys, active)
+    })
+    y += h + 20
   }
-  if (others.length) y -= 14
-  return finish(p, t, y, keys.length ? group + '　·　彩色为已开启，灰色为未开启' : '序号对应原绑定顺序')
+  return footer(p, t, y + 24, keys.length ? group + '　·　彩色为已开启，灰色为未开启' : '序号对应原绑定顺序')
 }
