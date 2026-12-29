@@ -112,18 +112,20 @@ export function withStoreCountry (handler) {
   }
 }
 
-// 同一个数字可能同时是礼包 ID 和捆绑包 ID。接口按 id 索引结果，分类型请求避免互相覆盖。
+// 一次查询可见的套餐和捆绑包，同号商品按类型区分，礼物等重复项只取一次详情。
 export async function cartItems (lines, country) {
-  async function query (key) {
-    const ids = [...new Set(lines.map(i => i[key]).filter(Boolean))]
-    if (!ids.length) return {}
-    return api.IStoreBrowseService.GetItems(ids.map(id => ({ [key]: id })), { include_assets: true }, country)
-      .catch(() => ({}))
+  const products = new Map()
+  const key = line => line.packageid ? 'sub:' + line.packageid : 'bundle:' + line.bundleid
+  for (const line of lines) {
+    if (line.packageid) products.set(key(line), { packageid: line.packageid })
+    else if (line.bundleid) products.set(key(line), { bundleid: line.bundleid })
   }
-  const [packages, bundles] = await Promise.all([query('packageid'), query('bundleid')])
+  const items = products.size
+    ? await api.IStoreBrowseService.GetItems([...products.values()], { include_assets: true }, country).catch(() => ({}))
+    : {}
   return lines.map(line => {
     const id = line.packageid || line.bundleid
-    const item = (line.packageid ? packages : bundles)[id] || {}
+    const item = items[key(line)] || items[id] || {}
     const image = item.assets?.asset_url_format ? asset(item, 'header') : ''
     const fallback = item.appid ? utils.steam.getHeaderImgUrlByAppid(item.appid) : ''
     return {
@@ -172,17 +174,44 @@ export function gameInfo (item, { parents, names }, country, fallback = {}) {
   }
 }
 
-export async function searchStore (keyword, { hiddenLength, countryCode }) {
+async function searchPage (keyword, limit, countryCode) {
+  let response
+  try {
+    response = await api.IStoreQueryService.SearchSuggestions(keyword, limit, countryCode)
+  } catch { /* 商店接口不可用时尝试旧版网页搜索 */ }
+  const total = response?.metadata?.total_matching_records
+  const rows = response?.store_items
+  if (Array.isArray(rows)) {
+    const unique = new Map()
+    for (const row of rows) {
+      if (row?.item_type !== 0 || row.success !== 1 || !row.id || !row.name) continue
+      if (!unique.has(row.id)) unique.set(row.id, row)
+    }
+    if (unique.size) {
+      const items = [...unique.values()].slice(0, limit)
+      return { items, count: Math.max(unique.size, Number(total) || 0) }
+    }
+  }
+  // 无匹配时 Steam 只返回 metadata。仅异常或缺少有效商品时才回退。
+  if (total === 0 || (Array.isArray(rows) && !rows.length && !total)) return null
   const results = suggestions(await api.store.search(keyword))
   if (!results.length) return null
-  const visible = results.slice(0, displayLimit(hiddenLength))
+  const visible = results.slice(0, limit)
   const info = await api.IStoreBrowseService.GetItems(visible.map(g => g.appid), {
     ...common, include_tag_count: 3
-  }).catch(() => ({}))
+  }, countryCode).catch(() => ({}))
   const items = visible.map(g => ({ id: g.appid, ...info[g.appid] }))
+  return { items, count: results.length, fallback: visible }
+}
+
+export async function searchStore (keyword, { hiddenLength, countryCode }) {
+  const page = await searchPage(keyword, displayLimit(hiddenLength), countryCode)
+  if (!page) return null
+  const { items, count, fallback } = page
+  const info = _.keyBy(items, 'id')
   const extra = await extras(items, info)
   const normalize = name => name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
-  const games = items.map((item, i) => gameInfo(item, extra, countryCode, visible[i]))
+  const games = items.map((item, i) => gameInfo(item, extra, countryCode, fallback?.[i]))
   const query = normalize(keyword)
   const match = games.find(g => g.kind === '游戏' && normalize(g.name) === query)
   if (match) {
@@ -193,7 +222,7 @@ export async function searchStore (keyword, { hiddenLength, countryCode }) {
       match.image = hero
     }
   }
-  return { keyword, games, count: results.length, country: countryCode }
+  return { keyword, games, count, country: countryCode }
 }
 
 function platforms (item) {

@@ -20,8 +20,8 @@ export function redact (value, steam = {}, extra = []) {
     }
   }
   text = text.replace(/(https?:\/\/)[^/\s@]+@/gi, '$1***@')
-    .replace(/([?&](?:key|access_token|refresh_token)=)[^&\s]+/gi, '$1***')
-    .replace(/((?:authorization|cookie):\s*)[^\r\n]+/gi, '$1***')
+    .replace(/((?:^|[?&\s])(?:key|access_token|refresh_token)=)[^&\s]+/gi, '$1***')
+    .replace(/((?:authorization|cookie|x-webapi-key):\s*)[^\r\n]+/gi, '$1***')
   for (const secret of [...secrets].filter(Boolean).sort((a, b) => b.length - a.length)) {
     text = text.replaceAll(String(secret), '***')
   }

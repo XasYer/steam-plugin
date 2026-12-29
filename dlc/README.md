@@ -694,6 +694,10 @@ DLC 可以直接复用主插件导出的函数，无需模拟发送机器人指�
 | [#components](../components/index.js) | `ctx.Render.render(path, params)` | 渲染图片。也可导入 `Config`、`Version` 等组件 |
 | [#lib](../lib/index.js) | 通过 `import { logger, segment } from '#lib'` 导入 | 使用框架日志和消息段工具 |
 
+`ctx.api.IStoreBrowseService.GetItems` 查询单一类型时仍按数字 ID 取值。同时查询多种商品时，改用带类型的键。例如传入 `[{ appid: 240 }, { bundleid: 240 }]` 后，分别读取 `items['app:240']` 和 `items['bundle:240']`。套餐使用 `sub:编号`。
+
+`ctx.api.IPlayerService.GetGameAchievements(appid)` 仍返回成就数组。需要核对玩家进度版本时，传入第二个参数 `true` 获取包含 `schema_hash`、`groups` 和 `achievements` 的完整响应。
+
 ### 在指令中调用
 
 把下面的对象加入 `commands`。发送 `#绑定资料` 时，先查询当前绑定，再通过主插件的 Steam 接口读取昵称，并用工具函数转换好友码。

@@ -7,6 +7,8 @@ import { singleFlight } from './utils/pool.js'
 
 const hour = 3600000
 const schemas = new LruCache(100, 6 * hour, 16 * 1024 * 1024)
+// 新版成就定义自带全球解锁率，沿用半小时有效期。
+const definitions = new LruCache(100, hour / 2, 16 * 1024 * 1024)
 const percentages = new LruCache(100, hour / 2, 4 * 1024 * 1024)
 const covers = new LruCache(100, 6 * hour)
 
@@ -57,8 +59,7 @@ export function achievementIcon (item, locked) {
 function achievementRows (definitions, user, global) {
   const rates = new Map()
   for (const { name, percent } of global || []) {
-    const n = Number(percent)
-    if (percent != null && percent !== '' && n >= 0 && n <= 100) rates.set(name, n)
+    rates.set(name, percentage(percent))
   }
   const unlocked = user && unlockedNames(Array.isArray(user.achievements) ? user.achievements : [])
   return definitions.map(a => {
@@ -93,23 +94,103 @@ function statRows (appid, schema, stats) {
   })
 }
 
+function playerSchema (appid) {
+  return cached(definitions, 'definitions:' + appid, async () => {
+    const schema = await api.IPlayerService.GetGameAchievements(appid, true)
+    if (!Array.isArray(schema?.achievements) || !schema.achievements.length) return
+    if (schema.achievements.some(item => item.internal_key == null)) return
+    return schema
+  })
+}
+
+function iconUrl (appid, file) {
+  if (!file || /^https?:\/\//i.test(file)) return file
+  return `https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/${appid}/${file}`
+}
+
+function percentage (value) {
+  const n = Number(value)
+  if (value != null && value !== '' && n >= 0 && n <= 100) return n
+}
+
+async function playerRows (appid, steamId) {
+  const [initial, user] = await Promise.all([
+    playerSchema(appid),
+    steamId && api.IPlayerService.GetUserAchievements(steamId, appid)
+  ])
+  let schema = initial
+  if (!schema) return
+  if (steamId) {
+    // 私密、未知与确实未解锁分开处理。新旧定义不能按数组位置拼在一起。
+    if (!user || (!Array.isArray(user.achievements) && !user.schema_hash)) return
+    if (user.schema_hash != null && schema.schema_hash !== user.schema_hash) {
+      definitions.delete('definitions:' + appid)
+      schema = await playerSchema(appid)
+      if (!schema || schema.schema_hash !== user.schema_hash) return
+    }
+  }
+  const progress = new Map((user?.achievements || []).map(row => [row.internal_key, row]))
+  const groups = new Map(schema.groups?.map(group => [group.groupid, group]))
+  const visible = schema.achievements.filter(item => {
+    const group = groups.get(item.groupid)
+    return !item.archived && !group?.archived && !group?.developeronly && group?.ispublic !== false
+  })
+  let extra
+  if (visible.some(a => percentage(a.player_percent_unlocked) == null)) {
+    const rates = await cached(percentages, 'rates:' + appid + ':' + schema.schema_hash, async () => {
+      const rows = await api.IPlayerService.GetGlobalAchievementPercentages(appid)
+      return rows.length ? rows : null
+    })
+    extra = new Map(rates?.map(row => [row.internal_key, percentage(row.player_percent_unlocked)]))
+  }
+  const rows = visible.map(item => {
+    const record = progress.get(item.internal_key)
+    const locked = !!steamId && !record?.unlocked
+    const icon = locked && item.icon_gray ? item.icon_gray : item.icon
+    return {
+      name: item.localized_name || item.internal_name,
+      note: item.hidden ? '隐藏成就' : item.localized_desc,
+      image: iconUrl(appid, icon), locked,
+      unlockTime: !locked && record?.unlock_time > 0 ? record.unlock_time : undefined,
+      rate: percentage(item.player_percent_unlocked) ?? extra?.get(item.internal_key)
+    }
+  })
+  if (rows.length && (steamId || rows.some(row => row.rate != null))) return rows
+}
+
+async function legacyData (appid, steamId, stats) {
+  const [game, global, user] = await Promise.all([
+    gameSchema(appid), !stats && globalRates(appid),
+    steamId && api.ISteamUserStats.GetUserStatsForGame(appid, steamId).catch(() => null)
+  ])
+  return { game, global, user }
+}
+
+async function reportData (appid, steamId, stats) {
+  if (!stats) {
+    const rows = await playerRows(appid, steamId).catch(() => null)
+    if (rows) return { rows }
+  }
+  return legacyData(appid, steamId, stats)
+}
+
 export async function achievementReport (kind, e, options) {
   const { appid, steamId } = options
   const stats = kind === 'stats'
   const personal = kind !== 'global'
-  const [game, cover, global, user, owner] = await Promise.all([
-    gameSchema(appid), gameCover(appid), !stats && globalRates(appid),
-    personal && api.ISteamUserStats.GetUserStatsForGame(appid, steamId).catch(() => null),
+  const [data, cover, owner] = await Promise.all([
+    reportData(appid, personal ? steamId : undefined, stats), gameCover(appid),
     personal && libraryOwner(e, options)
   ])
+  const { game, user, global } = data
   const title = cover?.title || game?.gameName || 'AppID ' + appid
   const schema = game?.availableGameStats
-  let rows
+  let rows = data.rows
   if (stats) {
     if (!user) return `未能获取该玩家在 ${title} 的统计数据，请检查游戏隐私设置或稍后再试`
     rows = statRows(appid, schema || {}, Array.isArray(user.stats) ? user.stats : [])
     if (!rows.length) return `暂无该玩家在 ${title} 的统计数据`
-  } else {
+  } else if (!rows) {
     if (!schema) return `未能获取 ${title} 的游戏数据，请稍后再试`
     if (!schema.achievements?.length) return `${title} 没有可展示的成就`
     if (personal && !Array.isArray(user?.achievements) && !user?.steamID && !Array.isArray(user?.stats)) {

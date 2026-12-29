@@ -1,3 +1,4 @@
+import moment from 'moment'
 import { displayLimit, gridRows } from './grid.js'
 import { wrapWords } from './text.js'
 import { paths } from '../pictures/icons.js'
@@ -156,6 +157,12 @@ function achievementCard (l, item, card, columns) {
     const xBar = stacked ? left : start
     bar(l, xBar, y + h - 17, stacked ? w - 2 * inset : room, item.rate / 100, color)
   }
+  if (l.kind === 'personal' && item.unlockTime) {
+    const when = moment.unix(item.unlockTime)
+    const text = when.format(dense ? 'YYYY.MM.DD HH:mm' : 'YYYY.MM.DD HH:mm 解锁')
+    label(l, text, stacked ? left : start, y + h - (dense ? 19 : 23), stacked ? w - inset * 2 : room,
+      dense ? 13 : 15, muted, false)
+  }
 }
 
 function statCard (l, item, card, columns) {
@@ -188,9 +195,10 @@ function grid (l, group, visible, y) {
   const tasks = group.icon === 'trophy' && stats
   const n = l.shown
   const columns = tasks ? 2 : n > 120 ? 6 : n > 80 ? 5 : n > 48 ? 4 : stats || n > 24 ? 3 : 2
+  const dated = l.kind === 'personal' && visible.some(row => row.unlockTime)
   const h = stats
     ? tasks ? 118 : columns >= 4 ? 138 : 170
-    : (columns > 4 ? 126 : columns > 2 ? 99 : 114) + (l.kind === 'global' ? 14 : 0)
+    : (columns > 4 ? 126 : columns > 2 ? 99 : 114) + (l.kind === 'global' ? 14 : dated ? 22 : 0)
   const tally = visible.length === group.rows.length ? visible.length : visible.length + ' / ' + group.rows.length
   const fill = { lock: tabs[2], trophy: tabs[0], globe: tabs[1], graph: tabs[4] }
   l.headings.push({ title: group.title + '　' + tally, icon: group.icon, note: group.note, color: fill[group.icon], y })

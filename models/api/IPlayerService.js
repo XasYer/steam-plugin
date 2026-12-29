@@ -241,25 +241,29 @@ export async function GetFriendsGameplayInfo (accessToken, appid) {
   }).then(res => res.response)
 }
 
-/**
- * 也是获取指定游戏的全局成就百分比
- * @param {string} appid
- * @returns {Promise<{
-*  internal_name: string,
-*  localized_name: string,
-*  localized_desc: string,
-*  icon: string,
-*  icon_gray: string,
-*  hidden: boolean,
-*  player_percent_unlocked: string,
-* }>}
-*/
-export async function GetGameAchievements (appid) {
-  return utils.request.get('IPlayerService/GetGameAchievements/v1', {
-    params: {
-      appid
-    }
-  }).then(res => res.response.achievements || [])
+// 默认仍向 DLC 返回数组。内置查询需要 schema_hash，以便与玩家进度核对。
+export async function GetGameAchievements (appid, includeSchema = false) {
+  const { response } = await utils.request.get('IPlayerService/GetGameAchievements/v1', {
+    dedupe: true,
+    params: { key: undefined, appid }
+  })
+  return includeSchema ? response : response.achievements || []
+}
+
+export async function GetUserAchievements (steamid, appid) {
+  const res = await utils.request.get('IPlayerService/GetUserAchievements/v1', {
+    params: { key: undefined, steamid, appid }
+  })
+  return res.response
+}
+
+// 仅游戏定义缺少解锁率时才请求。
+export async function GetGlobalAchievementPercentages (appid) {
+  const res = await utils.request.get('IPlayerService/GetGlobalAchievementPercentages/v1', {
+    dedupe: true,
+    params: { key: undefined, appid }
+  })
+  return res.response?.achievements || []
 }
 
 /**
@@ -705,12 +709,13 @@ export async function GetSteamLevelDistribution (playerLevel) {
 /**
  * 获取用户在指定应用列表中获得的最佳成就。
  * @param {string} steamid
- * @param {number[]} appids
- * @param {number} maxAchievements
+ * @param {number|number[]} appids
+ * @param {number} [maxAchievements]
  * @returns {Promise<{
  *   appid: number,
  *   total_achievements: number,
- * }>}
+ *   achievements?: { name: string, desc: string, icon: string, player_percent_unlocked: string }[]
+ * }[]>}
  */
 export async function GetTopAchievementsForGames (steamid, appids, maxAchievements = 8) {
   !Array.isArray(appids) && (appids = [appids])
@@ -720,7 +725,7 @@ export async function GetTopAchievementsForGames (steamid, appids, maxAchievemen
     appids,
     max_achievements: maxAchievements
   }
-  return await utils.request.post('IPlayerService/GetTopAchievementsForGames/v1', {
+  return utils.request.get('IPlayerService/GetTopAchievementsForGames/v1', {
     params: {
       input_json: JSON.stringify(input)
     }

@@ -2,8 +2,11 @@ import _ from 'lodash'
 import { utils } from '#models'
 import { Config } from '#components'
 
+const itemTypes = ['appid', 'packageid', 'bundleid']
+const itemPrefixes = ['app', 'sub', 'bundle']
+
 /**
- * 获取多个appid的游戏信息
+ * 单一类型按数字 ID 索引，混查时使用 app:240、sub:37、bundle:240，避免不同商品同号覆盖。
  * @param {{
  *   appid?:string
  *   packageid?:string
@@ -36,7 +39,7 @@ import { Config } from '#components'
  *   [appid: string | number] : {
  *     item_type: number,
  *     id: number,
- *     success: boolean,
+ *     success: number,
  *     visible: boolean,
  *     name: string,
  *     store_url_path: string,
@@ -185,18 +188,14 @@ import { Config } from '#components'
 export async function GetItems (appids, options = {}, countryCode = Config.other.countryCode) {
   if (!Array.isArray(appids)) appids = [appids]
   if (!appids.length) return {}
+  const ids = appids.map(id => typeof id === 'object' ? id : { appid: id })
+  const mixed = itemTypes.filter(key => ids.some(id => id[key] != null)).length > 1
   const result = {}
   // 受url长度限制, 大概三百多快四百就会到上限；多 Key 时并发拉取各分片。
-  const chunks = _.chunk(appids, 300)
-  const pages = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async i => {
+  const chunks = _.chunk(ids, 300)
+  const pages = await utils.request.mapConcurrent(chunks, utils.request.getApiConcurrency(), async batch => {
     const data = {
-      ids: i.map(appid => {
-        if (typeof appid !== 'object') {
-          return { appid }
-        } else {
-          return appid
-        }
-      }),
+      ids: batch,
       country_code: countryCode,
       context: {
         language: 'schinese',
@@ -213,7 +212,11 @@ export async function GetItems (appids, options = {}, countryCode = Config.other
     return res.response.store_items || []
   })
   for (const items of pages) {
-    Object.assign(result, _.keyBy(items, i => i.success === 1 ? i.id : 0))
+    for (const item of items) {
+      if (item.success !== 1) continue
+      const type = itemPrefixes[item.item_type]
+      result[mixed ? type + ':' + item.id : item.id] = item
+    }
   }
   return result
 }

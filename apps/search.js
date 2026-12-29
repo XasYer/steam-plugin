@@ -10,7 +10,8 @@ const rule = {
   search: {
     reg: App.getReg('(?:搜索|search|查找|find)\\s*(.*)'),
     cfg: {
-      tips: true
+      tips: true,
+      apiKey: false
     },
     fnc: async e => {
       const name = rule.search.reg.exec(e.msg)[1].trim()

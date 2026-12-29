@@ -11,15 +11,20 @@ async function show (kind, e, options) {
   return typeof report === 'string' ? report : Render.render('achievement/index', report)
 }
 
+function playerRule (name, kind) {
+  return {
+    reg: App.getReg(name + '\\s*(\\d+|\\d+[-:\\s]\\d+)?'),
+    cfg: { tips: true, steamId: true, appid: true, apiKey: kind === 'stats' },
+    fnc: (e, options) => show(kind, e, options)
+  }
+}
+
 const rule = {
-  achievements: {
-    reg: App.getReg('(成就|统计)\\s*(\\d+|\\d+[-:\\s]\\d+)?'),
-    cfg: { tips: true, steamId: true, appid: true },
-    fnc: (e, options) => show(e.msg.includes('成就') ? 'personal' : 'stats', e, options)
-  },
+  achievements: playerRule('成就', 'personal'),
+  stats: playerRule('统计', 'stats'),
   achievementStats: {
     reg: App.getReg('成就统计\\s*(\\d*)'),
-    cfg: { tips: true, appid: true },
+    cfg: { tips: true, appid: true, apiKey: false },
     fnc: (e, options) => show('global', e, options)
   }
 }

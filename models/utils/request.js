@@ -5,6 +5,7 @@ import { logger } from '#lib'
 import { apiKeys, coolKey, countRequest, getApiConcurrency, releaseKey, reserveKey } from './keyPool.js'
 import { createPool, singleFlight } from './pool.js'
 import { baseURLs, coolNode, getProxyAgents, proxies } from './proxy.js'
+import { checkWebApiResult, needsWebApiKey, SteamResultError, webApiOptions } from './webApi.js'
 
 export { getApiConcurrency }
 export { mapConcurrent, singleFlight } from './pool.js'
@@ -23,13 +24,15 @@ export function getBaseURL (target) {
 
 // 在最底层限制实际 HTTP 请求，分片、定时任务和 DLC 可以共享额度，嵌套调用也不会互相等待。
 export default async function request (url, options = {}) {
-  const { target = 'api', method = 'GET', params = {}, ...config } = options
+  const { target = 'api', method: verb = 'GET', params = {}, ...config } = options
+  const method = verb.toUpperCase()
   const bases = config.baseURL ? [config.baseURL] : baseURLs(origins[target], target + 'Proxy')
   const nodes = proxies()
-  const needKey = target === 'api' && !config.baseURL && !/^(?:[a-z]+:)?\/\//i.test(url) &&
-    !params.access_token && !Object.hasOwn(params, 'key')
-  const keys = needKey ? apiKeys() : []
-  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+  const webApi = target === 'api' && !config.baseURL && !/^(?:[a-z]+:)?\/\//i.test(url)
+  const keys = webApi && needsWebApiKey(params, config) ? apiKeys() : []
+  const retryable = ['GET', 'HEAD', 'OPTIONS'].includes(method)
+  const fields = { l: 'schinese', cc: Config.other.countryCode, language: 'schinese', ...params }
+  if (webApi) delete fields.key
   const timeout = Math.max(1, Number(Config.steam.timeout) || 5) * 1000
   const start = Date.now()
   const budget = Math.min(2147483647, Math.ceil(timeout * 3))
@@ -52,21 +55,24 @@ export default async function request (url, options = {}) {
         const remaining = deadline - Date.now()
         if (remaining <= 0) throw lastError || new Error('Steam 请求排队超时')
         countRequest(`steam-plugin:api:${day}:${url.split('?')[0]}`)
+        const httpOptions = webApi
+          ? webApiOptions(method, config, fields, params.key ?? key)
+          : { ...config, params: fields }
         const res = await axios.request({
           ...getProxyAgents(nodes[node] || ''),
-          ...config,
+          ...httpOptions,
           signal,
           method,
           url,
           baseURL: bases[base],
-          params: { key, l: 'schinese', cc: Config.other.countryCode, language: 'schinese', ...params },
           timeout: Math.min(remaining, timeout)
         })
+        if (webApi) checkWebApiResult(res, method)
         success = true
         logger.info(`请求api成功: ${url.split('?')[0]}, 耗时: ${Date.now() - start}ms`)
         return { data: res.data }
       } catch (error) {
-        if (signal.aborted || axios.isCancel(error)) throw error
+        if (error instanceof SteamResultError || signal.aborted || axios.isCancel(error)) throw error
         const status = error.response?.status ?? error.status
         const altBase = base + 1 < bases.length
         const altProxy = node + 1 < nodes.length

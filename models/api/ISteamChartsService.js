@@ -1,12 +1,17 @@
 import { utils } from '#models'
 import { Config } from '#components'
 
-// 这两个接口接收 UTC 秒时间戳。未公布的月份也会返回 HTTP 200 和空 response。
+// 时间参数为 UTC 秒。未公布的月榜可能返回 HTTP 200 和 EResult 42（无匹配项）。
 export async function GetMonthTopAppReleases (rtimeMonth) {
-  const res = await utils.request.get('ISteamChartsService/GetMonthTopAppReleases/v1', {
-    params: { rtime_month: rtimeMonth }
-  })
-  return res.response.top_combined_app_and_dlc_releases || []
+  try {
+    const res = await utils.request.get('ISteamChartsService/GetMonthTopAppReleases/v1', {
+      params: { rtime_month: rtimeMonth }
+    })
+    return res.response.top_combined_app_and_dlc_releases || []
+  } catch (error) {
+    if (error.eresult === 42) return []
+    throw error
+  }
 }
 
 export async function GetYearTopAppReleases (rtimeYear) {
