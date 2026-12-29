@@ -1,3 +1,4 @@
+import { withAbort } from '../utils/pool.js'
 import { LruCache } from '../utils/cache.js'
 import { downloadAsset } from '../utils/assets.js'
 
@@ -19,16 +20,9 @@ async function sharedBuffer (url, signal) {
     downloads.set(url, job)
   }
   job.users++
-  let cancel
   try {
-    if (!signal) return await job.promise
-    const cancelled = new Promise((resolve, reject) => {
-      cancel = () => reject(signal.reason)
-      signal.addEventListener('abort', cancel, { once: true })
-    })
-    return await Promise.race([job.promise, cancelled])
+    return await withAbort(signal, () => job.promise)
   } finally {
-    if (cancel) signal.removeEventListener('abort', cancel)
     if (--job.users === 0 && downloads.get(url) === job) {
       downloads.delete(url)
       job.controller.abort()

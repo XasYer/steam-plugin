@@ -57,3 +57,19 @@ export function createPool (limit) {
     }
   }
 }
+
+// 取消当前等待，不主动终止可能仍被其他请求复用的任务。
+export async function withAbort (signal, run) {
+  if (!signal) return run()
+  signal.throwIfAborted()
+  let cancel
+  const stop = new Promise((resolve, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    return await Promise.race([run(), stop])
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}

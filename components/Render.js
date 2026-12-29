@@ -1,7 +1,8 @@
 import { findTemplate, isThemeImage, renderOverride } from './dlc/templates.js'
 import { pages } from '../models/pictures/pages.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
-import { join } from 'path'
+import { withAbort } from '../models/utils/pool.js'
+import { join } from 'node:path'
 import { logger, puppeteer } from '#lib'
 import { canvas, utils } from '#models'
 import { Version, Config } from '#components'
@@ -9,20 +10,6 @@ import { Version, Config } from '#components'
 function scale (pct = 1) {
   const ratio = Math.min(2, Math.max(0.5, Config.other.renderScale / 100))
   return `style=transform:scale(${pct * ratio})`
-}
-
-async function within (signal, run) {
-  signal.throwIfAborted()
-  let cancel
-  const stop = new Promise((resolve, reject) => {
-    cancel = () => reject(signal.reason)
-    signal.addEventListener('abort', cancel, { once: true })
-  })
-  try {
-    return await Promise.race([run(), stop])
-  } finally {
-    signal.removeEventListener('abort', cancel)
-  }
 }
 
 const Render = {
@@ -36,7 +23,7 @@ const Render = {
     const timer = AbortSignal.timeout(Math.max(1, deadline - Date.now()))
     const signal = options.signal ? AbortSignal.any([timer, options.signal]) : timer
     try {
-      return await within(signal, () => renderTemplate(path, params, options, signal, deadline, theme))
+      return await withAbort(signal, () => renderTemplate(path, params, options, signal, deadline, theme))
     } catch (error) {
       if (options.theme) throw error
       if (!options.signal?.aborted) logger.error('图片生成失败', path, error)
@@ -122,7 +109,7 @@ async function renderImage (path, data, options, signal, deadline) {
   const browser = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
   const browserData = browserParams(path, data, timeout)
   try {
-    const img = await within(browser, () => puppeteer.screenshot(`${Version.pluginName}/${path}`, browserData))
+    const img = await withAbort(browser, () => puppeteer.screenshot(`${Version.pluginName}/${path}`, browserData))
     if (options.theme ? isThemeImage(img) : img && img !== Config.tips.makeImageFailedTips) return img
   } catch (error) {
     if (options.theme && !canDraw) throw error
