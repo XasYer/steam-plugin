@@ -1,0 +1,13 @@
+@font-face { font-family: MiSans; src: url("font/MiSans-Normal.ttf"); }
+@font-face { font-family: MiSans; font-weight: 700; src: url("font/MiSans-Bold.ttf"); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: MiSans,sans-serif; transform-origin: 0 0; }
+main { position: relative; overflow: hidden; }
+figure, img, i, svg, span { position: absolute; }
+span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.22; transform: translateY(-50%); }
+figure { background: #254159; overflow: hidden; }
+figure svg { width: 56%; height: 56%; top: 22%; left: 22%; color: #89abc5; }
+img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pixel { background: transparent; }
+.pixel img { image-rendering: pixelated; object-position: top; }
+.line { stroke: currentColor; fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-width: 2; }

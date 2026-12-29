@@ -1,4 +1,5 @@
 import { pushLayout } from '../models/pushLayout.js'
+import { sheetLayout } from '../models/pictures/sheet.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
@@ -84,7 +85,11 @@ async function renderTemplate (path, params, options, signal, deadline) {
     },
     ...params
   }
-  if (path === 'achievement/index') {
+  if (path === 'common/sheet') {
+    data.layout = sheetLayout(params.sheet, Config.other.renderScale)
+    data.saveId = params.sheet.name
+    draw = images => canvas.sheet.render(data.layout, images)
+  } else if (path === 'achievement/index') {
     data.layout = achievementLayout(params, Config.other.hiddenLength, Config.other.renderScale)
     draw = images => canvas.achievement.render(data.layout, images)
   } else if (path === 'discounts/index') {

@@ -2,6 +2,8 @@ import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
 import _ from 'lodash'
 import { groupSnapshot } from '../models/group.js'
+import { subscriptionList } from '../models/subscriptions.js'
+import { subscriptionsSheet } from '../models/pictures/accounts.js'
 
 // 由内置应用或 DLC 加载器启动，单独导入模块时不运行推送。
 export const enable = () => task.startTask()
@@ -178,71 +180,13 @@ const rule = {
   },
   list: {
     reg: App.getReg('(本群)?推送列表'),
+    cfg: { group: true },
     fnc: async e => {
       const g = utils.bot.checkGroup(e.group_id)
-      if (!g.success) {
-        return g.message
-      }
-      const list = await db.push.getAllByGroupId(e.group_id, {
-        play: true,
-        state: true,
-        inventory: true,
-        wishlist: true
-      })
-      if (!list.length) {
-        return '本群还没有推送用户哦'
-      }
-      const play = []
-      const state = []
-      const inventory = []
-      const wishlist = []
-      for (const i of list) {
-        const name = i.userId == '0' ? 'N/A' : await utils.bot.getUserName(i.botId, i.userId, i.groupId) || i.userId
-        const info = {
-          name,
-          desc: i.steamId,
-          image: await utils.bot.getUserAvatar(i.botId, i.userId == '0' ? i.botId : i.userId, i.groupId),
-          isAvatar: true
-        }
-        if (i.play) {
-          play.push(info)
-        }
-        if (i.state) {
-          state.push(info)
-        }
-        if (i.inventory) {
-          inventory.push(info)
-        }
-        if (i.wishlist) {
-          wishlist.push(info)
-        }
-      }
-      const data = []
-      if (play.length) {
-        data.push({
-          title: '开启游玩推送的用户',
-          games: play
-        })
-      }
-      if (state.length) {
-        data.push({
-          title: '开启状态推送的用户',
-          games: state
-        })
-      }
-      if (inventory.length) {
-        data.push({
-          title: '开启库存推送的用户',
-          games: inventory
-        })
-      }
-      if (wishlist.length) {
-        data.push({
-          title: '开启愿望单推送的用户',
-          games: wishlist
-        })
-      }
-      return await Render.render('inventory/index', { data })
+      if (!g.success) return g.message
+      const data = await subscriptionList(e, Config.other.hiddenLength)
+      if (!data) return '本群还没有推送用户哦'
+      return Render.render('common/sheet', { sheet: subscriptionsSheet(data) })
     }
   },
   now: {

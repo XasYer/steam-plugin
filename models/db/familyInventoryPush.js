@@ -101,6 +101,11 @@ export async function del (userId, steamId, botId, groupId, transaction) {
   })
 }
 
+// 仅查询本群的订阅，不加载其他群的账号资料。
+export function getAllByGroupId (groupId) {
+  return table.findAll({ where: { groupId: String(groupId) }, order: [['id', 'ASC']], raw: true })
+}
+
 /**
  * 获取所有推送群组
  * @param {boolean} [filter=true] 是否使用黑白名单查找 默认开启
