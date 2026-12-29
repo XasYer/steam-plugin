@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { Config, Version } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
-import { drawBoards } from './groupStats.js'
+import { groupStatsSheet } from '../pictures/groupStats.js'
+import { renderManual } from './sheet.js'
 
 const ink = '#142d49'
 const muted = '#5f748c'
@@ -239,6 +240,7 @@ function drawStatus (ctx, page, layout, add) {
 }
 
 export async function render (page, layout, signal = AbortSignal.timeout(12000)) {
+  if (page.boards) return renderManual(groupStatsSheet({ page, layout }), layout.scale, signal)
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale, night } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -259,8 +261,7 @@ export async function render (page, layout, signal = AbortSignal.timeout(12000))
     slots.get(source).draws.push(draw)
   }
   add(join(Version.pluginPath, 'resources', 'group', layout.banner), image => header(ctx, page, layout, image))
-  if (page.boards) drawBoards(ctx, layout, add)
-  else if (page.playing) drawPlaying(ctx, layout, add)
+  if (page.playing) drawPlaying(ctx, layout, add)
   else drawStatus(ctx, page, layout, add)
   await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
     for (const draw of slot.draws) draw(image)

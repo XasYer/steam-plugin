@@ -27,7 +27,7 @@ function game (row, item, hero) {
   }
 }
 
-export async function groupStats (event, stats, hour = new Date().getHours()) {
+export async function groupStats (event, stats) {
   const available = rankings.filter(([key]) => stats[key]?.length)
   if (!available.length) return
   const users = available.flatMap(([key]) => key.startsWith('user') ? stats[key] : [])
@@ -53,7 +53,7 @@ export async function groupStats (event, stats, hour = new Date().getHours()) {
   })
   const count = Math.max(...boards.map(board => board.rows.length))
   return {
-    boards, night: hour < 6 || hour >= 18, group: groupName(event),
+    boards, group: groupName(event),
     summary: '累计排名 · 前 ' + count + ' 名'
   }
 }
