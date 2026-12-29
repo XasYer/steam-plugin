@@ -1,6 +1,7 @@
-import { join } from 'node:path'
+import { pushSheet } from '../pictures/push.js'
+import { renderManual } from './sheet.js'
 import pushPalette from '../../resources/push/palette.cjs'
-import { Config, Version } from '#components'
+import { Config } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
 
@@ -59,62 +60,6 @@ function changeTitle (ctx, row, x, y, width, ink, muted) {
   const prev = text(ctx, row.previous, x, y, 27, muted, (width - 48) / 2, 'Bold')
   text(ctx, '→', x + prev + 10, y, 27, muted, 32, 'Bold')
   text(ctx, row.title, x + prev + 48, y, 29, ink, width - prev - 48, 'Bold')
-}
-
-function drawPresence (ctx, row, scene, face, theme) {
-  const { bg, ink, muted, color, chip, nameSize, durationSize } = theme
-  const edge = pushPalette(face, false, canvasPKG.createCanvas)?.edge || '#dbe4ed'
-  box(ctx, 0, 0, 830, 204, bg)
-  if (scene) {
-    ctx.save()
-    ctx.imageSmoothingEnabled = false
-    ctx.drawImage(scene, 350, 0, 480, 204)
-    ctx.restore()
-  }
-  const glow = ctx.createRadialGradient(70, 16, 0, 70, 16, 305)
-  glow.addColorStop(0, edge + (row.online ? '88' : '27'))
-  glow.addColorStop(1, edge + '00')
-  box(ctx, 0, 0, 375, 204, glow)
-
-  avatar(ctx, face, 40, 49, 106, '#ffffffaa')
-  ctx.save()
-  const ring = ctx.createLinearGradient(31, 40, 155, 164)
-  ring.addColorStop(0, color)
-  ring.addColorStop(1, color + '44')
-  ctx.strokeStyle = ring
-  ctx.lineWidth = 3
-  ctx.lineCap = 'round'
-  ctx.setLineDash([140, 14, 25, 14, 138, 59])
-  ctx.lineDashOffset = -70
-  ctx.beginPath()
-  ctx.arc(93, 102, 62, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.restore()
-  statusDot(ctx, 140, 142, color, bg, 11, 5)
-
-  const { steamName } = row.users[0]
-  ctx.save()
-  if (steamName) ctx.translate(0, -19)
-  const x = 181 + text(ctx, row.names, 181, 78 + nameSize * 0.4, nameSize, ink, 220, 'Bold') + 18
-  box(ctx, x, 55, 132, 46, chip, 16)
-  if (row.online) bars(ctx, x + 14, 78, color)
-  else {
-    box(ctx, x + 18, 69, 6, 18, color, 2)
-    box(ctx, x + 29, 69, 6, 18, color, 2)
-  }
-  text(ctx, row.action, x + 46, 87, 25, color, 82, 'Bold')
-  if (steamName) {
-    text(ctx, 'Steam · ' + steamName, 181, 132, 22, muted, 354)
-    ctx.translate(0, 38)
-  }
-  steamMark(ctx, 181, 122, muted, bg, 26)
-  text(ctx, row.time, 219, 144, 25, muted, 81, 'Bold')
-  if (row.elapsed) {
-    box(ctx, 303, 132, 6, 6, muted, 3)
-    text(ctx, row.online ? '此前离线' : '本次在线', 326, 143, 22, muted)
-    text(ctx, row.elapsed, 423, 135 + durationSize * 0.36, durationSize, muted, 171, 'Bold')
-  }
-  ctx.restore()
 }
 
 function drawSwitch (ctx, row, cover, face, tone) {
@@ -278,19 +223,21 @@ function drawCollection (ctx, card, layout, slots) {
 
 export async function render (card, layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
+  const sheet = pushSheet({ card, layout })
+  if (sheet) return renderManual(sheet, layout.scale, signal)
   const { width, height, scale } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
   ctx.scale(scale, scale)
   ctx.imageSmoothingQuality = 'high'
   if (card.row) {
     const { row } = card
-    const { presence, status } = layout
-    const cover = presence ? join(Version.pluginPath, 'resources', 'push', 'scenes', presence.image) : row.image
+    const { status } = layout
+    const cover = row.image
     const images = {}
     await drawImages(ctx, [{ source: cover, id: 'cover' }, { source: row.users[0].avatar, id: 'face' }],
       (ctx, image, slot) => { images[slot.id] = image }, signal)
-    const draw = presence ? drawPresence : card.kind === 'hero' ? drawHero : drawSwitch
-    draw(ctx, row, images.cover, images.face, presence || (row.online === false ? status.offline : status.online))
+    const draw = card.kind === 'hero' ? drawHero : drawSwitch
+    draw(ctx, row, images.cover, images.face, row.online === false ? status.offline : status.online)
   } else if (card.kind === 'sale') {
     const offers = card.games.map((game, index) => ({ source: game.image, game, y: index * 214 }))
     await drawImages(ctx, offers, drawSale, signal)

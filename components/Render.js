@@ -1,5 +1,6 @@
 import { findTemplate, isThemeImage, renderOverride } from './dlc/templates.js'
 import { pushLayout } from '../models/pushLayout.js'
+import { pushSheet } from '../models/pictures/push.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
 import { helpSheet } from '../models/pictures/help.js'
 import { settingsSheet } from '../models/pictures/settings.js'
@@ -39,6 +40,7 @@ const panels = new Map([
 const manuals = new Map([
   ['inventory/recent', recentSheet],
   ['group/index', groupSheet],
+  ['push/index', pushSheet],
   ['store/index', storeSheet],
   ['inventory/wishlist', wishlistSheet],
   ['discounts/index', discountsSheet],

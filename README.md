@@ -326,16 +326,16 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 </details>
 
 <details>
-<summary>查看单人上线和离线的四组昼夜场景</summary>
+<summary>查看单人上下线推送的四种场景</summary>
 
-单人上下线推送会根据上线时间选择场景。同一次上线和离线使用同一场景的日景和夜景。
+单人上下线推送会根据上线时间选择场景。上线和离线共用同一幅日间场景，头像圆环、右下角圆点与状态标签使用相同的颜色。
 
 | 场景 | 上线时显示此前离线时长 | 离线时显示本次在线时长 |
 | --- | --- | --- |
-| 草地 | ![草地日景上线通知](./docs/previews/push-meadow-online.jpg) | ![草地夜景离线通知](./docs/previews/push-meadow-offline.jpg) |
-| 森林 | ![森林日景上线通知](./docs/previews/push-forest-online.jpg) | ![森林夜景离线通知](./docs/previews/push-forest-offline.jpg) |
-| 雪地 | ![雪地日景上线通知](./docs/previews/push-snow-online.jpg) | ![雪地夜景离线通知](./docs/previews/push-snow-offline.jpg) |
-| 海滩 | ![海滩日景上线通知](./docs/previews/push-beach-online.jpg) | ![海滩夜景离线通知](./docs/previews/push-beach-offline.jpg) |
+| 草地 | ![草地上线通知](./docs/previews/push-meadow-online.jpg) | ![草地离线通知](./docs/previews/push-meadow-offline.jpg) |
+| 森林 | ![森林上线通知](./docs/previews/push-forest-online.jpg) | ![森林离线通知](./docs/previews/push-forest-offline.jpg) |
+| 雪地 | ![雪地上线通知](./docs/previews/push-snow-online.jpg) | ![雪地离线通知](./docs/previews/push-snow-offline.jpg) |
+| 海滩 | ![海滩上线通知](./docs/previews/push-beach-online.jpg) | ![海滩离线通知](./docs/previews/push-beach-offline.jpg) |
 
 </details>
 

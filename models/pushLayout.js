@@ -13,15 +13,13 @@ const groupStatusColors = {
 const scenes = ['meadow', 'forest', 'snow', 'beach']
 
 function presenceLayout (row) {
-  // 按上线时刻选景，同一次上线和离线共用一组昼夜图。
-  const minute = Math.floor((row.sessionStart || 0) / 60)
+  // 按上线时刻选景，同一次上线与离线使用相同的日间场景。
+  const minute = Math.max(0, Math.floor((row.sessionStart || 0) / 60))
   const scene = scenes[(minute + Math.floor(minute / 1440)) % scenes.length]
-  const colors = row.online
-    ? { bg: '#e8fbf5', ink: '#103f3d', muted: '#3b6269', color: '#00734c', chip: '#b2f5d7' }
-    : { bg: '#191e3d', ink: '#faf8ff', muted: '#cad4ef', color: '#d9dcff', chip: '#414976' }
+  const { color, bg: chip } = row.online ? statusColors.online : statusColors.offline
   return {
-    ...colors,
-    image: `${scene}-${row.online ? 'online' : 'offline'}.png`,
+    bg: row.online ? '#ecfaef' : '#eff3fb', ink: '#302e30', muted: '#675e54', color, chip,
+    image: `${scene}-online.png`,
     nameSize: Array.from(row.names).length > 5 ? 31 : 37,
     durationSize: row.elapsed?.length > 8 ? 18 : 22
   }
@@ -38,7 +36,7 @@ export function pushLayout (card, renderScale) {
       break
     case 'compact':
       if (card.row.type === 'status') layout.presence = presenceLayout(card.row)
-      layout.height = layout.presence ? 204 : 152
+      layout.height = layout.presence ? 336 : 152
       break
     case 'group':
       layout.height = 96 + card.rows.length * 148 + Math.ceil(card.states.length / 2) * 98
