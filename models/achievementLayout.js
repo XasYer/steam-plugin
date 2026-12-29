@@ -1,45 +1,36 @@
 import { displayLimit, gridRows } from './gridColumns.js'
 import { wrap } from './storeLayout.js'
+import { paths } from './pictures/icons.js'
+import { paper, tabs } from './pictures/manual.js'
 
 const width = 1000
 const pad = 36
 const inner = width - 2 * pad
 const gap = 12
-const white = '#f6f7fb'
-const muted = '#c4ccda'
-const purple = '#c6afff'
-const accent = 'accent'
+const { ink, sub: muted } = paper
+const purple = paper.keys[4]
+const accent = paper.keys[0]
 const titles = { personal: '个人成就', global: '全球成就统计', stats: '游戏统计' }
 const numbers = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 15 })
 
-const symbols = {
-  trophy: 'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2c0 5 1 7 5 7M18 5h4c0 5-1 7-5 7m-5 3v5m-5 1h10',
-  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
-  check: 'M5 12l4 4L19 6',
-  globe: 'M2 12a10 10 0 1 1 20 0a10 10 0 1 1-20 0M8 12a4 10 0 1 1 8 0a4 10 0 1 1-8 0M2 12h20',
-  graph: 'M4 21h17M5 16v-5m7 5V3m7 13V7',
-  gem: 'M2 9l5-6h10l5 6-10 12zm0 0h20M9 3l-1 6 4 12 4-12-1-6',
-  user: 'M8 7a4 4 0 1 1 8 0a4 4 0 1 1-8 0M4 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2'
-}
-
-function label (l, value, x, y, w, size, color = white, bold = true, align = 'left') {
+function label (l, value, x, y, w, size, color = ink, bold = true, align = 'left') {
   if (value !== '' && value != null) l.labels.push({ value: String(value), x, y, w, size, color, bold, align })
 }
 
 function mark (l, key, x, y, size, color = accent) {
-  l.marks.push({ path: symbols[key], x, y, size, color })
+  l.marks.push({ key, path: paths[key], x, y, size, color })
 }
 
 // Steam 社区旧地址不允许浏览器读取图标像素。优先使用同一素材的跨域 CDN，保留原地址回退。
 function thumbnail (l, url, x, y, size, card, badge = '') {
   const source = url?.replace(/^https?:\/\/steamcdn-a\.akamaihd\.net\/steamcommunity\/public\/images\/apps\//,
     'https://shared.akamai.steamstatic.com/community_assets/images/apps/')
-  l.images.push({ source, fallback: source !== url ? url : '', x, y, size, card, badge, path: symbols[badge] })
+  l.images.push({ source, fallback: source !== url ? url : '', x, y, size, card, badge, path: paths[badge] })
 }
 
-function metric (l, center, name, value, color = white) {
-  label(l, name, center - 130, 315, 260, 18, muted, false, 'center')
-  label(l, value, center - 130, 357, 260, 33, color, true, 'center')
+function metric (l, center, name, value, color = ink) {
+  label(l, name, center - 130, 393, 260, 18, muted, false, 'center')
+  label(l, value, center - 130, 435, 260, 33, color, true, 'center')
 }
 
 function rateText (rate) {
@@ -50,11 +41,11 @@ function rateText (rate) {
 }
 
 function medal (l, row, x, title) {
-  thumbnail(l, row.image, x, 303, 68)
-  mark(l, 'gem', x + 83, 291, 18)
-  label(l, title, x + 107, 301, 199, 16, accent, false)
-  label(l, wrap(row.name, 10, 1)[0], x + 83, 335, 225, 23)
-  label(l, '全球 ' + rateText(row.rate) + ' 解锁', x + 83, 369, 220, 16, muted, false)
+  thumbnail(l, row.image, x, 381, 68)
+  mark(l, 'gem', x + 83, 369, 18)
+  label(l, title, x + 107, 379, 199, 16, accent, false)
+  label(l, wrap(row.name, 10, 1)[0], x + 83, 413, 225, 23)
+  label(l, '全球 ' + rateText(row.rate) + ' 解锁', x + 83, 447, 220, 16, muted, false)
 }
 
 // 未知比例不参与稀有度判断，始终排在已有数据之后。
@@ -90,8 +81,8 @@ function achievementGroups (l, rows) {
   const percent = ratio === 1 ? 100 : Math.min(99.9, Math.round(ratio * 1000) / 10)
   l.ring = { ratio, text: ratio > 0 && !percent ? '<0.1%' : percent + '%' }
   l.dividers = [382, 574]
-  label(l, '已解锁', 181, 315, 175, 18, muted, false)
-  label(l, done.length + ' / ' + rows.length, 181, 357, 175, 34)
+  label(l, '已解锁', 181, 393, 175, 18, muted, false)
+  label(l, done.length + ' / ' + rows.length, 181, 435, 175, 34)
   metric(l, 478, '待解锁', todo.length + ' 项')
   if (done[0]?.rate != null) medal(l, done[0], 610, done.length === 1 ? '已解锁成就' : '已解锁中最稀有')
   else metric(l, 766, '全部成就', rows.length + ' 项')
@@ -127,7 +118,7 @@ function bar (l, x, y, w, ratio, color) {
   l.bars.push({ x, y, w, filled: ratio > 0 ? Math.max(2, w * Math.min(1, ratio)) : 0, color })
 }
 
-function lines (l, text, x, y, w, size, maxLines, color = white, bold = true) {
+function lines (l, text, x, y, w, size, maxLines, color = ink, bold = true) {
   const parts = wrap(String(text || ''), w / size, maxLines)
   parts.forEach((part, i) => label(l, part, x, y + i * (size + 4), w, size, color, bold))
   return parts.length
@@ -144,7 +135,7 @@ function achievementCard (l, item, card, columns) {
   const left = x + inset
   const start = left + size + (dense ? 12 : 18)
   const room = w - inset - (start - x)
-  const color = global && item.rate < 5 ? purple : item.locked ? muted : accent
+  const color = global && item.rate != null && item.rate < 5 ? purple : item.locked ? muted : accent
   const rate = rateText(item.rate)
   const badge = global ? '' : item.locked ? 'lock' : 'check'
   thumbnail(l, item.image, left, top, size, item.locked ? null : card, badge)
@@ -199,13 +190,10 @@ function grid (l, group, visible, y) {
   const h = stats
     ? tasks ? 118 : columns >= 4 ? 138 : 170
     : (columns > 4 ? 126 : columns > 2 ? 99 : 114) + (l.kind === 'global' ? 14 : 0)
-  const color = group.icon === 'lock' ? muted : accent
-  mark(l, group.icon, pad, y + 28, 27, color)
-  label(l, group.title, pad + 38, y + 42, 108, 26)
   const tally = visible.length === group.rows.length ? visible.length : visible.length + ' / ' + group.rows.length
-  label(l, tally, pad + 50 + group.title.length * 26, y + 43, 175, 21, color, false)
-  label(l, group.note, width - pad - 450, y + 43, 450, 16, muted, false, 'right')
-  y += 77
+  const fill = { lock: tabs[2], trophy: tabs[0], globe: tabs[1], graph: tabs[4] }
+  l.headings.push({ title: group.title + '　' + tally, icon: group.icon, note: group.note, color: fill[group.icon], y })
+  y += 85
   for (const row of gridRows(visible, columns)) {
     const w = (inner + gap) / row.length - gap
     row.forEach((item, i) => {
@@ -223,20 +211,13 @@ export function achievementLayout (data, hiddenLength, renderScale) {
   const { title, appid, username, steamName, kind, rows, hero, fallback } = data
   const shown = Math.min(rows.length, displayLimit(hiddenLength))
   const l = {
-    width, kind, shown, hero, fallback, cards: [], images: [], labels: [], marks: [], bars: []
+    width, kind, shown, hero, fallback, cards: [], images: [], labels: [], marks: [], bars: [], headings: [],
+    title: titles[kind], appid, heading: wrap(title, 12, 2), count: rows.length,
+    owner: kind === 'global' ? null : { name: username || '玩家', steamName }
   }
-  label(l, 'Steam', 86, 53, 78, 22)
-  label(l, titles[kind], 190, 53, 260, 22, white, false)
-  const heading = wrap(title, 13, 2)
-  heading.forEach((s, i) => label(l, s, 42, heading.length > 1 ? 110 + i * 50 : 140, 600, heading.length > 1 ? 43 : 57))
-  mark(l, kind === 'global' ? 'globe' : 'user', 42, 196, 23)
-  const player = kind === 'global' ? '全球玩家' : wrap(username || '玩家', 19, 1)[0]
-  label(l, player + '　·　AppID ' + appid, 76, 207, 515, 19, white, false)
-  if (steamName) label(l, 'Steam · ' + wrap(steamName, 24, 1)[0], 76, 237, 515, 17, '#e2e8f3', false)
-
   const groups = (kind === 'stats' ? statGroups(l, rows) : achievementGroups(l, rows)).filter(g => g.rows.length)
   // 标题和汇总始终使用完整数据。上限按整张图计算，有余量时为第二组保留展示位置。
-  let y = 412
+  let y = 482
   let remaining = shown
   for (const [i, group] of groups.entries()) {
     if (!remaining) break
@@ -246,10 +227,11 @@ export function achievementLayout (data, hiddenLength, renderScale) {
     y = grid(l, group, group.rows.slice(0, count), y)
     remaining -= count
   }
-  l.height = y + 98
+  l.height = y + 85
   const note = (shown < rows.length ? `展示 ${shown} / ${rows.length} 项　·　` : '') + l.note
-  label(l, 'steam-plugin', pad, y + 61, 190, 15, muted)
-  label(l, note, 245, y + 61, width - pad - 245, 15, muted, false, 'right')
+  l.footer = note
+  // 自定义模板仍可在 labels 末尾读取完整说明。
+  label(l, note, 245, y + 44, width - pad - 245, 19, ink, true, 'right')
   l.scale = Math.min(2, Math.max(0.5, renderScale / 100 || 1), 15500 / l.height, Math.sqrt(16000000 / (width * l.height)))
   return l
 }

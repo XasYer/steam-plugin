@@ -23,7 +23,8 @@ img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover.paper.right div::after { background: linear-gradient(to right,var(--bg) 11.2%,transparent 40%); }
 .cover.paper svg { color: #a87c4d; --logo: #f4dbab; width: 48%; height: 48%; top: 26%; left: 26%; }
 
-.cover.thumb div { left: 12px; top: 50%; transform: translateY(-50%); width: var(--art); height: var(--thumb); border-radius: 9px; overflow: hidden; }
+.cover.thumb div { overflow: hidden; }
+.locked { filter: grayscale(1); opacity: .74; }
 .cover.thumb div::after { display: none; }
 
 .poster { background: #f4dbab; }

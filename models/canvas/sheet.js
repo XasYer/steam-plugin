@@ -44,7 +44,8 @@ function drawCover (ctx, image, place, bg) {
   box(ctx, x, y, w, h, bg, r)
   ctx.clip()
   if (cover === 'thumb') {
-    photo(ctx, image, { x: x + 12, y: y + (h - place.thumb) / 2, w: art, h: place.thumb, r: 9 })
+    const slot = place.inset
+    photo(ctx, image, { x: x + slot.x, y: y + slot.y, w: slot.w, h: slot.h, r: slot.r })
     ctx.restore()
     return
   }
@@ -115,7 +116,13 @@ export async function render (layout, signal) {
           (place.paper ? '#f4ebd8' : '#203849')
         drawCover(ctx, image, place, bg)
       } else if (place.poster) drawPoster(ctx, image, place)
-      else photo(ctx, image, place)
+      else if (place.locked) {
+        ctx.save()
+        ctx.filter = 'grayscale(1)'
+        ctx.globalAlpha = 0.74
+        photo(ctx, image, place)
+        ctx.restore()
+      } else photo(ctx, image, place)
     }
   }, signal)
   ctx.imageSmoothingEnabled = true
