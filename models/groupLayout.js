@@ -49,11 +49,11 @@ function memberGrid (users, columns, rowHeight) {
     const { count, width, offset } = gridRow(users.length - cells.length, columns)
     for (let col = 0; col < count; col++) {
       const user = users[cells.length]
-      const stacked = columns === 6 || (columns === 5 && !!user.game)
+      const stacked = dense
       cells.push({
         user, left: offset + col * width, top: row * rowHeight, width, split: col > 0,
         compact, dense, stacked,
-        coverWidth: stacked ? width - 20 : compact ? width - (dense ? 76 : 92) : count === 1 ? 320 : 151
+        coverWidth: stacked ? width - 20 : compact ? width - 92 : count === 1 ? 320 : 151
       })
     }
   }
@@ -119,7 +119,7 @@ function gameLayout (members) {
 function statusLayout ({ members, stats }) {
   // 只有一种状态时，分区标题已包含人数，省去重复的统计栏。
   const showStats = stats.length > 1
-  let top = showStats ? 294 : 185
+  let top = showStats ? 239 : 132
   const sections = []
   for (const keys of [['playing'], ['online', 'away', 'other'], ['offline']]) {
     const users = members.filter(user => keys.includes(user.state))
@@ -127,13 +127,13 @@ function statusLayout ({ members, stats }) {
     const labels = _.uniq(users.map(user => user.tone.label))
     const title = { playing: '正在玩', offline: '已离线' }[keys[0]] || (labels.length === 3 ? '在线、离开与其他' : labels.join('与'))
     const columns = members.length <= 4 ? 1 : gridColumns(users.length)
-    const stacked = columns === 6 || (columns === 5 && keys[0] === 'playing')
+    const stacked = columns >= 4
     const grid = memberGrid(users, columns, stacked ? 106 : columns === 3 ? 88 : 94)
     sections.push({ ...grid, title, top })
-    top += grid.height + 97
+    top += grid.height + 85
   }
   return {
-    sections, height: top + 21, showStats,
+    sections, height: top + 85, showStats,
     dense: stats.length > 4 || (stats.length === 4 && stats.some(item => item.count >= 10)) ||
       (stats.length === 3 && stats.some(item => item.count >= 1000))
   }

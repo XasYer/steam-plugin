@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { Config, Version } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
+import { groupStatusSheet } from '../pictures/group.js'
 import { groupStatsSheet } from '../pictures/groupStats.js'
 import { renderManual } from './sheet.js'
 
@@ -148,99 +149,9 @@ function drawPlaying (ctx, layout, add) {
   }
 }
 
-function stateIcon (ctx, state, x, y, size, color) {
-  if (state === 'online') {
-    box(ctx, x + size / 6, y + size / 6, size * 2 / 3, size * 2 / 3, color, size / 3)
-  } else if (state === 'offline') {
-    for (const dx of [6, 18]) box(ctx, x + dx, y + 5, 6, 20, color, 2)
-  } else {
-    icon(ctx, state, x, y, size, color)
-  }
-}
-
-function drawMember (ctx, cell, y, height, add) {
-  const { user, compact, dense, stacked, width, coverWidth } = cell
-  const { tone, game, name, steamName, showSteam } = user
-  const x = 32 + cell.left
-  const small = width < 150
-  const cy = y + height / 2
-  if (cell.top) box(ctx, x + 16, y, width - 32, 1, line)
-  if (cell.split) box(ctx, x, y + 12, 1, height - 24, line)
-  const size = dense ? 44 : compact ? 52 : 60
-  const start = x + (dense ? 65 : 78)
-  add(user.avatar, image => portrait(ctx, image, user, x + (dense ? 10 : compact ? 14 : 20), stacked ? y + 9 : cy - size / 2, false, size))
-
-  if (dense) {
-    const max = width - 75
-    const top = stacked ? y + 3 : y
-    text(ctx, name, start, top + (showSteam ? 25 : 36), small ? 18 : 20, ink, max, 'Bold')
-    if (showSteam) text(ctx, steamName, start, top + 46, small ? 14 : 16, muted, max)
-  } else if (compact) {
-    const max = width - 92
-    const used = text(ctx, name, x + 78, y + 33, 22, ink, showSteam ? max * 0.55 : max, 'Bold')
-    if (showSteam) text(ctx, steamName, x + 86 + used, y + 33, 16, muted, max - used - 8)
-  } else {
-    const max = width - (game ? coverWidth + 132 : user.last ? 258 : 236)
-    text(ctx, name, x + 96, cy + (showSteam ? -5 : 9), 25, ink, max, 'Bold')
-    if (showSteam) text(ctx, steamName, x + 96, cy + 24, 19, muted, max)
-  }
-
-  const centerY = stacked ? y + 78 : dense ? y + 69 : compact ? y + 60 : cy
-  if (game) {
-    const w = coverWidth
-    const h = compact ? 34 : 60
-    const r = compact ? 9 : 11
-    const bx = stacked ? x + 10 : compact ? start : x + width - 20 - w
-    const by = centerY - h / 2
-    add(game.image, image => {
-      photo(ctx, image, { x: bx, y: by, w, h, r })
-      box(ctx, bx, by, w, h, gradient(ctx, bx, by, 0, h, '#03102280', '#031022e6'), r)
-      center(ctx, game.name, bx + w / 2, centerY + 8, small ? 16 : compact ? 19 : 22, '#fff', w - 10)
-    })
-  } else if (user.state === 'offline') {
-    ctx.textAlign = stacked ? 'center' : compact ? 'left' : 'right'
-    const bx = stacked ? x + width / 2 : compact ? start : x + width - 20
-    text(ctx, user.last || tone.label, bx, centerY + 8, width < 200 ? 16 : compact ? 18 : 20, muted, stacked ? width - 20 : dense ? width - 75 : 135)
-    ctx.textAlign = 'left'
-  } else {
-    const bx = stacked ? x + (width - 79) / 2 : compact ? start : x + width - 116
-    const h = compact ? 30 : 36
-    box(ctx, bx, centerY - h / 2, compact ? 79 : 96, h, tone.bg, h / 3)
-    stateIcon(ctx, user.state, bx + (compact ? 9 : 12), centerY - 10, 20, tone.ink)
-    text(ctx, tone.label, bx + (compact ? 33 : 39), centerY + 8, compact ? 18 : 21, tone.ink, 56, 'Bold')
-  }
-}
-
-function drawStats (ctx, page, layout) {
-  const width = 856 / page.stats.length
-  box(ctx, 32, 185, 856, 102, '#fff', 22)
-  page.stats.forEach(({ key, tone, count }, i) => {
-    const x = 32 + i * width
-    if (i) box(ctx, x, 212, 1, 48, line)
-    const pad = layout.dense ? 18 : 23
-    box(ctx, x + pad, 211, 48, 48, tone.bg, 16)
-    stateIcon(ctx, key, x + pad + 9, 220, 30, tone.ink)
-    text(ctx, tone.label, x + pad + 60, layout.dense ? 227 : 245, layout.dense ? 19 : 22, muted, 70, 'Bold')
-    if (!layout.dense) ctx.textAlign = 'right'
-    text(ctx, count, layout.dense ? x + pad + 60 : x + width - pad, layout.dense ? 260 : 248, layout.dense ? 28 : 34, ink, 90, 'Bold')
-    ctx.textAlign = 'left'
-  })
-}
-
-function drawStatus (ctx, page, layout, add) {
-  if (layout.showStats) drawStats(ctx, page, layout)
-  for (const { cells, title, top, height, rowHeight } of layout.sections) {
-    let end = 35 + text(ctx, title, 35, top + 51, 29, ink, 365, 'Bold')
-    end += 15 + text(ctx, cells.length + ' 人', end + 15, top + 49, 21, muted)
-    box(ctx, end + 18, top + 41, 866 - end, 1, line)
-    const y = top + 73
-    box(ctx, 32, y, 856, height, '#fff', 20)
-    for (const cell of cells) drawMember(ctx, cell, y + cell.top, rowHeight, add)
-  }
-}
-
 export async function render (page, layout, signal = AbortSignal.timeout(12000)) {
   if (page.boards) return renderManual(groupStatsSheet({ page, layout }), layout.scale, signal)
+  if (!page.playing) return renderManual(groupStatusSheet({ page, layout }), layout.scale, signal)
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const { width, height, scale, night } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -261,8 +172,7 @@ export async function render (page, layout, signal = AbortSignal.timeout(12000))
     slots.get(source).draws.push(draw)
   }
   add(join(Version.pluginPath, 'resources', 'group', layout.banner), image => header(ctx, page, layout, image))
-  if (page.playing) drawPlaying(ctx, layout, add)
-  else drawStatus(ctx, page, layout, add)
+  drawPlaying(ctx, layout, add)
   await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
     for (const draw of slot.draws) draw(image)
   }, signal)
