@@ -3,14 +3,18 @@ import Version from './Version.js'
 import { redact } from './redact.js'
 import { plugin, logger } from '#lib'
 import Config from './Config.js'
-import { db, utils } from '#models'
+import { commandOptions } from './commandOptions.js'
 
-const throttle = {}
+const running = new Map()
 
-function clearThrottle (key) {
-  if (throttle[key]) {
-    clearTimeout(throttle[key])
-    delete throttle[key]
+// 同一用户重复调用同一指令时最多等待一分钟。超时的旧任务不得解除新任务的占用。
+function acquireCommand (key) {
+  if (running.has(key)) return
+  const timer = setTimeout(() => running.delete(key), 60000).unref()
+  running.set(key, timer)
+  return () => {
+    clearTimeout(timer)
+    if (running.get(key) === timer) running.delete(key)
   }
 }
 
@@ -93,123 +97,62 @@ export default class App {
     // 注册扩展时检查已有指令，无需提前实例化框架的 plugin。
     cls.definition = this
     cls.commandPatterns = this.apps.map(item => item.reg)
-    for (const { name, reg, fnc, cfg } of this.apps) {
-      // 框架会在分发前处理 permission，改由下方在检查 DLC 开关后判断。
-      const { permission, ...options } = cfg
-      rule.push({ ...options, reg, fnc: name })
-      cls.prototype[name] = async (e) => {
-        if (cfg.enabled && !cfg.enabled()) return false
-        if (!App.hasPermission(e, permission)) {
-          const role = { master: '机器人主人', owner: '群主', admin: '群管理员' }[permission]
-          await App.reply(e, '暂无权限，需要' + role + '权限')
-          return true
-        }
-        if (cfg.apiKey !== false && !Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
-          await App.reply(e, '没有配置apiKey不能调用Steam Web API哦\n先到https://steamcommunity.com/dev/apikey 申请一下apiKey\n然后使用 #steam添加apiKey + 申请到的apiKey\n之后再使用吧', { at: false })
-          return true
-        }
-        const key = `${this.id}:${name}:${e.user_id}`
-        if (throttle[key]) {
-          await App.reply(e, Config.tips.repeatTips, { recallMsg: 5, at: true })
-          return true
-        } else {
-          throttle[key] = setTimeout(() => {
-            delete throttle[key]
-          }, 1000 * 60)
-        }
-        if (cfg.private && e.group_id) {
-          await App.reply(e, Config.tips.groupUseTips)
-          clearThrottle(key)
-          return true
-        }
-        if (cfg.group && !e.group_id) {
-          await App.reply(e, Config.tips.privateUseTips)
-          clearThrottle(key)
-          return true
-        }
-        if (cfg.tips) {
-          App.reply(e, Config.tips.loadingTips, { recallMsg: 5, at: true })
-        }
-        const nums = e.msg.match(/\d+/g) || []
-        const options = {
-          uid: e.user_id,
-          nums: lodash.cloneDeep(nums),
-        }
-        // 需要appid
-        if (cfg.appid) {
-          if (!nums.length) {
-            await App.reply(e, Config.tips.noAppidTips)
-            clearThrottle(key)
-            return true
-          } else {
-            options.appid = nums.shift()
-          }
-        }
-        // 需要steamId
-        if (cfg.steamId) {
-          options.uid = utils.bot.getAtUid(e.at, e.user_id)
-          options.userSteamIdList = await db.user.getAllByUserId(options.uid)
-          options.bindSteamId = options.userSteamIdList.find(i => i.isBind)?.steamId
-          // 先看看有没有在指令中附带steamId
-          if (nums.length) {
-            // 最后一个
-            const steamId = nums.pop()
-            if (options.userSteamIdList[steamId - 1]) {
-              options.steamId = options.userSteamIdList[steamId - 1].steamId
-            } else {
-              options.steamId = steamId
-              options.textSteamId = steamId
-              options.uid = e.user_id
-            }
-          } else {
-            if (!options.bindSteamId) {
-              await App.reply(e, Config.tips.noSteamIdTips, { at: options.uid })
-              clearThrottle(key)
-              return true
-            }
-            options.steamId = options.bindSteamId
-          }
-          options.steamId = utils.steam.getSteamId(options.steamId)
-          if (!options.steamId) {
-            clearThrottle(key)
-            await App.reply(e, '请检查 SteamID 或好友码是否有效')
-            return true
-          }
-          options.userSteamIdList = options.userSteamIdList.map(i => i.steamId)
-        }
-        // 需要accessToken
-        if (cfg.accessToken) {
-          const token = await utils.steam.getAccessToken(e.user_id)
-          if (!token.success) {
-            await App.reply(e, token.message)
-            clearThrottle(key)
-            return true
-          }
-          options.accessToken = token.accessToken
-          options.cookie = token.cookie
-          options.steamId = token.steamId
-        }
-        let res
-        try {
-          res = fnc(e, options)
-          if (res instanceof Promise) {
-            res = await res
-          }
-        } catch (error) {
-          const message = redact(error, Config.steam, [options.accessToken, options.cookie])
-          logger.error(message)
-          await App.reply(e, `出错辣! ${message}`, { quote: true })
-          res = true
-        }
-        clearThrottle(key)
-        if (typeof res == 'boolean') {
-          return res
-        } else if (res) {
-          await App.reply(e, res, { at: res.type !== 'image' })
-        }
-        return true
-      }
+    for (const command of this.apps) {
+      const { name, reg, cfg } = command
+      // 框架会在分发前处理 permission，需留到检查 DLC 开关后再判断。
+      rule.push({ ...lodash.omit(cfg, 'permission'), reg, fnc: name })
+      cls.prototype[name] = e => this.dispatch(e, command)
     }
     return cls
+  }
+
+  async dispatch (e, { name, fnc, cfg }) {
+    if (cfg.enabled && !cfg.enabled()) return false
+    if (!App.hasPermission(e, cfg.permission)) {
+      const role = { master: '机器人主人', owner: '群主', admin: '群管理员' }[cfg.permission]
+      await App.reply(e, '暂无权限，需要' + role + '权限')
+      return true
+    }
+    if (cfg.apiKey !== false && !Config.steam.apiKey.length && !/帮助|设置|添加|删除/.test(e.msg)) {
+      await App.reply(e, '没有配置apiKey不能调用Steam Web API哦\n先到https://steamcommunity.com/dev/apikey 申请一下apiKey\n然后使用 #steam添加apiKey + 申请到的apiKey\n之后再使用吧', { at: false })
+      return true
+    }
+
+    const release = acquireCommand(`${this.id}:${name}:${e.user_id}`)
+    if (!release) {
+      await App.reply(e, Config.tips.repeatTips, { recallMsg: 5, at: true })
+      return true
+    }
+
+    let options, result
+    try {
+      if (cfg.private && e.group_id) {
+        await App.reply(e, Config.tips.groupUseTips)
+        return true
+      }
+      if (cfg.group && !e.group_id) {
+        await App.reply(e, Config.tips.privateUseTips)
+        return true
+      }
+      if (cfg.tips) App.reply(e, Config.tips.loadingTips, { recallMsg: 5, at: true })
+      const args = await commandOptions(e, cfg)
+      if (!args.options) {
+        await App.reply(e, args.message, args.reply)
+        return true
+      }
+      options = args.options
+      result = await fnc(e, options)
+    } catch (error) {
+      const message = redact(error, Config.steam, [options?.accessToken, options?.cookie])
+      logger.error(message)
+      await App.reply(e, `出错辣! ${message}`, { quote: true })
+      return true
+    } finally {
+      release()
+    }
+
+    if (typeof result === 'boolean') return result
+    if (result) await App.reply(e, result, { at: result.type !== 'image' })
+    return true
   }
 }
