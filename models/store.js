@@ -82,6 +82,30 @@ function offer (item, country, fallback) {
   }
 }
 
+// 同一个数字可能同时是礼包 ID 和捆绑包 ID。接口按 id 索引结果，分类型请求避免互相覆盖。
+export async function cartItems (lines, country) {
+  async function query (key) {
+    const ids = [...new Set(lines.map(i => i[key]).filter(Boolean))]
+    if (!ids.length) return {}
+    return api.IStoreBrowseService.GetItems(ids.map(id => ({ [key]: id })), { include_assets: true }, country)
+      .catch(() => ({}))
+  }
+  const [packages, bundles] = await Promise.all([query('packageid'), query('bundleid')])
+  return lines.map(line => {
+    const id = line.packageid || line.bundleid
+    const item = (line.packageid ? packages : bundles)[id] || {}
+    const image = item.assets?.asset_url_format ? asset(item, 'header') : ''
+    const fallback = item.appid ? utils.steam.getHeaderImgUrlByAppid(item.appid) : ''
+    return {
+      name: item.name || '未知项目', image: image || fallback, fallback,
+      product: id ? (line.packageid ? 'SubID ' : 'BundleID ') + id : '',
+      appid: item.appid, kind: line.packageid ? '游戏或 DLC' : line.bundleid ? '捆绑包' : '其他商品',
+      price: line.price_when_added?.formatted_amount, invalid: line.is_valid === false,
+      gift: line.flags?.is_gift
+    }
+  })
+}
+
 // 保留 Steam 的队列顺序。按账号地区取价，一次翻译整页标签，商品不可见时仍保留编号。
 export async function discoveryGames (appids, country) {
   const info = await api.IStoreBrowseService.GetItems(appids, {

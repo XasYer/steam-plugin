@@ -1,5 +1,9 @@
-import { App, Render } from '#components'
-import { api, utils } from '#models'
+import { App, Config, Render } from '#components'
+import { api } from '#models'
+import { accountOwner } from '../models/playerNames.js'
+import { displayLimit } from '../models/gridColumns.js'
+import { cartItems } from '../models/store.js'
+import { cartSheet } from '../models/pictures/cart.js'
 
 const appInfo = {
   id: 'cart',
@@ -80,54 +84,19 @@ const rule = {
       if (e.msg.includes('清空')) {
         await api.IAccountCartService.DeleteCart(accessToken)
         return '已清空购物车~'
-      } else {
-        const cart = await api.IAccountCartService.GetCart(accessToken, country)
-        if (!cart.line_items) {
-          return '购物车为空~'
-        }
-        const ids = cart.line_items.map(i => {
-          if (i.packageid) {
-            return { packageid: i.packageid }
-          } else if (i.bundleid) {
-            return { bundleid: i.bundleid }
-          } else {
-            return {}
-          }
-        })
-        const infos = await api.IStoreBrowseService.GetItems(ids, { include_assets: true })
-        const games = cart.line_items.map(i => {
-          const info = infos[i.packageid || i.bundleid]
-          if (!info) {
-            return {
-              name: '未知项目',
-              appid: i.packageid || i.bundleid,
-              image: '',
-              price: {
-                original: i.price_when_added?.formatted_amount
-              }
-            }
-          }
-          const image = info.assets
-          // eslint-disable-next-line no-template-curly-in-string
-            ? utils.steam.getStaticUrl(info.assets.asset_url_format.replace('${FILENAME}', info.assets.header))
-            : utils.steam.getHeaderImgUrlByAppid(info.appid)
-          return {
-            name: info.name,
-            appid: info.appid || info.id,
-            image,
-            desc: i.packageid ? '游戏或DLC' : '捆绑包',
-            price: {
-              original: i.price_when_added.formatted_amount
-            }
-          }
-        })
-        const data = [{
-          title: `${await utils.bot.getUserName(e.self_id, e.user_id, e.group_id) || e.user_id}购物车一共有${games.length}件商品`,
-          desc: `一共 ${cart.subtotal.formatted_amount}`,
-          games
-        }]
-        return await Render.render('inventory/index', { data })
       }
+      const cart = await api.IAccountCartService.GetCart(accessToken, country)
+      const lines = cart?.line_items
+      if (!lines?.length) return '购物车为空~'
+      const visible = lines.slice(0, displayLimit(Config.other.hiddenLength))
+      const [items, owner] = await Promise.all([
+        cartItems(visible, country), accountOwner(e, steamId, Config.other.steamAvatar)
+      ])
+      const sheet = cartSheet({
+        items, owner, country, count: lines.length, subtotal: cart.subtotal?.formatted_amount,
+        invalid: cart.is_valid === false || lines.some(i => i.is_valid === false)
+      })
+      return Render.render('common/sheet', { sheet })
     }
   }
 }
