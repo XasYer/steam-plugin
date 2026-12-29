@@ -13,10 +13,15 @@ img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .line { stroke: currentColor; fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-width: 2; }
 
 .cover { --bg: #203849; background: var(--bg); }
+.cover.paper { --bg: #f4ebd8; }
 .cover div { position: absolute; top: 0; right: 0; background: #254159; width: 100%; height: var(--art); }
 .cover.right div { width: var(--art); height: 100%; }
 .cover div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 80%,var(--bg)); }
 .cover.right div::after { left: -1px; background: linear-gradient(to right,var(--bg),transparent 34%); }
+
+.cover.paper div { background: #f4dbab; }
+.cover.paper.right div::after { background: linear-gradient(to right,var(--bg) 11.2%,transparent 40%); }
+.cover.paper svg { color: #a87c4d; --logo: #f4dbab; width: 48%; height: 48%; top: 26%; left: 26%; }
 
 .poster { background: #203449; }
 .poster img { object-fit: contain; }

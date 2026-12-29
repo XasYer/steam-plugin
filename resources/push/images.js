@@ -10,15 +10,15 @@ document.addEventListener('load', event => {
   }
   if (!img.dataset?.tone) return
   const card = img.closest('[data-palette],main')
-  const darkCard = img.dataset.tone === 'tile'
-  const cover = darkCard || img.dataset.tone === 'cover'
+  const tone = img.dataset.tone
+  const cover = ['tile', 'cover', 'paper'].includes(tone)
   try {
     const colors = pushPalette(img, cover, (width, height) => {
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
       return canvas
-    }, darkCard)
+    }, tone === 'paper' ? 'paper' : tone === 'tile')
     if (!colors) return
     for (const [key, value] of Object.entries(colors)) card.style.setProperty('--' + key, value)
   } catch (error) {

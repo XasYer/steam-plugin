@@ -125,6 +125,13 @@ const pushPalette = (() => {
     const { lightness, chroma, hue } = main
     const strength = chroma < 0.012 ? 0 : Math.min(1, chroma / 0.12)
     const shade = (l, c) => color(l, c * strength, hue)
+    // 猫咪手册保留封面主色相，在浅色纸面上为深色正文留出对比度。
+    if (darkCard === 'paper') {
+      return {
+        bg: shade(0.91 + lightness * 0.045, 0.055), edge: shade(0.84, 0.09),
+        ink: shade(0.24, 0.04), muted: shade(0.405, 0.055), accent: shade(0.39, 0.13)
+      }
+    }
     if (!cover) {
       return {
         bg: shade(0.955, 0.035), edge: shade(0.89, 0.075),

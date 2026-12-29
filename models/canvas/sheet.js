@@ -22,18 +22,26 @@ function drawLabel (ctx, { label, x, y, w, size, color, bold, align, min }) {
 }
 
 // 横幅从右向左融入底色，普通封面从上往下。色板和浏览器共用推送的取色算法。
-function drawCover (ctx, image, { x, y, w, h, r, cover, art }, bg) {
+function drawCover (ctx, image, place, bg) {
+  const { x, y, w, h, r, cover, art } = place
   ctx.save()
   box(ctx, x, y, w, h, bg, r)
   ctx.clip()
   const side = cover === 'right'
   const left = side ? x + w - art : x
   const top = side ? y : y + art * 0.8
-  photo(ctx, image, { x: left, y, w: side ? art : w, h: side ? h : art })
+  const artW = side ? art : w
+  const artH = side ? h : art
+  if (place.paper && !image) {
+    const size = Math.min(artW, artH) * 0.48
+    box(ctx, left, y, artW, artH, '#f4dbab')
+    steamMark(ctx, left + (artW - size) / 2, y + (artH - size) / 2, '#a87c4d', '#f4dbab', size)
+  } else photo(ctx, image, { x: left, y, w: artW, h: artH })
   const fade = side
-    ? ctx.createLinearGradient(left, y, left + art * 0.34, y)
+    ? ctx.createLinearGradient(left, y, left + art * (place.paper ? 0.4 : 0.34), y)
     : ctx.createLinearGradient(x, top, x, y + art)
   fade.addColorStop(0, side ? bg : bg + '00')
+  if (side && place.paper) fade.addColorStop(0.28, bg)
   fade.addColorStop(1, side ? bg + '00' : bg)
   box(ctx, left - 1, top, side ? art + 1 : w + 1, side ? h : art * 0.2 + 1, fade)
   ctx.restore()
@@ -70,12 +78,14 @@ export async function render (layout, signal) {
     slots.get(key).places.push(item)
   }
   await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
-    let bg
+    const fills = {}
     for (const place of slot.places) {
       if (place.pixel && !image) continue
       ctx.imageSmoothingEnabled = !place.pixel
       if (place.cover) {
-        bg ??= palette(image, true, canvasPKG.createCanvas, true)?.bg || '#203849'
+        const style = place.paper ? 'paper' : 'tile'
+        const bg = fills[style] ??= palette(image, true, canvasPKG.createCanvas, place.paper ? 'paper' : true)?.bg ||
+          (place.paper ? '#f4ebd8' : '#203849')
         drawCover(ctx, image, place, bg)
       } else if (place.poster) drawPoster(ctx, image, place)
       else photo(ctx, image, place)
