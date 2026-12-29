@@ -5,6 +5,7 @@ import { wishlistLayout } from '../models/wishlistLayout.js'
 import { storeLayout } from '../models/storeLayout.js'
 import { chartsLayout } from '../models/chartsLayout.js'
 import { discountsLayout } from '../models/discountsLayout.js'
+import { achievementLayout } from '../models/achievementLayout.js'
 import { displayLimit, gridColumns, gridRows } from '../models/gridColumns.js'
 import { join } from 'path'
 import { logger, puppeteer } from '#lib'
@@ -83,7 +84,10 @@ async function renderTemplate (path, params, options, signal, deadline) {
     },
     ...params
   }
-  if (path === 'discounts/index') {
+  if (path === 'achievement/index') {
+    data.layout = achievementLayout(params, Config.other.hiddenLength, Config.other.renderScale)
+    draw = images => canvas.achievement.render(data.layout, images)
+  } else if (path === 'discounts/index') {
     data.layout = discountsLayout(params, Config.other.renderScale)
     draw = images => canvas.discounts.render(data.layout, images)
   } else if (path === 'charts/index') {

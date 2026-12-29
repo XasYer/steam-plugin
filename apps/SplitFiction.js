@@ -1,5 +1,6 @@
 import { App, Render, Version } from '#components'
 import { api, utils } from '#models'
+import { achievementIcon, gameSchema, unlockedNames } from '../models/achievement.js'
 import { join } from 'path'
 import axios from 'axios'
 
@@ -56,18 +57,19 @@ const rule = {
       const complateAchievement = []
       const unComplateAchievement = []
       const userAchievement = await api.ISteamUserStats.GetUserStatsForGame(2001120, steamId).catch(() => {})
-      if (userAchievement?.achievements?.length) {
-        const schema = await api.ISteamUserStats.GetSchemaForGame(2001120).catch(() => {})
+      if (Array.isArray(userAchievement?.achievements)) {
+        const schema = await gameSchema(2001120)
+        const unlocked = unlockedNames(userAchievement.achievements)
         const gameAchievement = schema?.availableGameStats?.achievements || []
         for (const i of gameAchievement) {
-          const user = userAchievement.achievements.find(u => u.name === i.name)
+          const done = unlocked.has(i.name)
           const info = {
             name: i.displayName,
             desc: i.hidden ? '已隐藏' : i.description,
-            image: user ? i.icon : i.icongray,
+            image: achievementIcon(i, !done),
             isAvatar: true
           }
-          if (user) {
+          if (done) {
             complateAchievement.push(info)
           } else {
             unComplateAchievement.push(info)
@@ -98,7 +100,7 @@ const rule = {
           games: branchLine
         }
       ]
-      if (complateAchievement.length) {
+      if (complateAchievement.length || unComplateAchievement.length) {
         const achievementLength = complateAchievement.length + unComplateAchievement.length
         screenshotOptions.push(
           {

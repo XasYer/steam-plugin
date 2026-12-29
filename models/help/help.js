@@ -65,12 +65,12 @@ export const helpList = [
       {
         app: 'achievement',
         title: '#steam成就',
-        desc: '查看某个游戏的成就,需要加上appid'
+        desc: '加 AppID 查看个人成就和解锁进度'
       },
       {
         app: 'achievement',
         title: '#steam统计',
-        desc: '查看某个游戏的统计,需要加上appid'
+        desc: '加 AppID 查看个人游戏统计'
       },
       {
         app: 'push',
@@ -251,7 +251,7 @@ export const helpList = [
       {
         app: 'achievement',
         title: '#steam成就统计',
-        desc: '查看游戏全球成就完成度,需要appid'
+        desc: '加 AppID 查看全球成就解锁率'
       },
       {
         app: 'online',

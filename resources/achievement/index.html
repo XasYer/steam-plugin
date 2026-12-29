@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}achievement/index.css">
+  <script src="{{pluResPath}}push/palette.cjs"></script>
+  <script src="{{pluResPath}}push/images.js"></script>
+</head>
+<body style="width:{{layout.width}}px;transform:scale({{layout.scale}})">
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="steam" viewBox="0 0 38 38">
+      <circle cx="19" cy="19" r="19" fill="currentColor"/>
+      <path fill="#172130" d="M0 20L9 24A6 6 0 0 1 14 22L18 15A7.6 7.6 0 1 1 26 21L19 26A6 6 0 0 1 8 30L2 27Z"/>
+      <circle cx="25.5" cy="13.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="13.4" cy="28" r="4.5" fill="currentColor"/>
+    </symbol>
+  </svg>
+  <main id="container" style="height:{{layout.height}}px">
+    <header>
+      <img src="{{layout.hero}}" data-fallback="{{layout.fallback}}" data-tone="tile" crossorigin="anonymous" alt="">
+      <svg><use href="#steam"/></svg>
+    </header>
+    <section>
+      {{each layout.dividers x}}<i style="left:{{x - 36}}px"></i>{{/each}}
+      {{if layout.ring}}<div class="ring" style="--degree:{{layout.ring.ratio * 360}}deg"><b>{{layout.ring.text}}</b></div>{{/if}}
+    </section>
+    {{each layout.cards card}}
+    <article style="left:{{card.x}}px;top:{{card.y}}px;width:{{card.w}}px;height:{{card.h}}px"></article>
+    {{/each}}
+    {{each layout.images image}}
+    <div class="slot {{image.badge}}" style="left:{{image.x}}px;top:{{image.y}}px;width:{{image.size}}px;height:{{image.size}}px">
+      <div data-palette>
+        {{if image.card}}
+        <i class="tint" style="left:{{image.card.x - image.x}}px;top:{{image.card.y - image.y}}px;width:{{image.card.w}}px;height:{{image.card.h}}px"></i>
+        {{/if}}
+        <figure>
+          <svg><use href="#steam"/></svg>
+          {{if image.source}}
+          <img src="{{image.source}}" data-fallback="{{image.fallback}}" {{if image.card}}data-tone="tile" crossorigin="anonymous"{{/if}} alt="">
+          {{/if}}
+        </figure>
+      </div>
+      {{if image.badge}}
+      <svg class="badge" viewBox="0 0 24 24"><path d="{{image.path}}"/></svg>
+      {{/if}}
+    </div>
+    {{/each}}
+    {{each layout.bars bar}}
+    <div class="bar" style="left:{{bar.x}}px;top:{{bar.y}}px;width:{{bar.w}}px">
+      <i style="width:{{bar.filled}}px;background:{{bar.color === 'accent' ? 'var(--accent)' : bar.color}}"></i>
+    </div>
+    {{/each}}
+    {{each layout.marks mark}}
+    <svg class="mark" viewBox="0 0 24 24" style="left:{{mark.x}}px;top:{{mark.y}}px;width:{{mark.size}}px;height:{{mark.size}}px;color:{{mark.color === 'accent' ? 'var(--accent)' : mark.color}}">
+      <path d="{{mark.path}}"/>
+    </svg>
+    {{/each}}
+    {{each layout.labels t}}
+    <span data-fit style="left:{{t.x}}px;top:{{t.y}}px;width:{{t.w}}px;font-size:{{t.size}}px;font-weight:{{t.bold ? 'bold' : 'normal'}};text-align:{{t.align}};color:{{t.color === 'accent' ? 'var(--accent)' : t.color}}">{{t.value}}</span>
+    {{/each}}
+  </main>
+</body>
+</html>

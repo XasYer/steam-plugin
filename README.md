@@ -83,7 +83,7 @@ pnpm install --filter=steam-plugin
 
 ## 功能
 
-[玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [商店特惠](#discounts) · [排行榜](#charts) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
+[玩家名片](#profile) · [库存和愿望单](#library) · [成就和统计](#achievement) · [搜索和游戏详情](#store) · [商店特惠](#discounts) · [排行榜](#charts) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
 
 <details>
 <summary>查看完整帮助图（#steam帮助）</summary>
@@ -96,7 +96,7 @@ pnpm install --filter=steam-plugin
 
 示例中的「阿橘」是 QQ 群名片，「Mikan」是同一位玩家的 Steam 昵称。玩家名片以 Steam 昵称为主，库存、群友查询和个人动态以 QQ 群名片为主，没有群名片时使用 QQ 昵称。两个名字相同或只能获取一个时只显示一次。直接查询未绑定的好友码或 SteamID 时只展示 Steam 资料。
 
-> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、商店特惠、排行榜、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
+> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、成就和统计、搜索、游戏详情、商店特惠、排行榜、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
 > 两种模板都可用时，Puppeteer 截图失败或超时会自动改用 Canvas 生成本次图片。两次尝试共用 30 秒，之后的请求仍按原设置渲染。
 
 <a name="profile"></a>
@@ -188,6 +188,20 @@ pnpm install --filter=steam-plugin
 ![愿望单中的 6 款游戏及折后总价](./docs/previews/wishlist.jpg)
 
 </details>
+
+<a name="achievement"></a>
+
+### 成就和统计
+
+| 指令示例 | 图片内容 |
+| --- | --- |
+| `#steam成就2001120` | 个人完成度、已解锁的最稀有成就和待解锁清单。完成度达到 80% 时优先展示待解锁项 |
+| `#steam成就统计2001120` | 按全球解锁率降序排列，紫色标记低于 5% 的成就，无需绑定账号 |
+| `#steam统计105600` | 游戏提供的个人统计值。《泰拉瑞亚》的渔夫任务按各自的成就目标显示进度 |
+
+把示例中的数字换成游戏的 AppID。个人查询可在 AppID 后加空格和好友码。不同游戏公开的统计项目不同，全球解锁率暂时不可用时仍可查看个人进度。
+
+每张图共用 `#steam设置隐藏` 指定的展示上限，汇总按全部数据计算。条目较多时自动缩短说明、增加列数，最多六列。个人进度每次重新查询，全球解锁率最多缓存 30 分钟。
 
 <a name="store"></a>
 
