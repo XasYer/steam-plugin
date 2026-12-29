@@ -53,3 +53,28 @@ export function mix (a, b, ratio) {
   })
   return '#' + rgb.join('')
 }
+
+// 预先估算中英文混排的换行位置，避免两种引擎的字体测量差异改变后续卡片的位置。
+export function wrapLines (value, width, size, limit) {
+  const lines = []
+  let line = ''
+  let used = 0
+  for (const char of String(value)) {
+    const unit = /[\u0300-\u036f\ufe00-\ufe0f]/u.test(char) ? 0
+      : /[ ilI.,!|':]/.test(char) ? 0.34 : /[a-z0-9]/.test(char) ? 0.58 : /[ -~]/.test(char) ? 0.76 : 1
+    if (char === '\n' || used + unit > width / size) {
+      if (line.trim()) lines.push(line.trim())
+      if (lines.length === limit) {
+        lines[limit - 1] += '…'
+        return lines
+      }
+      used = 0
+      line = ''
+      if (char === '\n') continue
+    }
+    line += char
+    used += unit
+  }
+  if (line.trim()) lines.push(line.trim())
+  return lines
+}
