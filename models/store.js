@@ -48,12 +48,12 @@ export function screenshots (item, limit = 4) {
     utils.steam.getStaticUrl(file.replace(/(?:\.\d+x\d+)?\.jpg(?=\?|$)/i, '.600x338.jpg')))
 }
 
-async function extras (items, known) {
+async function extras (items, known, loadParents = true) {
   const ids = new Set()
   const tags = new Set()
   for (const item of items) {
     const parent = item.related_items?.parent_appid
-    if (item.type === 4 && parent && !known[parent]?.name) ids.add(parent)
+    if (loadParents && item.type === 4 && parent && !known[parent]?.name) ids.add(parent)
     for (const id of item.tagids || []) tags.add(id)
   }
   // 多个 DLC 可共用同一款本体。只查缺失的本体，并与标签翻译并发。
@@ -80,6 +80,16 @@ function offer (item, country, fallback) {
     saving: p.saved ? '立省 ' + money(p.saved) : '',
     note: end ? moment.unix(end).format('MM.DD HH:mm') + ' 结束' : '限时特惠'
   }
+}
+
+// 保留 Steam 的队列顺序。按账号地区取价，一次翻译整页标签，商品不可见时仍保留编号。
+export async function discoveryGames (appids, country) {
+  const info = await api.IStoreBrowseService.GetItems(appids, {
+    include_assets: true, include_release: true, include_tag_count: 3
+  }, country)
+  const items = appids.map(id => info[id] || { id })
+  const details = await extras(items, info, false)
+  return items.map(item => gameInfo(item, details, country, { name: '未知游戏' }))
 }
 
 export function gameInfo (item, { parents, names }, country, fallback = {}) {

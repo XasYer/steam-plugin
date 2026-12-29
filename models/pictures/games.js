@@ -97,3 +97,26 @@ export function rollSheet ({ games, total, owner }) {
   }
   return gameFooter(p, y, '时长为累计游玩时间')
 }
+
+export function discoverySheet ({ games, total, skipped, country, owner }) {
+  const region = country === 'CN' ? '国区' : country
+  const summary = `${region}　·　队列共 ${total} 款　·　已跳过 ${skipped} 款`
+  const p = gamePage('discovery', '探索队列', summary, gameWidth(games.length), owner, '#82bbff')
+  const y = coverGrid(p, games, 150, 139, (game, x, top, w, i) => {
+    const { price, tags, appid } = game
+    const badge = String(i + 1).padStart(2, '0')
+    const artY = top - Math.round(w * 215 / 460)
+    p.rect(x + 10, artY + 10, 46, 32, '#112031e8', 9, true)
+    p.text(badge, x + 10, artY + 26, 46, 18, white, true, 'center', 14)
+    p.text(game.name, x + 15, top + 17, w - 30, 23, white, true, 'left', 17)
+    p.text(tags.length ? tags.join('  ·  ') : game.kind, x + 15, top + 50, w - 30, 16, muted, false, 'left', 14)
+    p.text('AppID ' + appid, x + 15, top + 77, w - 30, 15, muted)
+    if (price.discount) {
+      p.rect(x + 15, top + 98, 65, 28, '#b8ee9f', 6, true)
+      p.text(price.discount, x + 15, top + 112, 65, 17, '#193a24', true, 'center', 13)
+      p.text(price.original, x + 89, top + 112, w * 0.61 - 95, 16, muted, false, 'left', 12)
+    } else p.text(price.note, x + 15, top + 112, w * 0.5, 16, muted)
+    p.text(price.current, x + w * 0.61, top + 111, w * 0.39 - 15, 23, white, true, 'right', 14)
+  })
+  return gameFooter(p, y, total > games.length ? '按队列顺序展示前 ' + games.length + ' 款' : '按 Steam 探索队列顺序排列')
+}

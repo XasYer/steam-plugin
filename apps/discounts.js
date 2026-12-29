@@ -1,5 +1,9 @@
 import { App, Config, Render } from '#components'
-import { api, utils } from '#models'
+import { api } from '#models'
+import { accountOwner } from '../models/playerNames.js'
+import { displayLimit } from '../models/gridColumns.js'
+import { discoveryGames } from '../models/store.js'
+import { discoverySheet } from '../models/pictures/games.js'
 import { categories, featuredStore } from '../models/discounts.js'
 
 const appInfo = {
@@ -33,31 +37,15 @@ const rule = {
       if (!country) {
         return '获取地区代码失败...'
       }
-      const { appids, skipped } = await api.IStoreService.GetDiscoveryQueue(accessToken, country)
-      const infoList = await api.IStoreBrowseService.GetItems(appids, { include_assets: true })
-      const games = appids.map(appid => {
-        const info = infoList[appid]
-        if (!info) {
-          return {
-            appid
-          }
-        }
-        return {
-          appid,
-          name: info.name,
-          image: utils.steam.getHeaderImgUrlByAppid(appid, 'apps', info.assets?.header),
-          price: utils.steam.generatePrice(info.best_purchase_option, info.is_free)
-        }
-      })
-      const data = [{
-        title: `${await utils.bot.getUserName(e.self_id, e.user_id, e.group_id) || e.user_id}的探索队列`,
-        desc: [`已跳过${skipped}个游戏`, '#steam探索队列跳过+appid', '#steam探索队列全部跳过'],
-        games
-      }]
-      return await Render.render('inventory/index', {
-        data,
-        schinese: true
-      })
+      const { appids = [], skipped = 0 } = await api.IStoreService.GetDiscoveryQueue(accessToken, country)
+      if (!appids.length) return `当前探索队列为空，已跳过 ${skipped} 款游戏`
+      const visible = appids.slice(0, displayLimit(Config.other.hiddenLength))
+      const [games, owner] = await Promise.all([
+        discoveryGames(visible, country),
+        accountOwner(e, steamId, Config.other.steamAvatar)
+      ])
+      const sheet = discoverySheet({ games, total: appids.length, skipped, country, owner })
+      return Render.render('common/sheet', { sheet })
     }
   },
   queueSkip: {

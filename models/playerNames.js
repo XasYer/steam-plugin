@@ -38,3 +38,12 @@ export async function libraryOwner (e, options) {
   const [qq, profile] = await Promise.all([qqNickname(e, uid), steamProfile(options.steamId)])
   return { ...playerNames(qq, profile.personaname, options.steamId), uid, avatar: profile.avatarfull }
 }
+
+// 账号私有页面使用令牌所属用户，复用可见昵称和头像回退规则。
+export async function accountOwner (e, steamId, steamAvatar) {
+  const [owner, avatar] = await Promise.all([
+    libraryOwner(e, { steamId, uid: e.user_id }),
+    utils.bot.getUserAvatar(e.self_id, e.user_id, e.group_id)
+  ])
+  return { ...owner, avatar: avatar || (steamAvatar && owner.avatar) }
+}
