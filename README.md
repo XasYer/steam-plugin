@@ -75,7 +75,7 @@ pnpm install --filter=steam-plugin
 
 ## DLC 扩展
 
-项目默认不安装任何 DLC。机器人主人可以发送 `#steam安装DLC HTTPS仓库地址 [目录名]` 安装可信的 Git 仓库，发送 `#steam更新DLC 目录名` 更新并重载。也可以将扩展放到 `steam-plugin/dlc/<目录名>/index.js`，发送 `#steam加载DLC 目录名`。
+项目默认不安装任何 DLC。机器人主人可以发送 `#steam安装DLC HTTPS仓库地址 [目录名]` 安装可信的 Git 仓库，发送 `#steam更新DLC 目录名` 更新并重载。安装和更新会按需[安装生产依赖](./dlc/README.md#自动安装依赖)，也可以用 `#steam安装DLC依赖 目录名` 单独修复。手动部署时将扩展放到 `steam-plugin/dlc/<目录名>/index.js`，备好依赖后发送 `#steam加载DLC 目录名`。
 
 扫码登录和依赖个人授权的功能已迁至可选的 [steam-auth](https://github.com/XasYer/steam-auth) 扩展。仅使用好友码绑定、公开查询和游玩状态推送时无需安装。升级后需要重新扫码，请先阅读[授权注意事项](https://github.com/XasYer/steam-auth#使用前注意事项)。机器人主人更新主插件并重启后，可发送以下指令安装并加载扩展。
 

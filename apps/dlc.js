@@ -1,7 +1,7 @@
 import { App } from '#components'
-import { bindDlcManager, dlcIds, dlcStatus, dlcUpdateOrder, installDlc, reloadDlc, setDlcEnabled, unloadDlc, updateDlc } from '../components/dlc/index.js'
+import { bindDlcManager, dlcIds, dlcStatus, dlcUpdateOrder, installDlc, installDlcPackages, reloadDlc, setDlcEnabled, unloadDlc, updateDlc } from '../components/dlc/index.js'
 
-const gitGuide = '#steam安装DLC HTTPS仓库地址 [目录名]\n#steam更新DLC 目录名或全部'
+const gitGuide = '#steam安装DLC HTTPS仓库地址 [目录名]\n#steam安装DLC依赖 目录名\n#steam更新DLC 目录名或全部'
 const guide = gitGuide + '\n使用 #steamDLC详情 目录名 查看信息，私聊可用 #steamDLC日志 目录名\n#steam加载DLC、启用DLC、停用DLC、重载DLC、卸载DLC 后接目录名'
 
 function resolveId (target) {
@@ -10,9 +10,22 @@ function resolveId (target) {
 }
 
 async function manageGit (e) {
-  const [, action, input] = rule.dlcGit.reg.exec(e.msg)
+  const [, verb, input] = rule.dlcGit.reg.exec(e.msg)
+  const action = verb.toUpperCase()
   const args = input.trim().split(/\s+/).filter(Boolean)
-  if (action === '安装') {
+  if (action === '安装DLC依赖') {
+    if (args.length !== 1) return gitGuide
+    const id = resolveId(args[0])
+    if (!id) return '没有找到该 DLC，请使用 #steamDLC列表 查看目录名'
+    try {
+      const { manager, status } = await installDlcPackages(id)
+      if (!manager) return id + ' 无需安装生产依赖'
+      return id + ' 依赖安装完成（' + manager + '），' + status
+    } catch (error) {
+      return id + ' 依赖安装失败，' + error.message
+    }
+  }
+  if (action === '安装DLC') {
     if (!args.length || args.length > 2) return gitGuide
     try {
       const item = await installDlc(...args)
@@ -21,8 +34,8 @@ async function manageGit (e) {
       return '安装失败，' + error.message
     }
   }
-  if (action === '更新全部' ? args.length : args.length !== 1) return gitGuide
-  const all = action === '更新全部' || args[0] === '全部'
+  if (action === '更新全部DLC' ? args.length : args.length !== 1) return gitGuide
+  const all = action === '更新全部DLC' || args[0] === '全部'
   const ids = all ? dlcUpdateOrder() : [resolveId(args[0])].filter(Boolean)
   if (!ids.length) return all ? '暂无可更新的 DLC' : '没有找到该 DLC，请使用 #steamDLC列表 查看目录名'
   const lines = []
@@ -94,7 +107,7 @@ async function manage (e) {
 
 const rule = {
   dlcGit: {
-    reg: App.getReg('(安装|更新全部|更新)DLC\\s*(.*)'),
+    reg: App.getReg('(安装DLC依赖|安装DLC|更新全部DLC|更新DLC)\\s*(.*)'),
     cfg: { permission: 'master', apiKey: false },
     fnc: manageGit
   },

@@ -2,7 +2,9 @@ import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { idPattern } from './loader.js'
+import { idPattern, stat } from './paths.js'
+import { invalidatePackages } from './loader.js'
+import { packageBackup, packagesChanged, readPackages, replacePackages } from './packages.js'
 
 const run = promisify(execFile)
 
@@ -46,16 +48,14 @@ async function git (cwd, args, hint) {
   }
 }
 
-async function stat (path) {
-  try {
-    return await fs.lstat(path)
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-  }
-}
-
 async function checkEntry (dir) {
   if (!(await stat(join(dir, 'index.js')))?.isFile()) throw new Error('仓库根目录缺少有效的 index.js')
+}
+
+async function checkModules (dir) {
+  if (await git(dir, ['ls-files', '--', 'node_modules'], '无法检查 DLC 的 node_modules')) {
+    throw new Error('仓库已跟踪 node_modules，请先移除版本管理中的依赖目录')
+  }
 }
 
 export async function cloneDlc (root, { id, url }, load) {
@@ -71,9 +71,16 @@ export async function cloneDlc (root, { id, url }, load) {
   try {
     await git(stage, ['clone', '--quiet', '--single-branch', '--no-tags', '--', url, 'repo'], '克隆失败，请检查仓库地址、访问权限和网络')
     await checkEntry(repo)
+    const packages = await readPackages(repo)
+    if (packages) {
+      await checkModules(repo)
+      const backup = await replacePackages(repo, packages)
+      await backup.finish()
+    }
     if (await stat(dest)) throw new Error(conflict)
     await fs.rename(repo, dest)
     try {
+      if (packages) invalidatePackages(dest)
       await load()
     } catch (error) {
       await fs.rename(dest, repo)
@@ -88,10 +95,13 @@ export async function cloneDlc (root, { id, url }, load) {
 
 async function cleanTree (dir) {
   const status = await git(dir, ['status', '--porcelain', '--untracked-files=normal'], '无法检查本地改动')
-  if (status) throw new Error('检测到本地改动或未跟踪文件，请先处理后再更新')
+  // 有些 DLC 没有 .gitignore。仅放过安装器生成的未跟踪目录，已跟踪文件仍检查。
+  if (status.split('\n').some(line => line && line !== '?? node_modules/')) {
+    throw new Error('检测到本地改动或未跟踪文件，请先处理后再更新')
+  }
 }
 
-// 只在仓库的 .git 下记录提交号。停用期间即使重启，也能在首次启动失败时回退。
+// 在仓库的 .git 下记录提交号和依赖备份名，重启后仍能回退。
 function marker (dir) {
   return join(dir, '.git', 'steam-dlc-pending.json')
 }
@@ -116,17 +126,50 @@ export async function pendingUpdate (root, id) {
   const dir = join(root, id)
   const state = await readMarker(dir)
   if (!state) return
-  const finish = () => fs.rm(marker(dir), { force: true })
+  const backup = state.modules && packageBackup(dir, state.modules)
+  const clear = () => fs.rm(marker(dir), { force: true })
   return {
-    finish,
+    async finish () {
+      await clear()
+      await backup?.finish()
+    },
     async rollback () {
       await checkRepo(dir)
       await cleanTree(dir)
       await restoreCommit(dir, state)
-      await finish()
+      await backup?.restore()
+      await clear()
       return state.before.slice(0, 8)
     }
   }
+}
+
+// 允许修复手动复制的本地扩展。失败时旧代码恢复运行前必须先还原旧依赖。
+export async function repairPackages (root, id, reload) {
+  checkId(id)
+  const dir = join(root, id)
+  if (!(await stat(dir))?.isDirectory()) throw new Error('没有找到 DLC 目录')
+  await checkEntry(dir)
+  const plan = await readPackages(dir)
+  if (!plan) return
+  if (await stat(join(dir, '.git'))) {
+    await checkRepo(dir)
+    await checkModules(dir)
+  }
+  const backup = await replacePackages(dir, plan)
+  let restored = false
+  const rollback = async () => {
+    if (!restored) await backup.restore()
+    restored = true
+  }
+  try {
+    await reload(rollback)
+  } catch (error) {
+    await rollback()
+    throw error
+  }
+  await backup.finish()
+  return backup.manager
 }
 
 async function checkRepo (dir) {
@@ -159,21 +202,33 @@ export async function updateCheckout (root, id, reload) {
   }
   const previous = await readMarker(dir)
   const base = previous?.after === before && previous.branch === branch ? previous.before : before
+  const oldPackages = await readPackages(dir)
   await git(dir, ['merge', '--quiet', '--ff-only', '--no-overwrite-ignore', after], '无法快进更新，请检查本地文件冲突')
 
   // 旧版的 init 可能读取相对路径，必须先恢复文件，再重新启用旧版。
   let restored = false
+  let backup
   const rollback = async () => {
     if (restored) return
     await restoreCommit(dir, { before, after, branch })
+    await backup?.restore()
     if (previous) await fs.writeFile(marker(dir), JSON.stringify(previous))
     else await fs.rm(marker(dir), { force: true })
     restored = true
   }
   try {
     await checkEntry(dir)
-    await fs.writeFile(marker(dir), JSON.stringify({ before: base, after, branch }))
+    const packages = await readPackages(dir)
+    if (packagesChanged(oldPackages, packages)) {
+      await checkModules(dir)
+      backup = await replacePackages(dir, packages, join(dir, '.git'))
+    }
+    // 连续更新尚未启用的版本时，保留最初可用版本的依赖，当前备份只用于本次失败。
+    const first = base !== before && previous?.modules
+    const modules = first || backup?.name
+    await fs.writeFile(marker(dir), JSON.stringify({ before: base, after, branch, modules }))
     await reload(rollback)
+    if (first) await backup?.finish()
     return true
   } catch (error) {
     await rollback()

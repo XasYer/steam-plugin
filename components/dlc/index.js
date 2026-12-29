@@ -4,7 +4,7 @@ import { Config, Version } from '#components'
 import { help, setting } from '#models'
 import { logger } from '#lib'
 import { normalize, makeSettings, createCommands } from './definition.js'
-import { cloneDlc, installTarget, pendingUpdate, updateCheckout } from './git.js'
+import { cloneDlc, installTarget, pendingUpdate, repairPackages, updateCheckout } from './git.js'
 import { bindHost, refreshHost } from './host.js'
 import { readTemplates, readThemePages, registerTemplates, unregisterTemplates } from './templates.js'
 import { idPattern, metadata, checkVersion, withTimeout, importDlcFile } from './loader.js'
@@ -269,12 +269,23 @@ export function installDlc (source, alias) {
   })
 }
 
+function reloadInstalled (id) {
+  return async rollback => {
+    // 已卸载的扩展只更新磁盘文件，停用状态则由原有 YAML 保留。
+    if (registered.has(id) || failures.has(id)) await install(id, [], ++revision, rollback)
+  }
+}
+
+export function installDlcPackages (id) {
+  return serial(async () => {
+    const manager = await repairPackages(root, id, reloadInstalled(id))
+    return { manager, ...dlcStatus(id) }
+  })
+}
+
 export function updateDlc (id) {
   return serial(async () => {
-    const changed = await updateCheckout(root, id, async rollback => {
-      // 已卸载的扩展只更新磁盘文件，停用状态则由原有 YAML 保留。
-      if (registered.has(id) || failures.has(id)) await install(id, [], ++revision, rollback)
-    })
+    const changed = await updateCheckout(root, id, reloadInstalled(id))
     return { changed, ...dlcStatus(id) }
   })
 }

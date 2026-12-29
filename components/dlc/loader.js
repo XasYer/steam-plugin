@@ -1,15 +1,31 @@
 import * as modules from 'node:module'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Version } from '#components'
 import { idPattern } from './paths.js'
 
 export { idPattern }
 const root = pathToFileURL(join(Version.pluginPath, 'dlc') + '/').href
+const packageRevisions = new Map()
+const loadCommonJs = modules.createRequire(import.meta.url)
 let resolver
 
+// 仅在替换本 DLC 的依赖时清理其 CommonJS 缓存，同时更新局部 ESM 版本。
+export function invalidatePackages (dir) {
+  const folder = pathToFileURL(dir + '/').href
+  if (!folder.startsWith(root) || !idPattern.test(folder.slice(root.length, -1))) return
+  const { token = 0, cached = new Set() } = packageRevisions.get(folder) || {}
+  const base = join(dir, 'node_modules') + sep
+  for (const file of Object.keys(loadCommonJs.cache)) {
+    if (!file.startsWith(base)) continue
+    cached.add(pathToFileURL(file).href)
+    delete loadCommonJs.cache[file]
+  }
+  packageRevisions.set(folder, { token: token + 1, cached })
+}
+
 // 在支持同步模块钩子的 Node 上，将入口的版本标记传给同目录的相对导入。
-// 主插件、外部依赖和其他 DLC 沿用原有缓存。
+// 主插件、共享依赖和其他 DLC 沿用原有缓存。
 export function importDlcFile (path, revision) {
   const url = pathToFileURL(path)
   if (revision) {
@@ -18,10 +34,20 @@ export function importDlcFile (path, revision) {
       resolve (specifier, context, next) {
         const result = next(specifier, context)
         const parent = context.parentURL
-        if (!parent?.startsWith(root) || !specifier.startsWith('.') || !result.url.startsWith(root)) return result
-        const token = new URL(parent).searchParams.get('steam_dlc')
+        // require 已按实际文件路径清过缓存，不能再为其文件名附加 ESM 查询参数。
+        if (!parent?.startsWith(root) || !result.url.startsWith(root) || Array.from(context.conditions).includes('require')) return result
         const folder = parent.slice(0, parent.indexOf('/', root.length) + 1)
-        if (!token || !result.url.startsWith(folder) || result.url.includes('/node_modules/')) return result
+        if (!result.url.startsWith(folder)) return result
+        const localPackage = result.url.startsWith(folder + 'node_modules/')
+        if (!localPackage && !specifier.startsWith('.')) return result
+        const packages = localPackage && packageRevisions.get(folder)
+        const token = localPackage ? packages?.token : new URL(parent).searchParams.get('steam_dlc')
+        if (!token) return result
+        // 只对替换前加载过的 CJS 入口预热一次，避免 ESM 解析转导出时误用空的子模块。
+        if (packages && result.format === 'commonjs' && packages.cached.has(result.url)) {
+          loadCommonJs(fileURLToPath(result.url))
+          packages.cached.delete(result.url)
+        }
         const target = new URL(result.url)
         target.searchParams.set('steam_dlc', token)
         return { ...result, url: target.href }
