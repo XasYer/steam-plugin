@@ -1,11 +1,7 @@
-import { Version } from '#components'
-import { Sheet, wrapLines } from './sheet.js'
+import { wrapLines } from './sheet.js'
+import { page, dark, tabs, banner, chapter as drawTab, footer } from './manual.js'
 import { paths } from './icons.js'
 
-const day = { paper: '#fff9e8', panel: '#fffdf6', ink: '#302e30', sub: '#675e54', line: '#dfd5bf' }
-const night = { paper: '#25232b', panel: '#302d34', ink: '#fff5d7', sub: '#d5cbbc', line: '#544b4d' }
-const tabs = ['#b5e6c9', '#b4d6fc', '#ddc8fa', '#ffb6a5', '#ffe082', '#b1e5e9']
-const dark = '#282437'
 const width = 1120
 const gutter = 28
 const gap = 20
@@ -58,16 +54,7 @@ function columns (groups) {
 
 function drawChapter (p, t, c, number, x, y, w, extra) {
   const h = c.height + c.rows.length * extra
-  p.rect(x + 3, y + 3, w, h, t.ink, 15)
-  p.rect(x, y, w, h, t.ink, 15)
-  p.rect(x + 2, y + 2, w - 4, h - 4, t.panel, 13)
-  p.rect(x + 2, y + 2, w - 4, 56, c.color, 13)
-  p.rect(x + 2, y + 33, w - 4, 25, c.color)
-  p.rect(x, y + 58, w, 2, dark)
-  p.text(String(number).padStart(2, '0'), x + 12, y + 30, 47, 22, dark, true, 'center')
-  p.rect(x + 59, y + 17, 2, 26, dark)
-  p.text(c.title, x + 76, y + 30, w - 146, 25, dark, true, 'left', 18)
-  p.icon(Object.hasOwn(paths, c.icon) ? c.icon : 'box', x + w - 53, y + 14, 32, dark)
+  drawTab(p, t, { ...c, x, y, w, h, number, icon: Object.hasOwn(paths, c.icon) ? c.icon : 'box' })
   let cursor = y + 68
   for (const [i, row] of c.rows.entries()) {
     if (i) p.rect(x + 20, cursor, w - 40, 1.5, t.line)
@@ -80,9 +67,7 @@ function drawChapter (p, t, c, number, x, y, w, extra) {
 }
 
 function header (p, commands) {
-  p.rect(0, 0, 480, 194, { from: '#ffdb76', to: '#ffd064' })
-  p.image(Version.pluginPath + '/resources/help/cat.svg', 480, 0, 640, 194)
-  p.rect(0, 194, width, 3, dark)
+  banner(p, 194)
   p.icon('steam', 41, 56, 53, dark, '#ffda72')
   p.text('Steam 指令手册', 111, 82, 526, 53, dark, true)
   const example = commands.find(item => item.title === '#steam库存')
@@ -95,8 +80,7 @@ function header (p, commands) {
 }
 
 export function helpSheet (groups, hour = new Date().getHours()) {
-  const t = hour < 6 || hour >= 18 ? night : day
-  const p = new Sheet('help', width, t.paper)
+  const { p, t } = page('help', width, hour)
   const visible = groups.filter(group => group.list.length)
   const commands = visible.flatMap(group => group.list)
   header(p, commands)
@@ -113,9 +97,6 @@ export function helpSheet (groups, hour = new Date().getHours()) {
     }
   }
   const bottom = top + layout.height
-  p.rect(gutter, bottom + 6, 168, 36, t.ink, 6)
-  p.text('steam-plugin', gutter, bottom + 24, 168, 20, t.paper, true, 'center')
   const note = sections.some(group => group.list.some(item => item.title.includes('|'))) ? '　·　括号内任选其一' : ''
-  p.text(commands.length + ' 条指令' + note, 240, bottom + 24, width - 240 - gutter, 19, t.ink, true, 'right')
-  return p.finish(bottom + 65)
+  return footer(p, t, bottom + 24, commands.length + ' 条指令' + note, gutter)
 }
