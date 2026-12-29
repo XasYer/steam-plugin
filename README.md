@@ -83,7 +83,7 @@ pnpm install --filter=steam-plugin
 
 ## 功能
 
-[玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [排行榜](#charts) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
+[玩家名片](#profile) · [库存和愿望单](#library) · [搜索和游戏详情](#store) · [商店特惠](#discounts) · [排行榜](#charts) · [群友查询](#group) · [游玩和状态推送](#activity) · [新增和降价推送](#notifications)
 
 <details>
 <summary>查看完整帮助图（#steam帮助）</summary>
@@ -96,7 +96,7 @@ pnpm install --filter=steam-plugin
 
 示例中的「阿橘」是 QQ 群名片，「Mikan」是同一位玩家的 Steam 昵称。玩家名片以 Steam 昵称为主，库存、群友查询和个人动态以 QQ 群名片为主，没有群名片时使用 QQ 昵称。两个名字相同或只能获取一个时只显示一次。直接查询未绑定的好友码或 SteamID 时只展示 Steam 资料。
 
-> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、排行榜、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
+> `#steam设置` 系列指令仅限机器人主人使用。库存封面墙、愿望单、最近游玩、搜索、游戏详情、商店特惠、排行榜、群友查询和推送图片可用 `#steam设置图片1` 选择 Puppeteer，或用 `#steam设置图片2` 选择 Canvas。
 > 两种模板都可用时，Puppeteer 截图失败或超时会自动改用 Canvas 生成本次图片。两次尝试共用 30 秒，之后的请求仍按原设置渲染。
 
 <a name="profile"></a>
@@ -200,6 +200,23 @@ pnpm install --filter=steam-plugin
 | 搜索结果 | 游戏详情 |
 | --- | --- |
 | ![艾尔登法环搜索结果，包含两款游戏和三款 DLC](./docs/previews/store-search.jpg) | ![艾尔登法环的特惠、评测、截图及发行信息](./docs/previews/store-detail.jpg) |
+
+<a name="discounts"></a>
+
+### 商店特惠
+
+发送 `#steam特惠` 可在一张图中依次查看热销、优惠、即将推出和新品。优惠区先展示热销区没出现过的游戏，再展示两区都有的游戏，两组各自按折扣从高到低排列。优惠截止时间相同时会统一标在分区标题右侧。
+
+单独查询时保留各分区的主图。每个分区分别应用 `#steam设置隐藏` 设置的展示上限，主图也计入展示数量。
+
+| 单独查看 | 图片内容 |
+| --- | --- |
+| `#steam热销` | 按商店推荐顺序排列，显示游戏简介、类型和好评率 |
+| `#steam优惠` | 按折扣从高到低排列，显示原价、现价和优惠截止时间 |
+| `#steam即将推出` | 按发售时间分组，显示倒计时和已公布的预购价 |
+| `#steam新品` | 顶部展示最近上架的两款，其余按上架时间排列 |
+
+价格按配置的商店地区显示，时间使用北京时间。`#steam热销排行` 和 `#steam新品排行` 仍单独查询周榜和月榜。
 
 <a name="charts"></a>
 

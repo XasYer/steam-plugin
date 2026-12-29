@@ -266,7 +266,27 @@ export const helpList = [
       {
         app: 'discounts',
         title: '#steam特惠',
-        desc: '查看steam热销游戏'
+        desc: '查看商店全部四个分区'
+      },
+      {
+        app: 'discounts',
+        title: '#steam优惠',
+        desc: '只看商店优惠'
+      },
+      {
+        app: 'discounts',
+        title: '#steam热销',
+        desc: '只看商店热销'
+      },
+      {
+        app: 'discounts',
+        title: '#steam新品',
+        desc: '只看商店新品'
+      },
+      {
+        app: 'discounts',
+        title: '#steam即将推出',
+        desc: '只看即将发售的游戏'
       },
       {
         app: 'review',

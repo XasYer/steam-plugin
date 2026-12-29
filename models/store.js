@@ -7,7 +7,7 @@ import { currency, price } from './storePrice.js'
 const common = { include_assets: true, include_reviews: true, include_release: true }
 const kinds = { 0: '游戏', 1: '试玩版', 4: 'DLC', 6: '软件', 11: '原声带' }
 
-function plain (str = '') {
+export function plain (str = '') {
   return _.unescape(str.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim())
 }
 
@@ -28,7 +28,7 @@ function suggestions (html) {
   return [...found.values()]
 }
 
-function asset (item, key) {
+export function asset (item, key) {
   const file = item.assets?.[key]
   if (!file) return ''
   const format = item.assets.asset_url_format
@@ -41,10 +41,10 @@ function header (item) {
   return asset(item, 'header') || utils.steam.getHeaderImgUrlByAppid(item.id)
 }
 
-function screenshots (item) {
+export function screenshots (item, limit = 4) {
   const shots = item.screenshots?.all_ages_screenshots || []
   const files = new Set(shots.map(s => s.filename).filter(Boolean))
-  return [...files].slice(0, 4).map(file =>
+  return [...files].slice(0, limit).map(file =>
     utils.steam.getStaticUrl(file.replace(/(?:\.\d+x\d+)?\.jpg(?=\?|$)/i, '.600x338.jpg')))
 }
 
@@ -82,7 +82,7 @@ function offer (item, country, fallback) {
   }
 }
 
-function gameInfo (item, { parents, names }, country, fallback = {}) {
+export function gameInfo (item, { parents, names }, country, fallback = {}) {
   const parentId = item.related_items?.parent_appid
   const parent = parents[parentId]
   const dlc = item.type === 4
@@ -143,10 +143,10 @@ function platforms (item) {
 }
 
 // 未发售游戏即使有精确的时间戳，也只能展示商店公开的日期范围。
-function releaseDate (release) {
+export function releaseDate (release, date) {
   if (release?.custom_release_date_message) return release.custom_release_date_message
   if (!release?.steam_release_date) return ''
-  const date = moment.unix(release.steam_release_date)
+  date ??= moment.unix(release.steam_release_date)
   switch (release.coming_soon_display) {
     case 'date_year': return date.format('YYYY 年')
     case 'date_quarter': return date.format('YYYY 年第 Q 季度')
