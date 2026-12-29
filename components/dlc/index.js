@@ -6,6 +6,7 @@ import { logger } from '#lib'
 import { normalize, makeSettings, createCommands } from './definition.js'
 import { cloneDlc, installTarget, pendingUpdate, updateCheckout } from './git.js'
 import { bindHost, refreshHost } from './host.js'
+import { readTemplates, registerTemplates, unregisterTemplates } from './templates.js'
 import { idPattern, metadata, checkVersion, withTimeout, importDlcFile } from './loader.js'
 import DlcRuntime from './runtime.js'
 
@@ -43,7 +44,7 @@ export function dlcUpdateOrder () {
 export function dlcStatus (id) {
   const entry = registered.get(id)
   if (!entry) return { id, status: failures.has(id) ? '加载失败' : '未加载', error: failures.get(id) }
-  const { runtime, dlc } = entry
+  const { runtime, dlc, templates } = entry
   const enabled = Config.isDlcEnabled(id)
   let status = enabled ? '等待依赖' : '已停用'
   if (enabled && runtime.lastError) status = '运行异常'
@@ -51,6 +52,7 @@ export function dlcStatus (id) {
   return {
     id, name: dlc.name, status, ...runtime.info, error: runtime.lastError,
     commands: dlc.commands?.length || 0, tasks: dlc.tasks?.length || 0, events: dlc.events?.length || 0,
+    templates: [...templates.keys()], templatePriority: runtime.config?.templatePriority,
     stats: runtime.stats, logs: runtime.services.logs
   }
 }
@@ -66,7 +68,8 @@ async function notifyDependents (id) {
 function prepare (id, dlc, info, token, pending) {
   const file = 'dlc_' + id
   if (!registered.has(id) && (Object.hasOwn(apps, file) || Object.hasOwn(setting.cfgSchema, file))) throw new Error('重复的 DLC ' + id)
-  const settings = makeSettings(dlc, file)
+  const templates = readTemplates(dlc.templates, join(root, id, 'resources'))
+  const settings = makeSettings(dlc, file, templates.size)
   const runtime = new DlcRuntime(id, dlc, info, token)
   runtime.available = () => [...info.requires.keys()].every(dep => registered.get(dep)?.runtime.enabled())
   runtime.onStatus = () => notifyDependents(id)
@@ -107,9 +110,11 @@ function prepare (id, dlc, info, token, pending) {
     // 钩子写回自己的配置时只排队，等待当前钩子返回后再处理。
     Config.registerDlc(file, settings, () => runtime.updating ? runtime.refresh() : serial(refresh), !!pending)
     setting.cfgSchema[file] = { title, dlc: true, cfg: settings }
+    registerTemplates(runtime, templates)
     if (list.length) help.helpList.push(group)
   }
   async function dispose () {
+    unregisterTemplates(runtime)
     try {
       await runtime.destroy()
     } finally {
@@ -130,8 +135,8 @@ function prepare (id, dlc, info, token, pending) {
   }
   const restore = () => runtime.disposed ? start() : undefined
 
-  // 支持宿主卸载和热更新失败后的恢复。纯事件、任务 DLC 也保留一个空应用。
-  const record = { id, dlc, runtime, classes, start, dispose, refresh }
+  // 支持宿主卸载和热更新失败后的恢复。无指令的任务、事件或主题 DLC 也保留一个空应用。
+  const record = { id, dlc, runtime, templates, classes, start, dispose, refresh }
   classes[file].prototype.init = async function () {
     if (registered.get(id) !== record) return
     await restore()

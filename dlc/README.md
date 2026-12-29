@@ -2,7 +2,7 @@
 
 项目默认只提供这份指南。如需试用，请将[问候助手示例](#问候助手示例)复制到本地，发送 `#steam加载DLC greeting`。
 
-[安装和移除](#安装和移除) · [管理指令](#管理指令) · [版本和依赖](#版本和依赖) · [数据库和 Redis](#数据库和-redis) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
+[安装和移除](#安装和移除) · [管理指令](#管理指令) · [版本和依赖](#版本和依赖) · [数据库和 Redis](#数据库和-redis) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [界面主题](#界面主题) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
 
 每个 DLC 安装在 `steam-plugin/dlc/` 下的独立子目录，入口为 `index.js`。目录名可以包含小写英文字母、数字、下划线和短横线，首字符须为字母或数字。入口可以通过相对路径导入同目录下的其他文件。
 
@@ -146,6 +146,8 @@ greeting: 你好
 | --- | --- |
 | `name` | 扩展名称，兼作总开关指令名。系统自动提供 `config.enabled`，默认开启 |
 | `settings` | 可选配置。字段名以英文字母开头，后续可使用字母、数字和下划线。各扩展的字段名彼此独立 |
+| `templates` | 可选的[界面主题](#界面主题)，只列出需要覆盖的页面 |
+| `templatePriority` | 主题优先级的初始值，默认 100，数字越小越优先 |
 | `commands` | 可选的指令数组。每条指令需要 `name`、`run`，建议填写 `desc` 供帮助页显示 |
 | `commands[].name` | 主指令名称，显示在帮助页 |
 | `commands[].aliases` | 可选的别名数组，和主指令共用参数、前缀及处理函数 |
@@ -459,6 +461,101 @@ await ctx.redis.del('count') // 只删除本扩展的这一个键。
 ```
 
 `ctx.redis` 还提供 `exists`、`ttl`、`setEx`、`incr`、`incrBy`、`decr`、`hGet`、`hSet`、`hDel`、`hGetAll`。其他 Redis 接口可配合 `ctx.redis.key('count')` 获取带前缀的完整键。数据隔离依靠命名约定，DLC 仍在机器人进程内运行。
+
+## 界面主题
+
+通过 `templates` 替换内置图片。用户仍然发送原来的指令，主插件负责权限、账号、数据查询、展示上限和消息发送。只声明要修改的界面即可，纯主题可以省略 `commands`、任务和启动钩子。
+
+### 最小主题示例
+
+下面的主题把 `#steam状态` 换成一张静态名片。创建 `dlc/pocket/index.js`，再从后面两个模板中任选一个或同时放入。
+
+```js
+export default {
+  name: '掌上名片',
+  templatePriority: 100, // 同一界面数字小的优先，可在安装后调整。
+  templates: { status: 'profile/card' }, // 查找 resources/profile/card.html 或 card.canvas.js。
+  settings: {
+    accent: { key: '名片颜色', def: '薄荷', options: ['薄荷', '晚霞'] }
+  }
+}
+```
+
+**Puppeteer** 使用 `dlc/pocket/resources/profile/card.html`。昵称和游戏名使用模板引擎的转义输出。
+
+```html
+<style>
+  #container { box-sizing:border-box; width:640px; height:244px; padding:32px 36px;
+    background:#172337; color:#fff; font:22px/1.5 sans-serif }
+  #container div { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  .tag { font-weight:bold; font-size:18px; letter-spacing:2px }
+  .name { font-weight:bold; font-size:38px; margin:12px 0 6px }
+  .code { color:#afbed3; font-size:18px; margin-top:14px }
+</style>
+<main id="container">
+  <div class="tag" style="color:{{theme.config.accent === '晚霞' ? '#ffb499' : '#83e4ca'}}">STEAM　/　玩家名片</div>
+  <div class="name">{{name}}</div>
+  <div>{{if gameName}}正在玩　{{gameName}}{{else}}{{status}}{{/if}}</div>
+  <div class="code">好友码　{{friendCode}}</div>
+</main>
+```
+
+**Canvas** 使用 `dlc/pocket/resources/profile/card.canvas.js`。可返回图片 Buffer 或图片消息。长时间下载请传入 `ctx.signal`。
+
+```js
+import { createCanvas } from '@napi-rs/canvas'
+
+export function render ({ name, status, gameName, friendCode, theme }) {
+  const canvas = createCanvas(640, 244)
+  const pen = canvas.getContext('2d')
+  pen.fillStyle = '#172337'
+  pen.fillRect(0, 0, 640, 244)
+  const line = (value, y, font, color = '#fff') => {
+    pen.fillStyle = color
+    pen.font = font
+    pen.fillText(value, 36, y, 568)
+  }
+  const accent = theme.config.accent === '晚霞' ? '#ffb499' : '#83e4ca'
+  line('STEAM　/　玩家名片', 53, '18px Bold', accent)
+  line(name, 113, '38px Bold')
+  line(gameName ? '正在玩　' + gameName : status, 159, '22px MiSans')
+  line('好友码　' + friendCode, 202, '18px MiSans', '#afbed3')
+  return canvas.toBuffer('image/png')
+}
+```
+
+主人发送 `#steam加载DLC pocket`，然后用 `#steam状态` 查看效果。发送 `#steam设置名片颜色晚霞` 调色，`#steam设置掌上名片主题优先级20` 调整优先级。修改代码后用 `#steam重载DLC pocket`。发送 `#steam停用DLC pocket` 即可让出状态图。没有其他主题时，恢复内置状态图及原有的 GIF 设置。
+
+### 界面名和模板数据
+
+`templates` 的键可使用下表的界面名，也支持对应的内置路径。例如 `{ 'help/index': 'book', 'inventory/gallery': 'library', 'push/index': 'news' }`。值为当前 DLC 的 `resources/` 下不含后缀的文件名，目录之间用 `/` 分隔。路径各段仅允许英文字母、数字、下划线和短横线。加载时会检查模板文件、重复别名和未知界面。
+
+| 界面名 | 内置路径 | 可用数据 |
+| --- | --- | --- |
+| `help` | `help/index` | `helpGroup` 只保留可见分组，每组的 `list` 包含 `title` 和 `desc`，另有 `sheet` |
+| `settings`、`version` | `setting/index`、`help/version-info` | `sheet`，设置页只提供已脱敏的展示内容 |
+| `status` | `info/index` | `name`、`qqName`、`status`、`gameName`、`avatar`、`background`、`backgroundWebm`、`toGif` 等。自定义动图需由主题生成 |
+| `inventory` | `inventory/gallery` | 个人、家庭和私密库存共用。提供 `username`、`games`、`columns`、`rows`、`count`、`hidden` 等 |
+| `poster`、`list` | `inventory/image`、`inventory/index` | 库存海报和通用列表提供 `sheet`，海报还提供 `data` 游戏数组 |
+| `recent`、`wishlist` | `inventory/recent`、`inventory/wishlist` | 用户名、`games`、`count`、`layout`。降价推送列表可单独指定 `price-watch` |
+| `push` | `push/index` | `card`、`layout`，按 `card.kind` 区分好友动态、降价或新增游戏 |
+| `group` | `group/index` | `page`、`layout`。群友状态、在玩什么、群统计可分别指定 `group-status`、`group-playing`、`group-stats` |
+| `store` | `store/index` | 搜索结果有 `games`，游戏详情有 `game`。可分别指定 `search`、`detail` |
+| `charts`、`discounts`、`achievement` | `charts/index`、`discounts/index`、`achievement/index` | 排行榜、商店分区、成就和统计的原展示数据及 `layout` |
+| `bindings`、`subscriptions`、`api-stats` | 按界面名指定 | 绑定账号、推送列表、API 统计的 `sheet` |
+| `roll`、`discovery`、`cart`、`client` | 按界面名指定 | 随机游戏、探索队列、购物车、客户端列表的 `sheet` |
+| `reviews`、`online`、`store-pack`、`split-fiction` | 按界面名指定 | 玩家评测、在线人数、礼包与捆绑包、双影奇境存档的 `sheet` |
+
+两端都能读取 `theme.id`（目录名）、`theme.target`（实际界面名）和 `theme.config`（本主题声明的非敏感设置）。Canvas 的 `ctx.config` 仍包含本扩展的完整配置，请勿将敏感字段写入图片、模板或日志。
+
+`sheet` 包含 `width`、`height`、`background`、`panels`、`images` 和 `items`。主题收到独立副本，可以改色、调整位置或替换内容，再用 `ctx.Render.render('common/sheet', { sheet }, { signal: ctx.signal })` 绘制。主题内部再次调用内置渲染器会直接走原版，避免循环。绘制元素的字段见 [Sheet](../models/pictures/sheet.js)，其他页面的参数见 [Render.js](../components/Render.js)。
+
+### 主题切换和回退
+
+- 先匹配具体页面，例如 `search`，再匹配整类页面，例如 `store`。同一界面按 `templatePriority` 从小到大选择，同值按目录名排序。该设置独立于指令的 `cfg.priority`。
+- 声明主题后会自动生成 `templatePriority` 配置，默认 100，可用设置指令、锅巴或 YAML 调整。该字段和 `enabled` 留给主插件管理。通过 `#steamDLC详情 目录名` 查看声明的界面、优先级和渲染耗时。
+- 单引擎主题直接使用现有模板。双引擎主题遵循主插件的图片设置，浏览器失败先试同主题 Canvas。若主题仍失败、超时或被停用，本次改用内置图片，避免连续尝试多个主题。下一次请求会重新匹配已启用且依赖就绪的主题。
+- 主题使用扩展的 `timeout`（默认 10 秒），与原图共用 30 秒总时限，预留至少 12 秒给内置渲染。剩余时间不足时跳过主题。
 
 ## 渲染图片
 

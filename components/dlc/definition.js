@@ -9,15 +9,23 @@ function checkName (name) {
   return name
 }
 
-export function makeSettings (dlc, file) {
+export function makeSettings (dlc, file, hasTemplates) {
   const { name, settings = {}, commands = [], cfg: defaults = {} } = dlc
   checkName(name)
   checkCfg(defaults)
   if (!Array.isArray(commands)) throw new Error('commands 必须为数组')
-  if (!commands.length && !dlc.tasks?.length && !dlc.events?.length && !dlc.init && !dlc.enable) {
-    throw new Error('没有声明指令、任务、事件或启动钩子')
+  if (!hasTemplates && !commands.length && !dlc.tasks?.length && !dlc.events?.length && !dlc.init && !dlc.enable) {
+    throw new Error('没有声明指令、任务、事件、主题或启动钩子')
   }
   const cfg = { enabled: { key: name, title: name, type: 'boolean', def: true, desc: '启用该 DLC 的指令、帮助、任务和事件' } }
+  if (hasTemplates) {
+    const { templatePriority = 100 } = dlc
+    if (!Number.isFinite(templatePriority)) throw new Error('templatePriority 必须为有限数字')
+    cfg.enabled.desc = '启用该 DLC 及其界面主题'
+    cfg.templatePriority = setting.dlcSetting({
+      key: name + '主题优先级', def: templatePriority, desc: '同一界面优先使用数字较小的主题，数字相同时按目录名排序'
+    })
+  }
   for (const [field, item] of Object.entries(settings)) {
     if (!/^[a-zA-Z]\w*$/.test(field) || field in cfg) throw new Error(`无效的配置字段 ${field}`)
     const entry = setting.dlcSetting(item)

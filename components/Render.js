@@ -1,3 +1,4 @@
+import { findTemplate, isThemeImage, renderOverride } from './dlc/templates.js'
 import { pushLayout } from '../models/pushLayout.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
 import { helpSheet } from '../models/pictures/help.js'
@@ -78,50 +79,49 @@ async function within (signal, run) {
 }
 
 const Render = {
-  async render (path, params, options = {}) {
+  async render (path, params = {}, options = {}) {
     path = path.replace(/\.html$/, '')
-    if (path === 'info/index') return canvas.info.render(params)
+    const theme = !options.draw && findTemplate(path, params)
+    if (!theme && path === 'info/index') return canvas.info.render(params)
 
     // 布局、浏览器和回退绘制共享一个截止时间，不重复等待两轮超时。
-    const deadline = Date.now() + 30000
-    const timer = AbortSignal.timeout(30000)
+    const deadline = Math.min(Date.now() + 30000, options.deadline ?? Infinity)
+    const timer = AbortSignal.timeout(Math.max(1, deadline - Date.now()))
     const signal = options.signal ? AbortSignal.any([timer, options.signal]) : timer
     try {
-      return await within(signal, () => renderTemplate(path, params, options, signal, deadline))
+      return await within(signal, () => renderTemplate(path, params, options, signal, deadline, theme))
     } catch (error) {
+      if (options.theme) throw error
       if (!options.signal?.aborted) logger.error('图片生成失败', path, error)
       return Config.tips.makeImageFailedTips
     }
   }
 }
 
-async function renderTemplate (path, params, options, signal, deadline) {
+async function renderTemplate (path, params, options, signal, deadline, theme) {
+  if (path === 'info/index') {
+    const image = await renderOverride(theme, params, signal, deadline)
+    signal.throwIfAborted()
+    return image || canvas.info.render(params)
+  }
   let draw = options.draw
+  let extra
   // 保留旧模板调用方式。先生成纯展示数据，配置对象和敏感字段不进入截图参数。
   if (panels.has(path) && !params.tplFile && !draw) {
+    if (theme && path === 'help/index') {
+      // 只暴露已通过权限和模块过滤的条目，去掉可能包含其他指令的合并文案。
+      extra = { helpGroup: params.helpGroup.map(group => ({
+        ...group, list: group.list.map(({ title, desc }) => ({ title, desc }))
+      })) }
+    } else if (theme && path === 'inventory/image') {
+      extra = params
+    }
     params = { sheet: await panels.get(path)(params) }
     path = 'common/sheet'
   }
-  const layoutPath = join(Version.pluginPath, 'resources', 'common', 'layout')
-  const data = {
-    tplFile: `${Version.pluginPath}/resources/${path}.html`,
-    pluResPath: `${Version.pluginPath}/resources/`,
-    saveId: path.split('/').pop(),
-    imgType: 'jpeg',
-    defaultLayout: join(layoutPath, 'default.html'),
-    sys: {
-      scale: scale(params.scale || 1),
-      copyright: params.copyright || `Created By <span class="version"> ${Version.BotName} v${Version.BotVersion} </span> & <span class="version"> ${Version.pluginName} v${Version.pluginVersion} </span>`
-    },
-    pageGotoParams: {
-      // waitUntil: 'networkidle0' // +0.5s
-      waitUntil: 'load'
-    },
-    ...params
-  }
+  const data = { ...params }
   if (path === 'common/sheet') {
     data.layout = sheetLayout(params.sheet, Config.other.renderScale)
-    data.saveId = params.sheet.name
     draw = images => canvas.sheet.render(data.layout, images)
   } else if (path === 'achievement/index') {
     data.layout = achievementLayout(params, Config.other.hiddenLength, Config.other.renderScale)
@@ -146,7 +146,8 @@ async function renderTemplate (path, params, options, signal, deadline) {
     draw = images => canvas.wishlist.render(params, data.layout, images)
   } else if (path === 'inventory/recent') {
     const games = await prepareGames(params.games, true)
-    data.layout = recentLayout({ ...params, games }, Config.other.renderScale)
+    data.games = games
+    data.layout = recentLayout(data, Config.other.renderScale)
     draw = images => canvas.recent.render(params, data.layout, images)
   } else if (path === 'inventory/gallery') {
     const games = await prepareGames(params.games, true)
@@ -172,6 +173,11 @@ async function renderTemplate (path, params, options, signal, deadline) {
     }))
     data.rows = gridRows(data.games, columns)
   }
+  if (theme) {
+    const image = await renderOverride(theme, extra ? { ...extra, ...data } : data, signal, deadline)
+    signal.throwIfAborted()
+    if (image) return image
+  }
   const canDraw = typeof draw === 'function' && (draw === options.draw || canvas.hasCanvas)
   const drawImage = () => {
     signal.throwIfAborted()
@@ -182,14 +188,30 @@ async function renderTemplate (path, params, options, signal, deadline) {
     return draw(images)
   }
   if (canDraw && (Config.other.renderType == 2 || options.canvasOnly)) return drawImage()
-  const timeout = Math.max(1, deadline - Date.now() - (canDraw ? 12000 : 0))
+  // 主题与原版的剩余时间可能不足 12 秒，按比例分配浏览器与 Canvas 的时间。
+  const remaining = deadline - Date.now()
+  const timeout = Math.max(1, remaining - (canDraw ? Math.min(12000, Math.ceil(remaining * 0.4)) : 0))
   const browser = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
-  data.pageGotoParams = { ...data.pageGotoParams, timeout }
+  const browserData = {
+    tplFile: `${Version.pluginPath}/resources/${path}.html`,
+    pluResPath: `${Version.pluginPath}/resources/`,
+    saveId: path.split('/').pop(),
+    imgType: 'jpeg',
+    defaultLayout: join(Version.pluginPath, 'resources', 'common', 'layout', 'default.html'),
+    sys: {
+      scale: scale(params.scale || 1),
+      copyright: params.copyright || `Created By <span class="version"> ${Version.BotName} v${Version.BotVersion} </span> & <span class="version"> ${Version.pluginName} v${Version.pluginVersion} </span>`
+    },
+    ...data,
+    pageGotoParams: { waitUntil: 'load', ...data.pageGotoParams, timeout }
+  }
+  if (path === 'common/sheet') browserData.saveId = params.sheet.name
   try {
-    const img = await within(browser, () => puppeteer.screenshot(`${Version.pluginName}/${path}`, data))
-    if (img && img !== Config.tips.makeImageFailedTips) return img
+    const img = await within(browser, () => puppeteer.screenshot(`${Version.pluginName}/${path}`, browserData))
+    if (options.theme ? isThemeImage(img) : img && img !== Config.tips.makeImageFailedTips) return img
   } catch (error) {
-    if (!signal.aborted) logger.warn('Puppeteer 渲染失败', path, error)
+    if (options.theme && !canDraw) throw error
+    if (!signal.aborted) logger.warn('Puppeteer 渲染失败', path, options.theme ? '改用主题 Canvas 模板' : error)
   }
   if (!canDraw || signal.aborted) return Config.tips.makeImageFailedTips
   logger.warn('使用 Canvas 回退渲染', path)

@@ -52,6 +52,7 @@ function details (item) {
     '主插件 ≥ ' + minPluginVersion,
     dependencies.length ? '依赖 ' + dependencies.join('、') : '无其他 DLC 依赖',
     item.commands + ' 条指令，' + item.tasks + ' 个任务，' + item.events + ' 个事件',
+    item.templates.length && '主题优先级 ' + item.templatePriority + '，覆盖 ' + item.templates.join('、'),
     ...times.slice(0, 20)
   ].filter(Boolean).join('\n')
 }

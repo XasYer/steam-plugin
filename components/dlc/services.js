@@ -1,10 +1,10 @@
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { format } from 'node:util'
 import { Render, Version } from '#components'
 import { db } from '#models'
 import { logger, redis, segment } from '#lib'
 import { importDlcFile } from './loader.js'
+import { templateFiles } from './templates.js'
 
 function scopedRedis (id) {
   const key = name => 'steam-plugin:dlc:' + id + ':' + name
@@ -45,25 +45,23 @@ function scopedDb (id) {
   return { ...db, DataTypes, define, table, migrate }
 }
 
-async function renderLocal (runtime, name, data = {}) {
-  if (typeof name !== 'string' || !/^[\w-]+(?:\/[\w-]+)*$/.test(name)) throw new Error('无效的 DLC 模板路径')
+async function renderLocal (runtime, name, data = {}, options = {}) {
   const root = join(Version.pluginPath, 'dlc', runtime.id, 'resources')
-  const html = join(root, name + '.html')
-  const canvas = join(root, name + '.canvas.js')
-  const hasHtml = existsSync(html)
+  const { html, canvas } = templateFiles(root, name)
   const ctx = runtime.context()
-  const draw = existsSync(canvas) ? async signal => {
+  const draw = canvas ? async signal => {
     const mod = await importDlcFile(canvas, runtime.revision)
     const render = mod.render || mod.default
     if (typeof render !== 'function') throw new Error('Canvas 模板需要导出 render 函数')
     signal.throwIfAborted()
     const result = await render(data, { ...ctx, signal })
-    return Buffer.isBuffer(result) ? segment.image(result) : result
+    if (Buffer.isBuffer(result) && !result.length) throw new Error('Canvas 模板返回了空图片')
+    if (!Buffer.isBuffer(result)) return result
+    return segment.image(Version.BotName === 'Karin' ? 'base64://' + result.toString('base64') : result)
   } : undefined
-  if (!hasHtml && !draw) throw new Error('未找到 DLC 模板 ' + name)
   return Render.render('dlc/' + runtime.id + '/' + name, {
     ...data, tplFile: html, dlcResPath: root.replaceAll('\\', '/') + '/'
-  }, { draw, canvasOnly: !hasHtml, signal: ctx.signal })
+  }, { draw, canvasOnly: !html, signal: ctx.signal, ...options })
 }
 
 export function createServices (runtime) {
@@ -84,6 +82,7 @@ export function createServices (runtime) {
   }
   return {
     db: scopedDb(id), redis: scopedRedis(id), logger: scoped, logs, record, report,
-    render: (name, data) => renderLocal(runtime, name, data)
+    render: (name, data) => renderLocal(runtime, name, data),
+    renderTheme: (name, data, options) => renderLocal(runtime, name, data, { ...options, theme: true })
   }
 }
