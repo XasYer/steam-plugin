@@ -8,10 +8,11 @@ import { displayLimit, gridColumns } from '../layout/grid.js'
 // 并发检查库存时限制同时出图数量，避免多张长图占满内存。
 const renderPush = createPool(() => 2)
 
-export function sendCard ({ botId, groupId }, card) {
+export function sendCard ({ botId, groupId }, card, signal) {
   return renderPush(async () => {
-    if (utils.bot.isGroupMuted(botId, groupId)) return false
-    const image = await Render.render('push/index', { card })
+    if (signal?.aborted || utils.bot.isGroupMuted(botId, groupId)) return false
+    const image = await Render.render('push/index', { card }, { signal })
+    if (signal?.aborted) return false
     if (!image || typeof image === 'string') throw new Error('推送图片生成失败')
     return await utils.bot.sendGroupMsg(botId, groupId, image) !== false
   })

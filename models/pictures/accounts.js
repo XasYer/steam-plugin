@@ -121,7 +121,8 @@ export function subscriptionsSheet (data) {
     y += h + 20
   }
   const hidden = total + familyTotal - personal.length - family.length
-  return footer(p, t, y + 24, hidden ? '按展示上限隐藏 ' + hidden + ' 条订阅' : '按 Steam 账号统计 · 家庭库存单独列出')
+  const summary = familyTotal ? '按 Steam 账号统计 · 家庭库存单独列出' : '按 Steam 账号统计'
+  return footer(p, t, y + 24, hidden ? '按展示上限隐藏 ' + hidden + ' 条订阅' : summary)
 }
 
 function bindingMethod (p, t, row, x, cy) {

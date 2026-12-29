@@ -1,10 +1,8 @@
 import _ from 'lodash'
 import moment from 'moment'
 import { api, db } from '#models'
-import { Config } from '#components'
+import { getSteamAuth, unavailable } from '../../components/steamAuth.js'
 import { logger } from '#lib'
-import { randomBytes } from 'crypto'
-import { redact } from '../../components/redact.js'
 
 const steamIdOffset = 76561197960265728n
 /**
@@ -86,126 +84,11 @@ export function getPersonaState (state) {
   return stateMap[state] || '其他'
 }
 
-/**
- * 解码access_token中的jwt
- * @param {string} jwt
- * @returns {jwtInfo}
- * @typedef {Object} jwtInfo
- * @property {string} iss - 发行者（issuer）。
- * @property {string} sub - 用户的 Steam ID。
- * @property {string[]} aud - 接收者（audience）。
- * @property {number} exp - Access Token 的过期时间（UNIX 时间戳）。
- * @property {number} nbf - Access Token 的生效时间（UNIX 时间戳）。
- * @property {number} iat - Access Token 的刷新时间（UNIX 时间戳）。
- * @property {string} jti - Access Token 的唯一标识符（JWT ID）。
- * @property {number} oat - Access Token 的生成时间（UNIX 时间戳）。
- * @property {number} rt_exp - Refresh Token 的过期时间（UNIX 时间戳）。
- * @property {number} per - 权限（permission level）。
- * @property {string} ip_subject - 与 Access Token 关联的 IP 地址（主）。
- * @property {string} ip_confirmer - 与 Access Token 关联的 IP 地址（确认者）。
- */
-export function decodeAccessTokenJwt (jwt) {
-  if (typeof jwt !== 'string') return false
-  const parts = jwt.split('.')
-  if (parts.length !== 3 || !/^[\w-]+$/.test(parts[1])) return false
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
-    return payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : false
-  } catch {
-    return false
-  }
-}
-
-/**
- * 获取对应用户的token信息
- * @param {string} userId
- * @param {string?} steamId
- * @returns {Promise<{
- *   success: boolean,
- *   message?: string,
- *   accessToken?: string,
- *   cookie?: string
- *   steamId?: string
- * }>}
- */
-export async function getAccessToken (userId, steamId) {
-  if (!userId) {
-    return {
-      success: false,
-      message: 'userId不能为空'
-    }
-  }
-  if (!steamId) {
-    steamId = await db.user.getBind(userId)
-    if (!steamId) {
-      return {
-        success: false,
-        message: Config.tips.noSteamIdTips
-      }
-    }
-  }
-  const token = await db.token.getByUserIdAndSteamId(userId, steamId)
-  if (!token) {
-    return {
-      success: false,
-      message: Config.tips.noAccessTokenTips
-    }
-  }
-  try {
-    return {
-      success: true,
-      ...await refreshAccessToken(token)
-    }
-  } catch (error) {
-    return {
-      success: false,
-      message: redact(error, Config.steam, [token.accessToken, token.refreshToken, token.cookie])
-    }
-  }
-}
-
-/**
- * 刷新access_token
- * @param {import('models/db').token.TokenColumns|string} token token列或uid
- * @param {boolean} force 是否强制刷新
- * @returns {Promise<import('models/db').token.TokenColumns|null>}
- */
-export async function refreshAccessToken (token, force = false) {
-  if (typeof token === 'string') {
-    const steamId = await db.user.getBind(token)
-    if (!steamId) {
-      return null
-    }
-    token = await db.token.getByUserIdAndSteamId(token, steamId)
-  }
-  if (!token) return null
-  const now = moment().unix()
-  // 提前30分钟刷新access_token
-  const exp = token.accessTokenExpires - 60 * 30
-  const isExpired = exp < now
-  if (!isExpired && token.cookie && !force) return token
-  // 判断refresh_token是否过期
-  const rtExp = token.refreshTokenExpires - 60 * 30
-  if (rtExp < now) {
-    await db.token.del(token.userId, token.steamId)
-    throw new Error('refresh_token已过期, 请重新登录')
-  }
-  const accessToken = (isExpired || force) ? (await api.IAuthenticationService.GenerateAccessTokenForApp(token.refreshToken, token.steamId)).access_token : token.accessToken
-  if (!accessToken) throw new Error('刷新access_token失败')
-  const cookie = getCookie(token.steamId, accessToken)
-  return await db.token.set(token.userId, accessToken, cookie)
-}
-
-/**
- * 通过steamId和accessToken生成cookie
- * @param {string} steamId
- * @param {string} accessToken
- * @returns {string}
- */
-export function getCookie (steamId, accessToken) {
-  const cookieValue = encodeURIComponent([steamId, accessToken].join('||'))
-  const sessionId = randomBytes(12).toString('hex')
-  return [`steamLoginSecure=${cookieValue}`, `sessionid=${sessionId}`].join('; ')
+// 兼容已有 DLC 的 cfg.accessToken 和主动查询。只返回本次操作需要的会话信息。
+export async function getAccessToken (userId, steamId, mode) {
+  const auth = getSteamAuth()
+  if (!auth) return { success: false, message: unavailable }
+  return auth.session(userId, steamId, mode)
 }
 
 /**

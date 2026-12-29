@@ -1,3 +1,4 @@
+import { loginRequired } from '../components/steamAuth.js'
 import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
 import moment from 'moment'
@@ -41,6 +42,7 @@ const rule = {
         愿望单: 'wishlist',
         状态: 'state'
       }[type]
+      const open = e.msg.includes('开启')
       // 判断是否开启对应推送
       if (
         (key === 'inventory' && !Config.push.userInventoryChange) ||
@@ -49,16 +51,13 @@ const rule = {
         (key === 'play' && !Config.push.enable)
       ) {
         return Config.tips.pushDisableTips.replace('{{type}}', type)
-      } else if (
+      } else if (open && (
         (key === 'inventory' && Config.push.userInventoryChange == 1) ||
         (key === 'wishlist' && Config.push.userWishlistChange == 1)
-      ) {
-        const token = await utils.steam.getAccessToken(uid, steamId)
-        if (!token.success) {
-          return `需要#steam扫码登录 后才可以开启${type}推送~`
-        }
+      )) {
+        const message = await loginRequired(uid, steamId)
+        if (message) return message
       }
-      const open = e.msg.includes('开启')
       await db.push.set(uid, steamId, e.self_id, e.group_id, { [key]: open })
       return Config.tips.pushChangeTips
         .replace('{{type}}', type)
@@ -66,29 +65,6 @@ const rule = {
         .replace('{{groupId}}', e.group_id)
         .replace('{{userId}}', uid)
         .replace('{{steamId}}', steamId)
-    }
-  },
-  familyInventory: {
-    reg: App.getReg('(?:开启|关闭)家庭库存推送'),
-    cfg: {
-      accessToken: true,
-      group: true
-    },
-    fnc: async (e, { steamId }) => {
-      if (!Config.push.familyInventotyAdd) {
-        return Config.tips.familyInventoryDisabledTips
-      }
-      const g = utils.bot.checkGroup(e.group_id)
-      if (!g.success) {
-        return g.message
-      }
-      const isOpen = e.msg.includes('开启')
-      if (isOpen) {
-        await db.familyInventoryPush.add(e.user_id, steamId, e.self_id, e.group_id)
-      } else {
-        await db.familyInventoryPush.del(e.user_id, steamId, e.self_id, e.group_id)
-      }
-      return `已${isOpen ? '开启' : '关闭'}家庭库存推送到${e.group_id}~`
     }
   },
   priceChange: {
@@ -105,11 +81,10 @@ const rule = {
       if (!g.success) {
         return g.message
       }
-      if (Config.push.priceChange == 1) {
-        const token = await utils.steam.getAccessToken(e.user_id)
-        if (!token.success) {
-          return '需要#steam扫码登录 后才可以开启降价推送~'
-        }
+      const isOpen = e.msg.includes('开启') || e.msg.includes('添加')
+      if (isOpen && Config.push.priceChange == 1) {
+        const message = await loginRequired(e.user_id)
+        if (message) return message
       }
       // 看看是不是免费游戏以及未发行的游戏
       const info = (await api.IStoreBrowseService.GetItems(appid))[appid]
@@ -122,7 +97,6 @@ const rule = {
       if (info.is_free) {
         return `${info.name}是免费游戏,直接添加入库吧~`
       }
-      const isOpen = e.msg.includes('开启') || e.msg.includes('添加')
       if (isOpen) {
         await db.priceChangePush.add(appid, e.self_id, e.group_id)
       } else {

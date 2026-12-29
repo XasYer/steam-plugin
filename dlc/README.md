@@ -155,6 +155,7 @@ greeting: 你好
 | `commands[].args` | 可选，填写一个字符串或一组参数名。声明类型决定帮助页的提示和 `ctx.args` 的类型 |
 | `commands[].reg` | 可选的自定义正则，直接匹配消息，捕获结果从 `ctx.match` 读取 |
 | `commands[].title` | 自定义帮助标题，设为 `false` 可隐藏此条指令 |
+| `commands[].summary` | 一组相邻指令可引用同一个 `{ title, desc, count }` 对象合并帮助行。`count` 填指令条数。权限筛选后若少了其中一条，剩余指令仍按原说明展示 |
 | `tasks`、`events` | 定时任务与事件列表，支持无指令的后台扩展 |
 | `cfg`、`commands[].cfg` | 支持 `permission`、`priority`，沿用主插件的 `apiKey`、`group`、`private`、`tips`、`steamId`、`appid`、`accessToken` 检查。默认要求已配置 Steam API Key，纯本地功能可设 `apiKey: false` |
 

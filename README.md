@@ -77,6 +77,12 @@ pnpm install --filter=steam-plugin
 
 项目默认不安装任何 DLC。机器人主人可以发送 `#steam安装DLC HTTPS仓库地址 [目录名]` 安装可信的 Git 仓库，发送 `#steam更新DLC 目录名` 更新并重载。也可以将扩展放到 `steam-plugin/dlc/<目录名>/index.js`，发送 `#steam加载DLC 目录名`。
 
+扫码登录和依赖个人授权的功能已迁至可选的 [steam-auth](https://github.com/XasYer/steam-auth) 扩展。仅使用好友码绑定、公开查询和游玩状态推送时无需安装。升级后需要重新扫码，请先阅读[授权注意事项](https://github.com/XasYer/steam-auth#使用前注意事项)。机器人主人更新主插件并重启后，可发送以下指令安装并加载扩展。
+
+```text
+#steam安装DLC https://github.com/XasYer/steam-auth.git
+```
+
 使用 `#steamDLC列表` 查看状态，`#steamDLC详情 目录名` 查看依赖和耗时。支持热重载、停用、卸载，也可通过 `#steam设置` 或锅巴面板调整配置。
 
 DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换帮助、状态、库存、推送等图片。主题支持 Puppeteer 和 Canvas，停用后自动切换到其他已启用的主题或内置样式。
@@ -161,7 +167,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 <details>
 <summary>查看家庭库存和私密库存</summary>
 
-登录后，`#steam家庭库存` 会排除自己拥有的游戏，再按累计游玩时长排序。`#steam私密库存` 按 Steam 返回的顺序展示，接口未提供时长，卡片只列出游戏名和 AppID。两条指令都使用库存封面墙，沿用最大展示数量设置并自动选列。
+启用 `steam-auth` 并登录后，`#steam家庭库存` 会排除自己拥有的游戏，再按累计游玩时长排序。`#steam私密库存` 按 Steam 返回的顺序展示，接口未提供时长，卡片只列出游戏名和 AppID。两条指令都使用库存封面墙，沿用最大展示数量设置并自动选列。
 
 | 家庭库存 | 私密库存 |
 | --- | --- |
@@ -349,7 +355,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 ### 新增和降价推送
 
-这四类推送默认关闭。请先在 `config/config/push.yaml` 中开启对应功能，再在群里发送订阅指令。家庭库存需要先用 `#steam扫码登录`，其余三类是否需要登录取决于配置。
+这四类推送默认关闭。个人库存、愿望单和降价推送在 `config/config/push.yaml` 中设置。权限为 `1` 时订阅需要扫码登录，设为 `2` 时所有用户均可订阅。家庭库存由 `steam-auth` 管理，主人发送 `#steam设置家庭库存推送开启` 后，已登录用户可在群里订阅。
 
 | `#steam开启库存推送` | `#steam开启愿望单推送` |
 | --- | --- |

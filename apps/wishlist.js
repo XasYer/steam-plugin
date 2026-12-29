@@ -1,5 +1,5 @@
 import moment from 'moment'
-import { utils, api } from '#models'
+import { utils } from '#models'
 import { App, Config, Render } from '#components'
 import { libraryOwner } from '../models/playerNames.js'
 import { wishlistPage } from '../models/wishlist.js'
@@ -32,28 +32,6 @@ const rule = {
         count,
         games
       })
-    }
-  },
-  add: {
-    reg: App.getReg('[添增]加愿望单\\s*(\\d*)'),
-    cfg: {
-      accessToken: true,
-      appid: true
-    },
-    fnc: async (e, { appid, accessToken }) => {
-      await api.IWishlistService.AddToWishlist(accessToken, appid)
-      return '已添加愿望单~'
-    }
-  },
-  remove: {
-    reg: App.getReg('[删移][除出]愿望单\\s*(\\d*)'),
-    cfg: {
-      accessToken: true,
-      appid: true
-    },
-    fnc: async (e, { appid, accessToken }) => {
-      await api.IWishlistService.RemoveFromWishlist(accessToken, appid)
-      return '已移出愿望单~'
     }
   }
 }

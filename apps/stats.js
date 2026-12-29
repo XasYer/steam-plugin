@@ -1,3 +1,4 @@
+import { getSteamAuth } from '../components/steamAuth.js'
 import { apiStats } from '../models/apiStats.js'
 import { apiSheet } from '../models/pictures/api.js'
 import { db, utils } from '#models'
@@ -41,8 +42,8 @@ const rule = {
     reg: App.getReg('用户统计'),
     fnc: async e => {
       const steamIdCount = await db.user.count()
-      const accessTokenCount = await db.token.count()
-      return `绑定: ${steamIdCount}\n扫码: ${accessTokenCount}`
+      const auth = getSteamAuth()
+      return `绑定: ${steamIdCount}` + (auth ? `\n扫码: ${await auth.count()}` : '')
     }
   }
 }

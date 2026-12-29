@@ -1,11 +1,11 @@
 import * as play from './play.js'
 import * as priceChange from './priceChange.js'
-import * as familyInventory from './familyInventory.js'
+import { getSteamAuth } from '../../components/steamAuth.js'
 import * as userInventory from './userInventory.js'
 import * as userWishlist from './userWishlist.js'
 import { Config } from '#components'
 
-const timers = [play, familyInventory, userInventory, userWishlist, priceChange]
+const timers = [play, userInventory, userWishlist, priceChange]
 let active = false
 
 export function startTask () {
@@ -27,11 +27,12 @@ export async function runNow () {
   const cfg = Config.push
   const tasks = [
     [play, cfg.enable || cfg.stateChange, '游玩和状态推送'],
-    [familyInventory, cfg.familyInventotyAdd, '家庭库存推送'],
     [userInventory, cfg.userInventoryChange, '库存推送'],
     [userWishlist, cfg.userWishlistChange, '愿望单推送'],
     [priceChange, cfg.priceChange, '降价推送']
   ]
+  const family = getSteamAuth()?.family
+  if (family?.enabled()) tasks.push([family, true, '家庭库存推送'])
   const result = []
   for (const [task, enabled, name] of tasks) {
     if (!enabled) continue
@@ -42,7 +43,6 @@ export async function runNow () {
 
 export {
   play,
-  familyInventory,
   userInventory,
   userWishlist,
   priceChange

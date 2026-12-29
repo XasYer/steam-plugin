@@ -188,7 +188,13 @@ export function createCommands (dlc, file, apps, runtime) {
     const priority = rule.priority ?? (Number(Config.other.priority) || 5)
     if (!groups.has(priority)) groups.set(priority, {})
     groups.get(priority)[key] = rule
-    if (rule.title && (!nativeHelp || command.title)) list.push({ title: rule.title, desc: rule.desc, permission: rule.cfg.permission })
+    if (rule.title && (!nativeHelp || command.title)) {
+      const summary = command.summary
+      if (summary !== undefined && (!_.isPlainObject(summary) || !Number.isSafeInteger(summary.count) ||
+        summary.count < 1 || summary.count > commands.length || typeof summary.title !== 'string' ||
+        typeof summary.desc !== 'string')) throw new Error('帮助摘要无效 ' + command.name)
+      list.push({ title: rule.title, desc: rule.desc, permission: rule.cfg.permission, accessToken: rule.cfg.accessToken, summary })
+    }
   }
   if (!groups.size) groups.set(cfg.priority, {})
   const classes = {}

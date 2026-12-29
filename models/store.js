@@ -103,15 +103,6 @@ export function storePack (item, type, id, { countryCode, hiddenLength }) {
   }
 }
 
-// 购物车和探索队列必须使用登录账号的商店地区，查不到时停止后续操作。
-export function withStoreCountry (handler) {
-  return async (event, options) => {
-    const country = await api.IUserAccountService.GetUserCountry(options.accessToken, options.steamId)
-    if (!country) return '获取地区代码失败...'
-    return handler(event, { ...options, country })
-  }
-}
-
 // 一次查询可见的套餐和捆绑包，同号商品按类型区分，礼物等重复项只取一次详情。
 export async function cartItems (lines, country) {
   const products = new Map()

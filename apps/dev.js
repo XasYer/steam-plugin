@@ -28,7 +28,7 @@ const rule = {
           '使用方法: ',
           '#steamdev 接口名.方法名 参数1 参数2...',
           '带s的参数为数组',
-          '参数可使用{steamid}和{accesstoken}占位符，表示当前绑定的SteamID和AccessToken',
+          '参数可使用{steamid}表示当前绑定的 SteamID，不支持传入登录凭据',
           '接口名和方法名可使用数字索引，例如: 0.0 1.1 2.2',
           '可使用的接口名和方法名如下:',
           '部分api未经测试，可能存在bug',
@@ -59,19 +59,14 @@ const rule = {
         await e.reply([segment.at(uid), '\n', Config.tips.noSteamIdTips])
         return true
       }
-      const hasAccessToken = /{access_?token}/i.test(e.msg)
-      if (hasAccessToken && uid != e.user_id) {
-        return '只能操作自己的accessToken'
-      }
-      const token = hasAccessToken && await utils.steam.getAccessToken(uid, steamId)
-      if (hasAccessToken && !token.success) {
-        return '没有绑定accessToken'
+      if (/{access_?token}/i.test(e.msg) || methodParams.some(name => /^(?:accessToken|refreshToken|cookie)\b/i.test(name))) {
+        return '请使用登录 DLC 提供的指令，接口测试不接受个人登录凭据'
       }
       const replaceParams = (text) => {
         if (Array.isArray(text)) {
           return text.map(replaceParams)
         } else {
-          return text.replace(/{steamid}/ig, steamId).replace(/{access_?token}/ig, token.accessToken)
+          return text.replace(/{steamid}/ig, steamId)
         }
       }
       const params = args.map(replaceParams)
@@ -84,7 +79,7 @@ const rule = {
         `参数: ${params.map(i => i.length > 17 ? i.replace(/^(.{5})(.*)(.{5})$/, '$1...$3') : i).join(' ')}`,
         `耗时: ${time}ms`,
         '结果: ',
-        redact(JSON.stringify(result, null, 2) ?? 'undefined', Config.steam, [token?.accessToken, token?.cookie])
+        redact(JSON.stringify(result, null, 2) ?? 'undefined', Config.steam)
       ]
       await utils.bot.makeForwardMsg(e, msg)
       return true

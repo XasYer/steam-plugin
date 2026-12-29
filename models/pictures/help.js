@@ -7,8 +7,8 @@ const gutter = 28
 const gap = 20
 const top = 218
 
-// 同一行的内置指令共用 summary。权限筛掉其中一项时，逐条使用剩余指令的原说明。
-// DLC 沿用注册时的完整标题（包括自定义前缀及参数）。
+// 同一行的指令共用 summary。权限筛掉其中一项时，逐条使用剩余指令的原说明。
+// 未声明摘要的 DLC 沿用注册时的完整标题（包括自定义前缀及参数）。
 function entries (list) {
   const rows = []
   for (let i = 0; i < list.length;) {

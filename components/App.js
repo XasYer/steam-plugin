@@ -4,6 +4,7 @@ import { redact } from './redact.js'
 import { plugin, logger } from '#lib'
 import Config from './Config.js'
 import { commandOptions } from './commandOptions.js'
+import { withSteamSession } from './steamAuth.js'
 
 const running = new Map()
 
@@ -51,20 +52,27 @@ export default class App {
   }
 
   static reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
+    const onError = error => {
+      // 扫码图片发送失败时，仅通知调用方终止等待，不记录包含消息内容的适配器错误。
+      if (options.sensitive) throw new Error('私密消息发送失败')
+      logger.error('Steam 回复消息失败', error)
+    }
     if (Version.BotName === 'Karin') {
-      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(error => logger.error('Steam 回复消息失败', error))
+      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(onError)
     } else {
       return e.reply(msg, options.quote, { at: options.at }).then(res => {
-        if (options.recallMsg) {
-          setTimeout(() => {
+        if (options.sensitive && res === false) throw new Error('私密消息发送失败')
+        if (options.recallMsg && res?.message_id) {
+          const recall = setTimeout(() => {
             if (e.group?.recallMsg) {
               e.group.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error))
             } else if (e.friend?.recallMsg) {
               e.friend.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error))
             }
           }, options.recallMsg * 1000)
+          recall.unref?.()
         }
-      }).catch(error => logger.error('Steam 回复消息失败', error))
+      }).catch(onError)
     }
   }
 
@@ -141,8 +149,10 @@ export default class App {
         return true
       }
       options = args.options
-      result = await fnc(e, options)
+      result = await withSteamSession(options.authSignal, () => fnc(e, options))
+      if (options.authSignal?.aborted) return true
     } catch (error) {
+      if (options?.authSignal?.aborted) return true
       const message = redact(error, Config.steam, [options?.accessToken, options?.cookie])
       logger.error(message)
       await App.reply(e, `出错辣! ${message}`, { quote: true })

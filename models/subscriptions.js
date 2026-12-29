@@ -1,6 +1,7 @@
 import { db } from '#models'
 import { groupMembers, groupName } from './groupMembers.js'
 import { displayLimit } from './layout/grid.js'
+import { getSteamAuth } from '../components/steamAuth.js'
 
 export const types = [
   { key: 'play', label: '游玩', icon: 'playing' },
@@ -28,7 +29,7 @@ export function mergeSubscriptions (rows) {
 export async function subscriptionList (event, hiddenLength) {
   const [rows, families] = await Promise.all([
     db.push.getAllByGroupId(event.group_id, { play: true, state: true, inventory: true, wishlist: true }),
-    db.familyInventoryPush.getAllByGroupId(event.group_id)
+    getSteamAuth()?.family?.list?.(event.group_id) ?? []
   ])
   const personal = [...mergeSubscriptions(rows).values()]
   const family = [...mergeSubscriptions(families).values()]

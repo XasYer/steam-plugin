@@ -1,5 +1,6 @@
 import { help as helpUtil, db } from '#models'
 import { App, Render, Version } from '#components'
+import { getSteamAuth } from '../components/steamAuth.js'
 
 const appInfo = {
   id: 'help',
@@ -13,13 +14,14 @@ const rule = {
       const helpGroup = []
 
       // 帮助页只展示当前绑定账号有登录记录的功能，不主动刷新令牌。
-      const steamId = await db.user.getBind(e.user_id)
-      const hasToken = steamId && await db.token.hasLogin(e.user_id, steamId)
+      const auth = getSteamAuth()
+      const steamId = auth && await db.user.getBind(e.user_id)
+      const hasToken = steamId && await auth.hasLogin(e.user_id, steamId)
       for (const group of helpUtil.helpList) {
         if (group.enabled && !group.enabled()) continue
         if (group.auth === 'master' && !e.isMaster) continue
         if (group.auth === 'accessToken' && !hasToken) continue
-        const list = group.list.filter(item => helpUtil.available(item) && App.hasPermission(e, item.permission))
+        const list = group.list.filter(item => (!item.accessToken || hasToken) && helpUtil.available(item) && App.hasPermission(e, item.permission))
           .map(({ title, desc, summary }) => ({ title, desc, summary }))
         if (list.length) helpGroup.push({ group: group.group, icon: group.icon, note: group.note, list })
       }

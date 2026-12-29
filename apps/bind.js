@@ -26,11 +26,13 @@ async function bindingTarget (e, input) {
 
 const rule = {
   getBindImg: {
+    cfg: { apiKey: false },
     // 这个指令必须# 不然可能会误触发
     reg: /^#steam$/i,
     fnc: e => bindingImage(e, utils.bot.getAtUid(e.at, e.user_id))
   },
   bind: {
+    cfg: { apiKey: false },
     reg: App.getReg('(?:[切更]换)?(?:绑定|bind)\\s*(\\d+)?'),
     fnc: async e => {
       const input = rule.bind.reg.exec(e.msg)[1]
@@ -58,6 +60,7 @@ const rule = {
     }
   },
   unbind: {
+    cfg: { apiKey: false },
     reg: App.getReg('(?:强制)?(?:解除?绑定?|unbind|取消绑定)\\s*(\\d+)?'),
     fnc: async e => {
       const input = rule.unbind.reg.exec(e.msg)[1]

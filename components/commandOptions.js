@@ -18,11 +18,12 @@ export async function commandOptions (e, cfg) {
   }
   if (cfg.accessToken) {
     // 登录态始终取自发起人，不能通过 @ 其他用户切换凭据。
-    const token = await utils.steam.getAccessToken(e.user_id)
+    const token = await utils.steam.getAccessToken(e.user_id, undefined, cfg.accessToken)
     if (!token.success) return { message: token.message }
     options.accessToken = token.accessToken
     options.cookie = token.cookie
     options.steamId = token.steamId
+    if (token.signal) options.authSignal = token.signal
   }
   return { options }
 }

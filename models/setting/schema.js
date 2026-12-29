@@ -195,14 +195,6 @@ export const cfgSchema = {
         type: 'string',
         desc: '游玩和状态推送间隔 可以是cron 也可以是数字 单位分钟'
       },
-      familyInventotyAdd: toggle('家庭库存增加推送', '家庭库存推送', false, '是否推送家庭库存增加,需要先扫码登录 不能批量查询'),
-      familyInventotyTime: {
-        title: '家庭库存推送间隔',
-        key: '家庭库存间隔',
-        type: 'string',
-        def: '0 0 12 * * ?',
-        desc: '家庭库存推送时间间隔 可以是cron 也可以是数字 单位分钟'
-      },
       priceChange: pushAccess('游戏降价推送', '降价推送', '添加', '0 关闭，1 仅登录用户可添加，2 所有人可添加'),
       priceChangeType: {
         title: '游戏降价推送模式',

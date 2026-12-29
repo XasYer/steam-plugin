@@ -1,4 +1,4 @@
-// 只处理错误和日志，避免影响私聊中主动查询凭据的指令。
+// 统一隐藏错误和日志中的代理、API Key 与本次请求携带的登录凭据。
 export function redact (value, steam = {}, extra = []) {
   let text = String(value?.message ?? value ?? '')
   const secrets = new Set([...(steam.apiKey || []), ...extra])

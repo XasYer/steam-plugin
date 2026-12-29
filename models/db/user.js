@@ -1,9 +1,9 @@
 import { delBySteamId } from './push.js'
 import { sequelize, DataTypes } from './base.js'
 import { del as statsDel } from './stats.js'
-import { del as tokenDel } from './token.js'
 import { del as familyInventoryDel } from './familyInventoryPush.js'
 import { findRow, findRows } from './rows.js'
+import { getSteamAuth } from '../../components/steamAuth.js'
 
 /**
  * @typedef {Object} UserColumns
@@ -90,11 +90,11 @@ export async function del (userId, steamId) {
       const replacement = await table.findOne({ where: { userId }, order: [['id', 'ASC']], transaction })
       if (replacement) await replacement.update({ isBind: true }, { transaction })
     }
-    // 删除steamId对应的所有推送数据及授权信息
+    // 登录 DLC 的会话通过外键级联删除，未加载 DLC 时解绑同样生效。
+    transaction.afterCommit(() => getSteamAuth()?.forget?.(steamId))
     await delBySteamId(steamId, transaction)
     await statsDel(steamId, transaction)
     await familyInventoryDel(userId, steamId, undefined, undefined, transaction)
-    await tokenDel(userId, steamId, transaction)
     return 1
   })
 }

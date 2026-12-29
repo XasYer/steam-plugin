@@ -9,9 +9,6 @@ loadingTips: "在查了...在查了..."
 # 未绑定steamId时的提示语
 noSteamIdTips: "还没有绑定steamId哦, 先绑定steamId吧"
 
-# 未绑定accessToken时的提示语
-noAccessTokenTips: "没有绑定accessToken哦, 先#steam扫码登录吧"
-
 # 重复绑定steamId时的提示语
 repeatBindTips: "这个steamId已经被绑定了, 要不要换一个?"
 
@@ -56,6 +53,3 @@ noWhiteGroupTips: "本群没有在推送白名单中, 请联系主人添加~"
 
 # 制作图片失败时的提示语
 makeImageFailedTips: "制作图片出错辣！再试一次吧"
-
-# 没有开启家庭库存推送时的提示语
-familyInventoryDisabledTips: "主人没有开启家庭库存推送功能哦"

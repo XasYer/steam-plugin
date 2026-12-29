@@ -88,8 +88,6 @@ class Config {
    *  pushConfirmCount: number,
    *  pushFluctuation: boolean,
    *  pushCooldown: number,
-   *  familyInventotyAdd: boolean,
-   *  familyInventotyTime: number|string
    *  userInventoryChange: number,
    *  userInventoryTime: number|string,
    *  userWishlistChange: number,
@@ -152,7 +150,6 @@ class Config {
    *   repeatTips: string,
    *   loadingTips: string,
    *   noSteamIdTips: string,
-   *   noAccessTokenTips: string,
    *   repeatBindTips: string,
    *   noAppidTips: string,
    *   inventoryEmptyTips: string,
@@ -166,7 +163,6 @@ class Config {
    *   blackGroupTips: string,
    *   noWhiteGroupTips: string,
    *   makeImageFailedTips: string,
-   *   familyInventoryDisabledTips: string,
    * }}
    */
   get tips () {

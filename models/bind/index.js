@@ -2,6 +2,7 @@ import { db, utils, api } from '#models'
 import { Config, Render } from '#components'
 import { mergeSubscriptions, types } from '../subscriptions.js'
 import { bindingsSheet } from '../pictures/accounts.js'
+import { getSteamAuth } from '../../components/steamAuth.js'
 
 function visibleTypes (bid, gid) {
   const { enable, whiteBotList, blackBotList, stateChange, userInventoryChange, userWishlistChange } = Config.push
@@ -17,14 +18,14 @@ export async function getBindSteamIdsImg (bid, uid, gid, list, group = '本群')
   if (!list) list = await db.user.getAllByUserId(uid)
   if (!list.length) return Config.tips.noSteamIdTips
   const keys = visibleTypes(bid, gid)
-  const [tokens, pushes, accounts, name, avatar] = await Promise.all([
-    db.token.getAllByUserId(uid),
+  const [ids, pushes, accounts, name, avatar] = await Promise.all([
+    getSteamAuth()?.accountIds(uid) ?? [],
     keys.length ? db.push.getAllByUserIdAndGroupId(uid, gid) : [],
-    api.IPlayerService.GetPlayerLinkDetails(list.map(row => row.steamId)).catch(() => []),
+    Config.steam.apiKey.length ? api.IPlayerService.GetPlayerLinkDetails(list.map(row => row.steamId)).catch(() => []) : [],
     utils.bot.getUserName(bid, uid, gid),
     utils.bot.getUserAvatar(bid, uid, gid)
   ])
-  const qr = new Set(tokens.map(row => String(row.steamId)))
+  const qr = new Set(ids)
   const subs = mergeSubscriptions(pushes)
   const profiles = new Map(accounts.map(row => [String(row?.public_data?.steamid), row?.public_data]))
   const rows = list.map(({ steamId, isBind }, index) => {
