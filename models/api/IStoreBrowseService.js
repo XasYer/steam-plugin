@@ -26,6 +26,7 @@ import { Config } from '#components'
  *   include_supported_languages: boolean,
  *   include_full_description: boolean,
  *   include_included_items: boolean,
+ *   included_item_data_request?: {include_assets: boolean, include_release: boolean},
  *   include_assets_without_overrides: boolean,
  *   apply_user_filters: boolean,
  *   include_links: boolean,

@@ -2,7 +2,8 @@ import moment from 'moment'
 import { segment } from '#lib'
 import { utils, api } from '#models'
 import { App, Config, Render } from '#components'
-import { storeDetail } from '../models/store.js'
+import { storeDetail, storePack } from '../models/store.js'
+import { packSheet } from '../models/pictures/pack.js'
 import { boundUserId, qqNickname } from '../models/playerNames.js'
 
 const appInfo = {
@@ -24,11 +25,18 @@ const rule = {
       if (type === 'app') return gameDetail(appid)
       const key = type === 'sub' ? 'packageid' : 'bundleid'
       const items = await api.IStoreBrowseService.GetItems({ [key]: appid }, {
-        include_assets: true, include_release: true, include_included_items: true
+        include_assets: true, include_release: true, include_included_items: true,
+        included_item_data_request: { include_assets: true, include_release: true }
       }).catch(() => ({}))
       const info = items[appid]
       if (!info) return false
-      const kind = type === 'sub' ? '礼包' : '捆绑包'
+      const pack = storePack(info, type, appid, Config.other)
+      // 部分旧响应只有各项名称，沿用可复制的文字列表。出图失败也保留全部明细。
+      if (info.id || pack.games.some(game => game.appid)) {
+        const image = await Render.render('common/sheet', { sheet: packSheet(pack) })
+        if (image && image !== Config.tips?.makeImageFailedTips) return image
+      }
+      const kind = pack.kind
       const msg = []
       if (info.assets?.asset_url_format && info.assets.header) {
         const path = info.assets.asset_url_format.replace(/\$\{FILENAME\}/, info.assets.header)

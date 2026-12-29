@@ -82,6 +82,27 @@ function offer (item, country, fallback) {
   }
 }
 
+export function storePack (item, type, id, { countryCode, hiddenLength }) {
+  const bundled = type === 'bundle'
+  const source = item.included_items?.included_apps || []
+  const apps = source.length ? source : (item.included_appids || []).map(id => ({ id }))
+  const games = apps.slice(0, displayLimit(hiddenLength)).map(app => {
+    const appid = app.appid || app.id
+    return {
+      name: app.name || '未知游戏', appid,
+      image: asset(app, 'header') || utils.steam.getHeaderImgUrlByAppid(appid),
+      price: offer(app, countryCode)
+    }
+  })
+  const cover = asset(item, 'header')
+  return {
+    kind: bundled ? '捆绑包' : '礼包', code: (bundled ? 'BundleID ' : 'SubID ') + id,
+    country: countryCode, name: item.name || '未知商品',
+    image: cover || games[0]?.image, fallback: games[0]?.image,
+    price: offer(item, countryCode), count: apps.length, games
+  }
+}
+
 // 同一个数字可能同时是礼包 ID 和捆绑包 ID。接口按 id 索引结果，分类型请求避免互相覆盖。
 export async function cartItems (lines, country) {
   async function query (key) {
