@@ -17,7 +17,7 @@ export function supportGuoba () {
     },
     configInfo: {
       get schemas () {
-        return setting.getGuobasChemas()
+        return setting.getGuobaSchemas()
       },
       getConfigData () {
         return Config.getConfigGroups(true)
