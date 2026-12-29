@@ -3,6 +3,7 @@ import { sheetLayout } from '../models/pictures/sheet.js'
 import { helpSheet } from '../models/pictures/help.js'
 import { settingsSheet } from '../models/pictures/settings.js'
 import { versionSheet } from '../models/pictures/version.js'
+import { posterSheet } from '../models/pictures/posters.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
@@ -19,7 +20,8 @@ import { Version, Config } from '#components'
 const panels = new Map([
   ['help/index', data => helpSheet(data.helpGroup)],
   ['setting/index', settingsSheet],
-  ['help/version-info', versionSheet]
+  ['help/version-info', versionSheet],
+  ['inventory/image', posterSheet]
 ])
 
 const hours = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -151,8 +153,6 @@ async function renderTemplate (path, params, options, signal, deadline) {
       fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
     }))
     data.rows = gridRows(data.games, columns)
-  } else if (path === 'inventory/image') {
-    data.columns = gridColumns(params.data.length)
   } else if (path === 'inventory/index') {
     const limit = displayLimit(Config.other.hiddenLength)
     data.data = await Promise.all(params.data.map(async item => {

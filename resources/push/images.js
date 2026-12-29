@@ -4,6 +4,10 @@ document.addEventListener('load', event => {
   if (img instanceof HTMLImageElement && img.parentElement?.classList.contains('face')) {
     img.parentElement.classList.add('loaded')
   }
+  if (img instanceof HTMLImageElement && img.parentElement?.classList.contains('poster')) {
+    img.parentElement.classList.add('loaded')
+    img.parentElement.classList.toggle('portrait', img.naturalHeight > img.naturalWidth)
+  }
   if (!img.dataset?.tone) return
   const card = img.closest('[data-palette],main')
   const darkCard = img.dataset.tone === 'tile'

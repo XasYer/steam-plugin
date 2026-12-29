@@ -39,6 +39,19 @@ function drawCover (ctx, image, { x, y, w, h, r, cover, art }, bg) {
   ctx.restore()
 }
 
+// 没有竖版海报时完整保留横幅，并在下方标明游戏名。
+function drawPoster (ctx, image, place) {
+  if (image && image.height > image.width) return photo(ctx, image, place)
+  const { x, y, w, h, r, title, font } = place
+  ctx.save()
+  box(ctx, x, y, w, h, '#203449', r)
+  ctx.clip()
+  const height = image ? w * image.height / image.width : h * 0.39
+  photo(ctx, image, { x, y: y + (h - height) / 2, w, h: height })
+  drawLabel(ctx, { label: title, x: x + w * 0.06, y: y + h * 0.77, w: w * 0.88, size: font, color: '#f4f8ff', bold: true, align: 'center', min: 14 })
+  ctx.restore()
+}
+
 export async function render (layout, signal) {
   const { width, height, background, scale, panels, images, items } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
@@ -64,7 +77,8 @@ export async function render (layout, signal) {
       if (place.cover) {
         bg ??= palette(image, true, canvasPKG.createCanvas, true)?.bg || '#203849'
         drawCover(ctx, image, place, bg)
-      } else photo(ctx, image, place)
+      } else if (place.poster) drawPoster(ctx, image, place)
+      else photo(ctx, image, place)
     }
   }, signal)
   ctx.imageSmoothingEnabled = true

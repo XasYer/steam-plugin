@@ -2,8 +2,9 @@
 renderScale: 130
 
 # 生成图片方式
-# 1: puppeteer
-# 2: canvas (仅支持部分功能)
+# 1: Puppeteer，截图失败时支持双引擎的模板会自动改用 Canvas
+# 2: Canvas，直接绘制，不启动浏览器
+# 玩家状态名片固定使用 Canvas，Steam 年度回顾分享原图无需渲染
 renderType: 1
 
 # 截图时数量达到多少时隐藏剩余项目

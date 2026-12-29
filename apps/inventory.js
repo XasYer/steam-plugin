@@ -2,6 +2,7 @@ import { utils, api } from '#models'
 import { Render, App, Config } from '#components'
 import _ from 'lodash'
 import { libraryOwner } from '../models/playerNames.js'
+import { asset } from '../models/store.js'
 import { displayLimit } from '../models/gridColumns.js'
 
 const appInfo = {
@@ -36,26 +37,26 @@ const rule = {
         })
       }
 
-      const items = await api.IStoreBrowseService.GetItems(games.map(i => i.appid), {
-        include_assets: true
-      })
-      const data = games.map(i => {
-        const assets = items[i.appid]?.assets
-        if (!assets) return false
-        const image = assets.asset_url_format.replace('${FILENAME}', assets.library_capsule)
+      const [items, avatar] = await Promise.all([
+        api.IStoreBrowseService.GetItems(games.map(i => i.appid), { include_assets: true }).catch(() => ({})),
+        uid && utils.bot.getUserAvatar(e.self_id, uid, e.group_id)
+      ])
+      const data = games.map(game => {
+        const item = items[game.appid] || { id: game.appid }
+        const header = asset(item, 'header') || utils.steam.getHeaderImgUrlByAppid(game.appid)
         return {
-          image: utils.steam.getStaticUrl(image),
-          size: getInventoryImageSize(i.playtime_forever)
+          appid: game.appid, title: item.name || game.name || 'AppID ' + game.appid,
+          image: asset(item, 'library_capsule') || header, fallback: header,
+          size: getInventoryImageSize(game.playtime_forever || 0)
         }
-      }).filter(Boolean)
+      })
       return Render.render('inventory/image', {
         data,
-        avatar: uid ? await utils.bot.getUserAvatar(e.self_id, uid, e.group_id) : Config.other.steamAvatar && owner.avatar,
+        avatar: avatar || (Config.other.steamAvatar && owner.avatar),
         username,
         steamName,
         count,
-        playtimeForever: getTime(playtimeForever),
-        playtime2weeks: getTime(playtime2weeks),
+        playtimeForever, playtime2weeks,
         limit
       })
     }
@@ -177,20 +178,11 @@ const rule = {
 }
 
 /**
- * 将游戏时长(单位:分)转换小时
- * @param {number} time
- * @returns {string}
-*/
-function getTime(time) {
-  return (time / 60).toFixed(1) + 'h'
-}
-
-/**
  * 获取库存的图片大小
  * @param {number} time 游戏时间单位分钟
  * @returns {number}
  */
-function getInventoryImageSize(time) {
+function getInventoryImageSize (time) {
   // 小于1个小时
   if (time < 60) {
     return 1
