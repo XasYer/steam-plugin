@@ -1,17 +1,18 @@
-import { gamePage, gameFooter, gameWidth, section, coverGrid, coverTitle, muted, white, mint } from './games.js'
+import { gamePage, gameFooter, gameWidth, section, cover, coverGrid, coverTitle, muted, ink, mint } from './covers.js'
+import { paper, frame, tabs } from './manual.js'
 import { wrap } from '../storeLayout.js'
 
 function offer (p, price, x, cy, w, large = false) {
   const badge = large ? 83 : 61
   const h = large ? 35 : 27
   if (price.discount) {
-    p.rect(x, cy - h / 2, badge, h, '#b8ee9f', 7, true)
-    p.text(price.discount, x, cy, badge, large ? 21 : 16, '#133719', true, 'center', 13)
+    p.rect(x, cy - h / 2, badge, h, tabs[0], 7, true)
+    p.text(price.discount, x, cy, badge, large ? 21 : 16, mint, true, 'center', 13)
     if (price.original) {
       p.text('原价 ' + price.original, x + badge + 10, cy, w * 0.62 - badge - 15, large ? 18 : 15, muted, false, 'left', 12)
     }
   } else if (price.note) p.text(price.note, x, cy, w * 0.57, large ? 20 : 16, muted)
-  p.text(price.current, x + w * 0.62, cy, w * 0.38, large ? 34 : 22, white, true, 'right', 13)
+  p.text(price.current, x + w * 0.62, cy, w * 0.38, large ? 34 : 22, ink, true, 'right', 13)
 }
 
 export function packSheet (pack) {
@@ -19,22 +20,22 @@ export function packSheet (pack) {
   const title = 'Steam ' + kind
   const region = country === 'CN' ? '国区' : country
   const subtitle = [code, region, count && '包含 ' + count + ' 项内容'].filter(Boolean).join('　·　')
-  const p = gamePage('store-pack', title, subtitle, gameWidth(games.length), null, '#8db8ff')
+  const p = gamePage('store-pack', title, subtitle, gameWidth(games.length))
   const w = p.width - 64
   const h = Math.round(w * 0.3)
   const room = Math.round(w * 0.41)
-  p.image(pack.image, 32, 151, w, h, 21, { cover: 'right', art: w * 0.61, fallback: pack.fallback })
+  cover(p, pack, 32, 151, w, h, w * 0.61)
   p.icon('box', 60, 177, 25, mint)
   p.text(kind + '价格', 95, 190, room - 36, 20, mint, true)
   const lines = wrap(name, room / 33, 2)
-  lines.forEach((line, i) => p.text(line, 60, 151 + h * 0.42 + (i - (lines.length - 1) / 2) * 40, room, 33, white, true, 'left', 20))
+  lines.forEach((line, i) => p.text(line, 60, 151 + h * 0.42 + (i - (lines.length - 1) / 2) * 40, room, 33, ink, true, 'left', 20))
   offer(p, price, 60, 151 + h - 76, room, true)
   p.text([price.saving, price.discount && price.note].filter(Boolean).join('　·　'), 60, 151 + h - 30, room, 17, mint)
   let y = 151 + h
   if (games.length === 1) {
     const game = games[0]
-    p.rect(32, y + 18, w, 83, '#1b3046', 15)
-    p.text(game.name, 52, y + 59, w - 435, 21, white, true)
+    frame(p, paper, 32, y + 18, w, 83)
+    p.text(game.name, 52, y + 59, w - 435, 21, ink, true)
     if (game.appid) p.text('AppID ' + game.appid, 55 + w - 430, y + 59, 191, 16, muted)
     p.text('单独购买 ' + game.price.current, w - 190, y + 59, 195, 18, mint, true, 'right', 13)
     y += 101
