@@ -1,13 +1,6 @@
 import _ from 'lodash'
 import { gridColumns, gridRows } from './gridColumns.js'
 
-const themes = [
-  { accent: '#b0ec8b', bg: '#163431' },
-  { accent: '#ffce8c', bg: '#402b2b' },
-  { accent: '#9ce9fb', bg: '#1c3246' },
-  { accent: '#ffe291', bg: '#343526' }
-]
-
 // 游戏卡片和密集名单保持各行等宽，末行居中。宽松名单按行均分剩余空间。
 function gridRow (remaining, columns, gap = 0) {
   const rows = Math.ceil(remaining / columns)
@@ -24,14 +17,14 @@ function compactCards (games, top, cards) {
   while (games.length) {
     const { count, width, offset } = gridRow(games.length, columns, gap)
     const coverHeight = Math.round(width * 215 / 460)
-    const height = coverHeight + 91
+    const height = coverHeight + 102
     for (const [i, game] of games.splice(0, count).entries()) {
       const titleSize = columns === 6 ? 16 : columns === 5 ? 18 : count < 4 ? 24 : Array.from(game.name).length > 8 ? 18 : 21
       const inset = columns === 6 ? 9 : 14
       cards.push({
         ...game, compact: true, width, height, top, left: 32 + offset + i * (width + gap),
         coverHeight, titleSize,
-        players: [{ user: game.players[0], left: inset, top: coverHeight + 41, width: width - 2 * inset + 3 }]
+        players: [{ user: game.players[0], left: inset, top: coverHeight + 51, width: width - 2 * inset + 3 }]
       })
     }
     top += height + gap
@@ -49,11 +42,10 @@ function memberGrid (users, columns, rowHeight) {
     const { count, width, offset } = gridRow(users.length - cells.length, columns)
     for (let col = 0; col < count; col++) {
       const user = users[cells.length]
-      const stacked = dense
       cells.push({
         user, left: offset + col * width, top: row * rowHeight, width, split: col > 0,
-        compact, dense, stacked,
-        coverWidth: stacked ? width - 20 : compact ? width - 92 : count === 1 ? 320 : 151
+        compact, dense, stacked: dense,
+        coverWidth: dense ? width - 20 : compact ? width - 92 : count === 1 ? 320 : 151
       })
     }
   }
@@ -70,50 +62,53 @@ function gameLayout (members) {
       continue
     }
     const { appid } = user.game
-    if (!games.has(appid)) games.set(appid, { ...user.game, players: [], ...themes[user.game.rank % themes.length] })
+    if (!games.has(appid)) games.set(appid, { ...user.game, players: [] })
     games.get(appid).players.push(user)
   }
   const cards = []
-  let top = 188
+  let top = 151
   // 多人同玩的游戏保留大卡，单人游戏按剩余款数选择列数。
   const [pending, singles] = _.partition([...games.values()], game => games.size <= 6 || game.count > 1)
   if (singles.length === 1) pending.push(singles.pop())
   while (pending.length) {
-    // 大卡左侧预留了三个头像位，短名单尽量放在同一行。
+    // 封面与头像占据不同区域，任意加载顺序都不会互相覆盖。
     const perRow = Math.max(3, gridColumns(pending[0].players.length))
     const first = Math.ceil(pending[0].players.length / perRow)
     const second = pending[1] ? Math.ceil(pending[1].players.length / perRow) : 0
     const wide = perRow > 3 || !second || Math.abs(first - second) >= 2
     const lines = wide ? first : Math.max(first, second)
-    const roster = wide && lines > 2
+    const headHeight = wide ? 174 : 204
     const row = pending.splice(0, wide ? 1 : 2)
-    const height = roster ? 186 + lines * 62 : wide ? 248 : 286 + (lines - 1) * 62
+    const height = headHeight + lines * 62 + 14
     for (const [column, game] of row.entries()) {
       const count = game.players.length
       const label = count + '人'
       const players = []
       for (const [i, line] of gridRows(game.players, perRow).entries()) {
-        const width = roster ? 810 / perRow : (wide ? 399 : 389) / line.length
-        const offset = roster ? (perRow - line.length) * width / 2 : 0
+        const slots = wide ? Math.min(count, perRow) : line.length
+        const width = (wide ? 812 : 386) / slots
+        const offset = (slots - line.length) * width / 2
         for (const [j, user] of line.entries()) {
           players.push({
-            user, width, left: (wide ? 28 : 17) + offset + j * width,
-            top: roster ? 180 + i * 62 : wide ? (count <= 3 ? 149 : 127) + i * 58 : 218 + i * 62
+            user, width, left: (wide ? 22 : 16) + offset + j * width,
+            top: headHeight + 15 + i * 62
           })
         }
       }
       cards.push({
-        ...game, players, label, wide, roster, top, height, left: 32 + column * 439, width: wide ? 856 : 417,
+        ...game, players, label, wide, headHeight, top, height, left: 32 + column * 439, width: wide ? 856 : 417,
         badgeWidth: Math.max(78, 48 + label.length * 15)
       })
     }
     top += height + 22
   }
-  top = compactCards(singles, top, cards)
+  if (cards.length) top -= 22
+  if (singles.length) top = compactCards(singles, top + (cards.length ? 20 : 0), cards) - 16
+  if (!cards.length) top = 132
   const columns = gridColumns(others.length)
   const idle = memberGrid(others, columns, columns >= 5 ? 90 : 98)
-  const height = top + (others.length ? 84 + idle.height : 0) + 12
-  return { cards, idle, top, height, countWidth: Math.max(46, String(others.length).length * 14 + 20) }
+  const height = top + (others.length ? 85 + idle.height : 0) + 85
+  return { cards, idle, top, height }
 }
 
 function statusLayout ({ members, stats }) {
@@ -178,7 +173,7 @@ export function groupLayout (page, renderScale) {
   const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
     15500 / layout.height, Math.sqrt(16000000 / (width * layout.height)))
   return {
-    ...layout, width, scale, banner: 'day.png',
+    ...layout, width, scale,
     title: page.boards ? '群友统计' : page.playing ? '群友在玩什么' : '群友状态'
   }
 }

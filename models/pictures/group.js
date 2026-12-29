@@ -1,5 +1,6 @@
 import { gamePage, gameFooter, ink, muted, section } from './covers.js'
 import { frame, paper, tabs } from './manual.js'
+import { groupStatsSheet } from './groupStats.js'
 
 export function portrait (p, user, x, y, size) {
   const color = user.tone.color
@@ -43,8 +44,8 @@ function member (p, cell, y, h) {
   portrait(p, user, left, stacked ? y + 10 : cy - size / 2, size)
   const statusW = user.last ? Math.min(152, width - 22) : compact ? 78 : 98
   const side = user.game ? coverWidth : statusW
-  if (dense || stacked) {
-    nickname(p, user, start, y + (stacked ? 30 : 26), x + width - start - 9, width < 180 ? 17 : 19)
+  if (stacked) {
+    nickname(p, user, start, y + 30, x + width - start - 9, width < 180 ? 17 : 19)
   } else if (compact) {
     const room = x + width - start - 12
     const w = user.showSteam ? room * 0.52 : room
@@ -52,7 +53,7 @@ function member (p, cell, y, h) {
     if (user.showSteam) p.text(user.steamName, start + w + 6, y + 25, room - w - 6, 16, muted, false, 'left', 12)
   } else nickname(p, user, start, cy, width - side - 133, 24)
 
-  const center = stacked ? y + 79 : dense ? y + 70 : compact ? y + 60 : cy
+  const center = stacked ? y + 79 : compact ? y + 60 : cy
   const bx = stacked ? x + (width - side) / 2 : compact ? start : x + width - 19 - side
   if (user.game) {
     const h = compact ? 33 : 58
@@ -88,4 +89,72 @@ export function groupStatusSheet ({ page, layout }) {
     for (const cell of cells) member(p, cell, y + cell.top, rowHeight)
   }
   return gameFooter(p, layout.height - 85, '群友状态　·　离线时间以 Steam 记录为准')
+}
+
+function gameHeading (p, card) {
+  const { left: x, top: y, width, name, label, wide, badgeWidth, compact, coverHeight, titleSize } = card
+  const h = compact ? coverHeight + 39 : card.headHeight
+  frame(p, paper, x - 2, y - 2, width + 4, card.height + 4)
+  p.image(card.image, x, y, width, h, 13, { cover: wide ? 'right' : 'top', art: wide ? 498 : compact ? coverHeight : 153, paper: true })
+  if (compact) {
+    p.text(name, x + 10, y + h - 20, width - 20, titleSize, ink, true, 'left', 13)
+  } else if (wide) {
+    p.text(name, x + 26, y + 65, 372, 34, ink, true, 'left', 18)
+    p.icon('playing', x + 26, y + 105, 28, paper.keys[0])
+    p.text(label + '正在玩', x + 67, y + 119, 303, 22, paper.keys[0], true)
+  } else {
+    const bx = x + width - badgeWidth - 14
+    p.text(name, x + 16, y + 178, width - badgeWidth - 42, 25, ink, true, 'left', 16)
+    p.rect(bx, y + 161, badgeWidth, 33, paper.panel, 10, true)
+    p.icon('playing', bx + 9, y + 167, 21, paper.keys[0])
+    p.text(label, bx + 38, y + 178, badgeWidth - 43, 18, paper.keys[0], true, 'left', 13)
+  }
+  for (const player of card.players) {
+    const left = x + player.left
+    const top = y + player.top
+    const small = player.width < 145
+    const size = compact ? (small ? 30 : 34) : small ? 36 : 44
+    const offset = size + (small ? 9 : 12)
+    portrait(p, player.user, left, top + (compact ? 18 : 22) - size / 2, size)
+    nickname(p, player.user, left + offset, top + (compact ? 18 : 22), player.width - offset - 5,
+      small ? 16 : compact ? 18 : 21)
+  }
+}
+
+function idleRoster (p, { idle, top }) {
+  const { cells, columns, rowHeight, height } = idle
+  const y = section(p, top, '未在游戏中', cells.length + ' 人', 'group', tabs[1])
+  frame(p, paper, 32, y, 856, height)
+  const small = columns >= 5
+  const size = small ? 40 : columns >= 3 ? 50 : 58
+  for (const cell of cells) {
+    const { user, width } = cell
+    const x = 32 + cell.left
+    const cy = y + cell.top + rowHeight / 2
+    const left = x + (small ? 10 : 17)
+    const start = left + size + (small ? 10 : 15)
+    if (cell.split) p.rect(x, cy - 30, 1, 60, paper.line)
+    if (cell.top) p.rect(x + 12, y + cell.top, width - 24, 1, paper.line)
+    portrait(p, user, left, cy - size / 2, size)
+    if (columns <= 2) {
+      nickname(p, user, start, cy, width - 219, 22)
+      stateBadge(p, user, x + width - 114, cy, 96, false)
+    } else {
+      nickname(p, user, start, cy - 16, x + width - start - 8, small ? 16 : 19)
+      stateBadge(p, user, start, cy + 21, small ? 73 : 85, false)
+    }
+  }
+}
+
+export function groupSheet (data) {
+  if (data.page.boards) return groupStatsSheet(data)
+  return data.page.playing ? groupPlayingSheet(data) : groupStatusSheet(data)
+}
+
+export function groupPlayingSheet ({ page, layout }) {
+  const summary = page.active ? page.active + ' 人正在玩 ' + page.gameCount + ' 款游戏' : '暂无群友在玩游戏'
+  const p = gamePage('group-playing', layout.title, summary + '　·　' + page.time, layout.width)
+  for (const card of layout.cards) gameHeading(p, card)
+  if (layout.idle.cells.length) idleRoster(p, layout)
+  return gameFooter(p, layout.height - 85, '群友在玩什么　·　共 ' + page.total + ' 个 Steam 账号')
 }

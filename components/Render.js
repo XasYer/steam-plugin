@@ -6,8 +6,7 @@ import { settingsSheet } from '../models/pictures/settings.js'
 import { versionSheet } from '../models/pictures/version.js'
 import { posterSheet } from '../models/pictures/posters.js'
 import { listSheet } from '../models/pictures/list.js'
-import { groupStatusSheet } from '../models/pictures/group.js'
-import { groupStatsSheet } from '../models/pictures/groupStats.js'
+import { groupSheet } from '../models/pictures/group.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
@@ -39,7 +38,7 @@ const panels = new Map([
 // 这些页面先给 DLC 提供原始布局。仅在需要内置模板时才排版，两个引擎共用结果。
 const manuals = new Map([
   ['inventory/recent', recentSheet],
-  ['group/index', data => data.page.boards ? groupStatsSheet(data) : !data.page.playing && groupStatusSheet(data)],
+  ['group/index', groupSheet],
   ['store/index', storeSheet],
   ['inventory/wishlist', wishlistSheet],
   ['discounts/index', discountsSheet],
@@ -152,7 +151,6 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     data.layout = storeLayout(params, Config.other.renderScale)
   } else if (path === 'group/index') {
     data.layout = groupLayout(params.page, Config.other.renderScale)
-    draw = images => canvas.group.render(params.page, data.layout, images)
   } else if (path === 'push/index') {
     data.layout = pushLayout(params.card, Config.other.renderScale)
     draw = images => canvas.push.render(params.card, data.layout, images)
