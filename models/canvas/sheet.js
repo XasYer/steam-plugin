@@ -1,3 +1,5 @@
+import { Config } from '#components'
+import { sheetLayout } from '../pictures/sheet.js'
 import palette from '../../resources/push/palette.cjs'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { box, photo, text, icon, steamMark } from './drawing.js'
@@ -58,6 +60,12 @@ function drawPoster (ctx, image, place) {
   photo(ctx, image, { x, y: y + (h - height) / 2, w, h: height })
   drawLabel(ctx, { label: title, x: x + w * 0.06, y: y + h * 0.77, w: w * 0.88, size: font, color: '#302e30', bold: true, align: 'center', min: 14 })
   ctx.restore()
+}
+
+// 保留各页面直接渲染的调用方式，使用传入布局的缩放比例并限制最终像素数。
+export async function renderManual (page, scale, signal) {
+  if (!canvasPKG) return Config.tips.makeImageFailedTips
+  return render(sheetLayout(page, scale * 100), signal)
 }
 
 export async function render (layout, signal) {

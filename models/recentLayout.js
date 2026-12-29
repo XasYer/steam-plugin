@@ -1,8 +1,9 @@
 import { gridColumns, gridRows } from './gridColumns.js'
+import { wrap } from './storeLayout.js'
 
 // 图例与卡片上的排名使用同一组颜色，封面取色只影响卡片本身。
-const colors = ['#88eed2', '#94bfff', '#ffca83', '#c7adff', '#ff9ead']
-const otherColor = '#a6b6bf'
+const colors = ['#84d6ac', '#93c3fa', '#ffce67', '#c4a8f8', '#ffab98']
+const otherColor = '#ded8c9'
 const rank = n => String(n).padStart(2, '0')
 const hours = minutes => (minutes / 60).toFixed(1)
 
@@ -56,7 +57,7 @@ export function recentLayout ({ games, total, count }, renderScale) {
   const width = 920
   const single = count === 1
   const parts = single ? [] : distribution(games, total)
-  const heroY = single ? 131 : parts.length ? 222 : 154
+  const heroY = parts.length ? 236 : 151
   // 第一款已占用横幅，只有余下的封面参与选列。
   const columns = gridColumns(games.length - 1)
   const { gap, cardWidth, coverHeight, cardHeight, titleSize } = tileMetrics(columns)
@@ -77,19 +78,27 @@ export function recentLayout ({ games, total, count }, renderScale) {
       label: i || single || !total ? '近两周游玩' : '近两周玩得最多',
       share: parts[i]?.label === item.rank ? '占 ' + parts[i].share : ''
     }
-    return { ...item, width: cardWidth, height: cardHeight, titleSize }
+    const room = cardWidth - (columns >= 5 ? 16 : 28)
+    const lines = wrap(item.name, room / (columns >= 5 ? 14 : 16), 2)
+    return { ...item, width: cardWidth, height: cardHeight, titleSize, lines }
   })
   if (columns > 1) {
-    for (const [row, items] of gridRows(cards.slice(1), columns).entries()) {
+    let y = top
+    for (const items of gridRows(cards.slice(1), columns)) {
+      // 只为有长标题的行留出第二行位置，时长在同行对齐。
+      const extra = items.some(card => card.lines.length > 1) ? (columns >= 5 ? 18 : 21) : 0
       const offset = (columns - items.length) / 2
       for (const [col, card] of items.entries()) {
         card.left = 34 + (offset + col) * (cardWidth + gap)
-        card.top = top + row * (cardHeight + gap)
+        card.top = y
+        card.height += extra
+        card.extra = extra
       }
+      y += cardHeight + extra + gap
     }
   }
   const last = cards.at(-1)
-  const height = last.top + last.height + 30
+  const height = last.top + last.height + 85
   const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
     15500 / height, Math.sqrt(16000000 / (width * height)))
   const hidden = count - games.length

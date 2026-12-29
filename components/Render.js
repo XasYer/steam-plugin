@@ -13,6 +13,7 @@ import { storeLayout } from '../models/storeLayout.js'
 import { chartsLayout } from '../models/chartsLayout.js'
 import { discountsLayout } from '../models/discountsLayout.js'
 import { achievementLayout } from '../models/achievementLayout.js'
+import { recentSheet } from '../models/pictures/recent.js'
 import { galleryData, gallerySheet } from '../models/pictures/gallery.js'
 import { displayLimit } from '../models/gridColumns.js'
 import { join } from 'path'
@@ -30,6 +31,7 @@ const panels = new Map([
 
 // 这些页面先给 DLC 提供原始布局。仅在需要内置模板时才排版，两个引擎共用结果。
 const manuals = new Map([
+  ['inventory/recent', recentSheet],
   ['inventory/gallery', gallerySheet]
 ])
 
@@ -152,7 +154,6 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     const games = await prepareGames(params.games, true)
     data.games = games
     data.layout = recentLayout(data, Config.other.renderScale)
-    draw = images => canvas.recent.render(params, data.layout, images)
   } else if (path === 'inventory/gallery') {
     const games = await prepareGames(params.games, true)
     for (const game of games) game.fallback = utils.steam.getHeaderImgUrlByAppid(game.appid)
