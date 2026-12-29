@@ -1,4 +1,4 @@
-import { findPushes } from './pushQuery.js'
+import { findPushes, savePush } from './pushQuery.js'
 import { sequelize, DataTypes, Op } from './base.js'
 
 /**
@@ -39,6 +39,10 @@ export const table = sequelize.define('priceChangePush', {
 
 await table.sync()
 
+function priceKey (appid, botId, groupId) {
+  return { appid: String(appid), botId: String(botId), groupId: String(groupId) }
+}
+
 /**
  * 添加一个推送群
  * @param {string} appid
@@ -47,26 +51,8 @@ await table.sync()
  * @param {import('sequelize').Transaction?} transaction
  * @returns {Promise<priceChangePushColumns>}
  */
-export async function add (appid, botId, groupId, transaction) {
-  appid = String(appid)
-  botId = String(botId)
-  groupId = String(groupId)
-  // 判断是否存在
-  const data = await table.findOne({
-    where: {
-      appid,
-      botId,
-      groupId
-    }
-  }).then(i => i?.dataValues)
-  if (data) {
-    return data
-  }
-  return await table.create({
-    appid,
-    botId,
-    groupId
-  }, { transaction }).then(result => result?.dataValues)
+export function add (appid, botId, groupId, transaction) {
+  return savePush(table, priceKey(appid, botId, groupId), { transaction })
 }
 
 /**
@@ -77,18 +63,8 @@ export async function add (appid, botId, groupId, transaction) {
  * @param {import('sequelize').Transaction?} [transaction]
  * @returns {Promise<number>}
  */
-export async function del (appid, botId, groupId, transaction) {
-  appid = String(appid)
-  botId = String(botId)
-  groupId = String(groupId)
-  return await table.destroy({
-    where: {
-      appid,
-      botId,
-      groupId
-    },
-    transaction
-  }).then(result => result?.[0])
+export function del (appid, botId, groupId, transaction) {
+  return table.destroy({ where: priceKey(appid, botId, groupId), transaction })
 }
 
 /**

@@ -1,4 +1,4 @@
-import { findPushes } from './pushQuery.js'
+import { findPushes, savePush } from './pushQuery.js'
 import { sequelize, DataTypes } from './base.js'
 
 /**
@@ -48,28 +48,9 @@ await table.sync()
  * @param {import('sequelize').Transaction?} transaction
  * @returns {Promise<familyInventoryPushColumns>}
  */
-export async function add (userId, steamId, botId, groupId, transaction) {
-  userId = String(userId)
-  botId = String(botId)
-  groupId = String(groupId)
-  // 判断是否存在
-  const data = await table.findOne({
-    where: {
-      userId,
-      steamId,
-      botId,
-      groupId
-    }
-  }).then(i => i?.dataValues)
-  if (data) {
-    return data
-  }
-  return await table.create({
-    userId,
-    steamId,
-    botId,
-    groupId
-  }, { transaction }).then(result => result?.dataValues)
+export function add (userId, steamId, botId, groupId, transaction) {
+  const where = { userId: String(userId), steamId, botId: String(botId), groupId: String(groupId) }
+  return savePush(table, where, { transaction })
 }
 
 /**

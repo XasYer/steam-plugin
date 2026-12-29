@@ -1,4 +1,4 @@
-import { findPushes } from './pushQuery.js'
+import { findPushes, savePush } from './pushQuery.js'
 import { sequelize, DataTypes, Op } from './base.js'
 import { table as familyInventoryPush } from './familyInventoryPush.js'
 
@@ -73,39 +73,11 @@ const defaultColumns = { play: true, state: true, inventory: false, wishlist: fa
  * @param {string} groupId
  * @param {{play: boolean, state: boolean, inventory: boolean, wishlist: boolean}} columns 开启推送的类型
  * @param {import('sequelize').Transaction?} transaction
- * @returns {Promise<PushColumns>}
+ * @returns {Promise<PushColumns|number>}
  */
-export async function set (userId, steamId, botId, groupId, columns = {}, transaction) {
-  userId = String(userId)
-  botId = String(botId)
-  groupId = String(groupId)
-  // 判断是否存在
-  const data = await table.findOne({
-    where: {
-      userId,
-      steamId,
-      botId,
-      groupId
-    }
-  }).then(i => i?.dataValues)
-  if (data) {
-    return await table.update(columns, {
-      where: {
-        userId,
-        steamId,
-        botId,
-        groupId
-      },
-      transaction
-    }).then(result => result?.[0])
-  }
-  return await table.create({
-    userId,
-    steamId,
-    botId,
-    groupId,
-    ...columns
-  }, { transaction }).then(result => result?.dataValues)
+export function set (userId, steamId, botId, groupId, columns = {}, transaction) {
+  const where = { userId: String(userId), steamId, botId: String(botId), groupId: String(groupId) }
+  return savePush(table, where, { columns, transaction })
 }
 
 /**
