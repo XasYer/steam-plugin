@@ -1,7 +1,7 @@
 import { App, Config, Render } from '#components'
 import { api } from '#models'
 import { accountOwner } from '../models/playerNames.js'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 import { discoveryGames } from '../models/store.js'
 import { discoverySheet } from '../models/pictures/games.js'
 import { categories, featuredStore } from '../models/discounts.js'

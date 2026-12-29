@@ -1,5 +1,6 @@
-import { gridColumns, gridRows } from './gridColumns.js'
-import { price, currency } from './storePrice.js'
+import { gridColumns, gridRows } from './grid.js'
+import { price, currency } from '../storePrice.js'
+import { imageScale } from './scale.js'
 
 // 两端按相同的行数预留标题高度。长标题优先缩小一档，再按单词和汉字均衡换行。
 function title (name, width, hero) {
@@ -85,8 +86,7 @@ export function wishlistLayout ({ games, count, country, steamName, watch }, ren
     top += height + gap
   }
   const height = top - (tiles.length ? gap : 0) + 85
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
-    15500 / height, Math.sqrt(16000000 / (width * height)))
+  const scale = imageScale(width, height, renderScale)
   const limited = count > games.length
   const excluded = []
   for (const status of ['免费', '即将推出', '暂无报价']) {

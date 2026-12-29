@@ -3,7 +3,7 @@ import { Render, App, Config } from '#components'
 import _ from 'lodash'
 import { libraryOwner } from '../models/playerNames.js'
 import { asset } from '../models/store.js'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 
 const appInfo = {
   id: 'inventory',

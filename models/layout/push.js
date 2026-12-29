@@ -1,4 +1,5 @@
-import { gridRows } from './gridColumns.js'
+import { gridRows } from './grid.js'
+import { imageScale } from './scale.js'
 
 // 上下线卡片、群友动态的头像圆点和状态标签共用前景色。
 const statusColors = {
@@ -51,7 +52,6 @@ export function pushLayout (card, renderScale) {
       layout.height = 151 + layout.rows.length * layout.rowHeight - 18 + 85
     }
   }
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1))
-  layout.scale = Math.min(scale, 15500 / layout.height, Math.sqrt(16000000 / (width * layout.height)))
+  layout.scale = imageScale(width, layout.height, renderScale)
   return layout
 }

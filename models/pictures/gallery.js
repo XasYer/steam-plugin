@@ -1,4 +1,4 @@
-import { gridColumns, gridRows } from '../gridColumns.js'
+import { gridColumns, gridRows } from '../layout/grid.js'
 import { gamePage, gameFooter, cover, coverGrid, coverTitle, ink, mint, muted } from './covers.js'
 import { tabs } from './manual.js'
 

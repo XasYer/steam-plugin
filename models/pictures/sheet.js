@@ -1,4 +1,7 @@
+import { imageScale } from '../layout/scale.js'
 import { paths } from './icons.js'
+
+export { wrapLines } from '../layout/text.js'
 
 // 两端共用逻辑像素和绘制顺序。底板、图片、前景分层，下载完成的先画，无需保存整页位图。
 export class Sheet {
@@ -45,8 +48,7 @@ export class Sheet {
 
 export function sheetLayout (sheet, renderScale) {
   const { width, height } = sheet
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
-    15500 / height, Math.sqrt(16000000 / (width * height)))
+  const scale = imageScale(width, height, renderScale)
   return { ...sheet, scale }
 }
 
@@ -57,29 +59,4 @@ export function mix (a, b, ratio) {
     return Math.round(x + (y - x) * ratio).toString(16).padStart(2, '0')
   })
   return '#' + rgb.join('')
-}
-
-// 预先估算中英文混排的换行位置，避免两种引擎的字体测量差异改变后续卡片的位置。
-export function wrapLines (value, width, size, limit) {
-  const lines = []
-  let line = ''
-  let used = 0
-  for (const char of String(value)) {
-    const unit = /[\u0300-\u036f\ufe00-\ufe0f]/u.test(char) ? 0
-      : /[ ilI.,!|':]/.test(char) ? 0.34 : /[a-z0-9]/.test(char) ? 0.58 : /[ -~]/.test(char) ? 0.76 : 1
-    if (char === '\n' || used + unit > width / size) {
-      if (line.trim()) lines.push(line.trim())
-      if (lines.length === limit) {
-        lines[limit - 1] += '…'
-        return lines
-      }
-      used = 0
-      line = ''
-      if (char === '\n') continue
-    }
-    line += char
-    used += unit
-  }
-  if (line.trim()) lines.push(line.trim())
-  return lines
 }

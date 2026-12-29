@@ -1,7 +1,7 @@
 import moment from 'moment'
 import _ from 'lodash'
 import { api, utils } from '#models'
-import { displayLimit } from './gridColumns.js'
+import { displayLimit } from './layout/grid.js'
 import { currency, price } from './storePrice.js'
 
 const common = { include_assets: true, include_reviews: true, include_release: true }

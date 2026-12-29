@@ -1,6 +1,6 @@
 import moment from 'moment'
 import { api } from '#models'
-import { displayLimit } from './gridColumns.js'
+import { displayLimit } from './layout/grid.js'
 import { asset, gameInfo, plain, releaseDate, screenshots } from './store.js'
 
 export const categories = [

@@ -1,5 +1,5 @@
 import { gamePage, gameFooter, ink } from './covers.js'
-import { gridColumns, gridRows } from '../gridColumns.js'
+import { gridColumns, gridRows } from '../layout/grid.js'
 
 // 先给长时游戏分配大海报。总面积额外增加不超过一半，长库存最多多占 24 个单元格。
 function highlights (games, columns) {

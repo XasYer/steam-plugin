@@ -2,7 +2,7 @@ import { apiStats } from '../models/apiStats.js'
 import { apiSheet } from '../models/pictures/api.js'
 import { db, utils } from '#models'
 import { Render, App, Config } from '#components'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 import { groupStats } from '../models/groupStats.js'
 
 const appInfo = {

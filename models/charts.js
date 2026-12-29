@@ -3,7 +3,7 @@ import { Config } from '#components'
 import { api, utils } from '#models'
 import { redis, logger } from '#lib'
 import { singleFlight } from './utils/pool.js'
-import { displayLimit } from './gridColumns.js'
+import { displayLimit } from './layout/grid.js'
 
 // 按地区和统计周期缓存原榜。各年度子榜共享一次查询，展示上限与价格不写入年榜缓存。
 function cached (name, seconds, fetch) {

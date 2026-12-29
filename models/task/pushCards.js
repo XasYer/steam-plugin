@@ -3,7 +3,7 @@ import moment from 'moment'
 import { Render, Config } from '#components'
 import { utils } from '#models'
 import { createPool } from '../utils/pool.js'
-import { displayLimit, gridColumns } from '../gridColumns.js'
+import { displayLimit, gridColumns } from '../layout/grid.js'
 
 // 并发检查库存时限制同时出图数量，避免多张长图占满内存。
 const renderPush = createPool(() => 2)

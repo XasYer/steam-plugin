@@ -1,7 +1,7 @@
 import { App, Config, Render, Version } from '#components'
 import { api } from '#models'
 import { libraryOwner } from '../models/playerNames.js'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 import { saveSheet } from '../models/pictures/save.js'
 import { achievementIcon, gameSchema, unlockedNames } from '../models/achievement.js'
 import axios from 'axios'

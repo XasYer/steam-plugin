@@ -1,5 +1,5 @@
 import { wrapLines } from './sheet.js'
-import { gridColumns, gridRows } from '../gridColumns.js'
+import { gridColumns, gridRows } from '../layout/grid.js'
 import { ink, muted, mint, cover, gamePage, section, gameFooter } from './covers.js'
 import { paper, tabs, frame } from './manual.js'
 

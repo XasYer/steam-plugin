@@ -1,5 +1,5 @@
 import * as cards from './covers.js'
-import { wrap } from '../storeLayout.js'
+import { wrapWords } from '../layout/text.js'
 
 function duration (minutes) {
   if (!minutes) return '未游玩'
@@ -53,7 +53,7 @@ export function discoverySheet ({ games, total, skipped, country, owner }) {
     cards.coverTitle(p, game.name, x, top, w)
     // 空间不足时保留完整的前几个标签，避免最后一个词只显示一半。
     let count = tags.length
-    while (count > 1 && wrap(tags.slice(0, count).join(' · '), (w - 30) / 14, 2).length > 1) count--
+    while (count > 1 && wrapWords(tags.slice(0, count).join(' · '), (w - 30) / 14, 2).length > 1) count--
     p.text(count ? tags.slice(0, count).join(' · ') : game.kind, x + 15, top + 61, w - 30, 16, cards.muted, false, 'left', 14)
     p.text('AppID ' + appid, x + 15, top + 84, w - 30, 15, cards.muted)
     if (price.discount) {

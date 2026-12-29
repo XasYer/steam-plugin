@@ -1,5 +1,5 @@
-import { gridColumns, gridRows } from '../gridColumns.js'
-import { wrap } from '../storeLayout.js'
+import { gridColumns, gridRows } from '../layout/grid.js'
+import { wrapWords } from '../layout/text.js'
 import { banner, dark, footer, frame, page, paper, tabs } from './manual.js'
 
 export const { ink, sub: muted } = paper
@@ -44,7 +44,7 @@ export function gameWidth (count) {
 }
 
 export function coverTitle (p, name, x, top, width) {
-  const title = wrap(name, (width - 30) / 17, 2)
+  const title = wrapWords(name, (width - 30) / 17, 2)
   title.forEach((line, i) => p.text(line, x + 15, top + 28 + (i - (title.length - 1) / 2) * 23,
     width - 30, title.length === 1 ? 22 : 18, ink, true, 'left', 15))
 }

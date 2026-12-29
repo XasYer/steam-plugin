@@ -1,5 +1,6 @@
 import _ from 'lodash'
-import { gridColumns, gridRows } from './gridColumns.js'
+import { gridColumns, gridRows } from './grid.js'
+import { imageScale } from './scale.js'
 
 // 游戏卡片和密集名单保持各行等宽，末行居中。宽松名单按行均分剩余空间。
 function gridRow (remaining, columns, gap = 0) {
@@ -170,8 +171,7 @@ function statsLayout (boards) {
 export function groupLayout (page, renderScale) {
   const layout = page.boards ? statsLayout(page.boards) : page.playing ? gameLayout(page.members) : statusLayout(page)
   const width = 920
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
-    15500 / layout.height, Math.sqrt(16000000 / (width * layout.height)))
+  const scale = imageScale(width, layout.height, renderScale)
   return {
     ...layout, width, scale,
     title: page.boards ? '群友统计' : page.playing ? '群友在玩什么' : '群友状态'

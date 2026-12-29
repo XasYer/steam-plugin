@@ -1,7 +1,7 @@
 import { utils, api } from '#models'
 import { Render, App, Config } from '#components'
 import _ from 'lodash'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 import { libraryOwner } from '../models/playerNames.js'
 import { rollSheet } from '../models/pictures/games.js'
 

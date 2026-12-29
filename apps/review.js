@@ -1,6 +1,6 @@
 import { App, Config, Render } from '#components'
 import { api, utils } from '#models'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 import { reviewSheet } from '../models/pictures/reviews.js'
 
 const appInfo = {

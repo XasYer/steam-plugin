@@ -1,8 +1,9 @@
 import moment from 'moment'
 import _ from 'lodash'
-import { gridColumns, gridRows } from './gridColumns.js'
-import { wrap } from './storeLayout.js'
-import { paper, tabs } from './pictures/manual.js'
+import { gridColumns, gridRows } from './grid.js'
+import { wrapWords } from './text.js'
+import { paper, tabs } from '../pictures/manual.js'
+import { imageScale } from './scale.js'
 
 const width = 1040
 const pad = 34
@@ -94,7 +95,7 @@ function hero (game, role, y, intro) {
   const { w, h } = card
   card.art.w = Math.round(w * 0.57)
   card.art.x = w - card.art.w
-  const text = wrap(game.name, 10, 2)
+  const text = wrapWords(game.name, 10, 2)
   const font = text.length === 1 ? 49 : 34
   label(card, intro, 35, 44, 440, 17, hot || soon ? paper.keys[themes[role][1]] : mint, {
     bold: true, icon: soon ? 'clock' : hot ? 'playing' : 'tag'
@@ -102,7 +103,7 @@ function hero (game, role, y, intro) {
   lines(card, text, 35, text.length === 1 ? 108 : 88, 415, font, 41)
   if (hot) {
     chips(card, game, 35, 166, 378)
-    lines(card, wrap(game.description, 22, 3), 35, 207, 376, 17, 25, false)
+    lines(card, wrapWords(game.description, 22, 3), 35, 207, 376, 17, 25, false)
     if (game.review) {
       ring(card, game.review.rate, 36, h - 83, 55)
       label(card, game.review.label, 105, h - 68, 230, 18, ink, { bold: true })
@@ -128,7 +129,7 @@ function spread (game, x, y, w) {
   card.art.h = 181
   const release = game.today ? '今日 ' + game.releaseText + ' 上架' : game.releaseText
   label(card, release, 21, 37, 168, 16, ink, { fill: tabs[2], align: 'center', bold: true })
-  const title = wrap(game.name, 15, 2)
+  const title = wrapWords(game.name, 15, 2)
   lines(card, title, 21, 239 - (title.length - 1) * 35, w - 42, 31, 35)
   label(card, appid(game), 21, 270, 300, 14, dim)
   chips(card, game, 21, 308, w - 216)
@@ -169,7 +170,7 @@ function overviewTail (layout, row, kind, y, sameEnd) {
   row.forEach((game, i) => {
     const card = panel(game, 'horizontal', pad + i * (w + gap), y, w, h)
     card.art = { x: 13, y: (h - imageHeight) / 2, w: imageWidth, h: imageHeight }
-    const title = wrap(game.name, (end - left) / font, 2)
+    const title = wrapWords(game.name, (end - left) / font, 2)
     const top = (single ? 44 : 35) - (title.length - 1) * 12
     lines(card, title, left, top, end - left, font, font + 4)
     if (extra && game.end) label(card, stamp(game.end) + ' 结束', left, h - 61, end - left, 14, mint)
@@ -197,7 +198,7 @@ function wall (layout, games, kind, y, sameEnd) {
     const art = Math.min(190, Math.round(w * 215 / 460))
     const font = small ? 15 : w < 260 ? 18 : 20
     const step = font + 5
-    const names = row.map(g => wrap(g.name, room / font, 2))
+    const names = row.map(g => wrapWords(g.name, room / font, 2))
     const titleHeight = Math.max(...names.map(n => n.length)) * step
     const extra = !sameEnd && kind === 'sale' && row.some(g => g.end) ? 22 : 0
     const separate = sale || (hot && !small)
@@ -267,7 +268,7 @@ function timeline (layout, games, y, now) {
     layout.slots.push({ time, y, note: eta ? eta + '后' : items.length + ' 款' })
     for (const row of gridRows(items, cols)) {
       const font = wide ? 22 : 16
-      const titles = row.map(g => wrap(g.name, room / font, 4))
+      const titles = row.map(g => wrapWords(g.name, room / font, 4))
       const step = font + 5
       const h = Math.max(wide ? 126 : 102, Math.max(...titles.map(parts => parts.length)) * step + 65)
       row.forEach((game, i) => {
@@ -359,7 +360,6 @@ export function discountsLayout ({ kind, title, sections, country, now }, render
     y = kind === 'soon' ? timeline(layout, games, y, now) : wall(layout, games, type, y, sameEnd)
   }
   layout.height = y - gap + 85
-  layout.scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1), 15500 / layout.height,
-    Math.sqrt(16000000 / (width * layout.height)))
+  layout.scale = imageScale(width, layout.height, renderScale)
   return layout
 }

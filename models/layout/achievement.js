@@ -1,7 +1,8 @@
-import { displayLimit, gridRows } from './gridColumns.js'
-import { wrap } from './storeLayout.js'
-import { paths } from './pictures/icons.js'
-import { paper, tabs } from './pictures/manual.js'
+import { displayLimit, gridRows } from './grid.js'
+import { wrapWords } from './text.js'
+import { paths } from '../pictures/icons.js'
+import { paper, tabs } from '../pictures/manual.js'
+import { imageScale } from './scale.js'
 
 const width = 1000
 const pad = 36
@@ -44,7 +45,7 @@ function medal (l, row, x, title) {
   thumbnail(l, row.image, x, 381, 68)
   mark(l, 'gem', x + 83, 369, 18)
   label(l, title, x + 107, 379, 199, 16, accent, false)
-  label(l, wrap(row.name, 10, 1)[0], x + 83, 413, 225, 23)
+  label(l, wrapWords(row.name, 10, 1)[0], x + 83, 413, 225, 23)
   label(l, '全球 ' + rateText(row.rate) + ' 解锁', x + 83, 447, 220, 16, muted, false)
 }
 
@@ -119,7 +120,7 @@ function bar (l, x, y, w, ratio, color) {
 }
 
 function lines (l, text, x, y, w, size, maxLines, color = ink, bold = true) {
-  const parts = wrap(String(text || ''), w / size, maxLines)
+  const parts = wrapWords(String(text || ''), w / size, maxLines)
   parts.forEach((part, i) => label(l, part, x, y + i * (size + 4), w, size, color, bold))
   return parts.length
 }
@@ -212,7 +213,7 @@ export function achievementLayout (data, hiddenLength, renderScale) {
   const shown = Math.min(rows.length, displayLimit(hiddenLength))
   const l = {
     width, kind, shown, hero, fallback, cards: [], images: [], labels: [], marks: [], bars: [], headings: [],
-    title: titles[kind], appid, heading: wrap(title, 12, 2), count: rows.length,
+    title: titles[kind], appid, heading: wrapWords(title, 12, 2), count: rows.length,
     owner: kind === 'global' ? null : { name: username || '玩家', steamName }
   }
   const groups = (kind === 'stats' ? statGroups(l, rows) : achievementGroups(l, rows)).filter(g => g.rows.length)
@@ -232,6 +233,6 @@ export function achievementLayout (data, hiddenLength, renderScale) {
   l.footer = note
   // 自定义模板仍可在 labels 末尾读取完整说明。
   label(l, note, 245, y + 44, width - pad - 245, 19, ink, true, 'right')
-  l.scale = Math.min(2, Math.max(0.5, renderScale / 100 || 1), 15500 / l.height, Math.sqrt(16000000 / (width * l.height)))
+  l.scale = imageScale(width, l.height, renderScale)
   return l
 }

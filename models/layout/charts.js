@@ -1,6 +1,7 @@
-import { gridColumns, gridRows } from './gridColumns.js'
-import { wrap } from './storeLayout.js'
-import { paper, tabs } from './pictures/manual.js'
+import { gridColumns, gridRows } from './grid.js'
+import { wrapWords } from './text.js'
+import { paper, tabs } from '../pictures/manual.js'
+import { imageScale } from './scale.js'
 
 const width = 936
 const pad = 34
@@ -79,7 +80,7 @@ export function chartsLayout ({ kind, title, stamp, count, groups }, renderScale
       const size = lead && podium ? w * 1.12 : w
       const art = Math.round(size * 215 / 460)
       const font = featured ? lead ? 20 : 18 : 14
-      const lines = wrap(game.name, (size - (lead ? 57 : 18)) / font * 1.09, featured ? 2 : 3)
+      const lines = wrapWords(game.name, (size - (lead ? 57 : 18)) / font * 1.09, featured ? 2 : 3)
       const tile = {
         ...game, ...stats(game, kind), lines, font, featured, lead,
         x, y: y + shift, w: size, art, meta, shift, stacked
@@ -103,7 +104,7 @@ export function chartsLayout ({ kind, title, stamp, count, groups }, renderScale
       const row = items.slice(i, i + cols).map((game, j) => {
         const cost = Math.min(90, Math.max(48, game.current.length * 8.5))
         const textWidth = w - (ranked ? 36 : 0) - cost - 9
-        const lines = wrap(game.name, textWidth / (annual ? 14 : 15) * 1.08, 3)
+        const lines = wrapWords(game.name, textWidth / (annual ? 14 : 15) * 1.08, 3)
         return {
           ...game, ...stats(game, kind), lines, cost, textWidth,
           x: pad + 14 + j * (w + 26), y, w, divider: j < cols - 1 && i + j + 1 < items.length
@@ -142,8 +143,7 @@ export function chartsLayout ({ kind, title, stamp, count, groups }, renderScale
   }
 
   const height = y + 85 - (cells.length ? 18 : gap)
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1), 15500 / height,
-    Math.sqrt(16000000 / (width * height)))
+  const scale = imageScale(width, height, renderScale)
   const region = country === 'CN' ? '国区' : country
   const total = `共 ${count} 款` + (games.length < count ? ` · 展示 ${games.length} 款` : '')
   const footer = `${total} · ${region}现价` + (games.some(g => g.current === '—') ? '（— 暂无报价）' : '')

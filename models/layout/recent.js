@@ -1,5 +1,6 @@
-import { gridColumns, gridRows } from './gridColumns.js'
-import { wrap } from './storeLayout.js'
+import { gridColumns, gridRows } from './grid.js'
+import { wrapWords } from './text.js'
+import { imageScale } from './scale.js'
 
 // 图例与卡片上的排名使用同一组颜色，封面取色只影响卡片本身。
 const colors = ['#84d6ac', '#93c3fa', '#ffce67', '#c4a8f8', '#ffab98']
@@ -79,7 +80,7 @@ export function recentLayout ({ games, total, count }, renderScale) {
       share: parts[i]?.label === item.rank ? '占 ' + parts[i].share : ''
     }
     const room = cardWidth - (columns >= 5 ? 16 : 28)
-    const lines = wrap(item.name, room / (columns >= 5 ? 14 : 16), 2)
+    const lines = wrapWords(item.name, room / (columns >= 5 ? 14 : 16), 2)
     return { ...item, width: cardWidth, height: cardHeight, titleSize, lines }
   })
   if (columns > 1) {
@@ -99,8 +100,7 @@ export function recentLayout ({ games, total, count }, renderScale) {
   }
   const last = cards.at(-1)
   const height = last.top + last.height + 85
-  const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
-    15500 / height, Math.sqrt(16000000 / (width * height)))
+  const scale = imageScale(width, height, renderScale)
   const hidden = count - games.length
   return {
     width, height, scale, parts, cards, columns, single, coverHeight,

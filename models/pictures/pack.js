@@ -1,6 +1,6 @@
 import { gamePage, gameFooter, gameWidth, section, cover, coverGrid, coverTitle, muted, ink, mint } from './covers.js'
 import { paper, frame, tabs } from './manual.js'
-import { wrap } from '../storeLayout.js'
+import { wrapWords } from '../layout/text.js'
 
 function offer (p, price, x, cy, w, large = false) {
   const badge = large ? 83 : 61
@@ -27,7 +27,7 @@ export function packSheet (pack) {
   cover(p, pack, 32, 151, w, h, w * 0.61)
   p.icon('box', 60, 177, 25, mint)
   p.text(kind + '价格', 95, 190, room - 36, 20, mint, true)
-  const lines = wrap(name, room / 33, 2)
+  const lines = wrapWords(name, room / 33, 2)
   lines.forEach((line, i) => p.text(line, 60, 151 + h * 0.42 + (i - (lines.length - 1) / 2) * 40, room, 33, ink, true, 'left', 20))
   offer(p, price, 60, 151 + h - 76, room, true)
   p.text([price.saving, price.discount && price.note].filter(Boolean).join('　·　'), 60, 151 + h - 30, room, 17, mint)

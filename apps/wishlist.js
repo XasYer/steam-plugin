@@ -2,7 +2,7 @@ import moment from 'moment'
 import { utils, api } from '#models'
 import { App, Config, Render } from '#components'
 import { libraryOwner } from '../models/playerNames.js'
-import { displayLimit } from '../models/gridColumns.js'
+import { displayLimit } from '../models/layout/grid.js'
 
 const appInfo = {
   id: 'wishlist',

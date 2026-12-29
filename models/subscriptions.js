@@ -1,6 +1,6 @@
 import { db } from '#models'
 import { groupMembers, groupName } from './groupMembers.js'
-import { displayLimit } from './gridColumns.js'
+import { displayLimit } from './layout/grid.js'
 
 export const types = [
   { key: 'play', label: '游玩', icon: 'playing' },
