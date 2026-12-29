@@ -90,8 +90,9 @@ export async function renderManual (page, scale, signal) {
 
 export async function render (layout, signal) {
   const { width, height, scale } = layout
-  const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
-  ctx.scale(scale, scale)
+  const { canvas, ctx } = createCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
+  // 按最终像素边界映射纸面，避免非整数缩放时边缘残留透明像素，转 JPEG 后变黑。
+  ctx.scale(canvas.width / width, canvas.height / height)
   await paintSheet(ctx, layout, signal)
   return toImage(canvas)
 }
