@@ -1,5 +1,6 @@
 import { gridColumns } from '../gridColumns.js'
-import { gamePage, gameFooter, section, gameWidth, coverGrid, white, muted, mint } from './games.js'
+import { gamePage, gameFooter, section, gameWidth, coverGrid, ink, muted, mint } from './covers.js'
+import { paper, tabs } from './manual.js'
 
 function bytes (value) {
   const n = Number(value)
@@ -25,26 +26,26 @@ export function clientSheet (groups, available) {
   const width = gameWidth(visible)
   const total = groups.reduce((n, g) => n + g.count, 0)
   const free = available != null ? '　·　可用空间 ' + bytes(available) : ''
-  const p = gamePage('client', '客户端游戏列表', '共 ' + total + ' 款游戏' + free, width, null, '#79baff')
-  const colors = ['#ffcf8b', mint, '#94bdff']
+  const p = gamePage('client', '客户端游戏列表', '共 ' + total + ' 款游戏' + free, width)
+  const colors = [tabs[4], tabs[0], tabs[1]]
   let y = 135
   groups.forEach(({ title, games, count, icon }, index) => {
     if (!games.length) return
     const detail = `${count} 款` + (games.length < count ? '　·　展示 ' + games.length + ' 款' : '')
     y = section(p, y, title, detail, icon, colors[index])
     y = coverGrid(p, games, y, index ? 86 : 148, (game, x, top, w) => {
-      p.text(game.name, x + 15, top + 19, w - 30, 22, white, true, 'left', 17)
+      p.text(game.name, x + 15, top + 19, w - 30, 22, ink, true, 'left', 17)
       p.text('AppID ' + game.appid, x + 15, top + 54, w - 114, 16, muted, false, 'left', 13)
       if (index) {
         if (game.running) p.text('运行中', x + w - 97, top + 54, 82, 17, mint, true, 'right')
         return
       }
       const { status, amount, pct } = progress(game)
-      const color = game.download_paused ? colors[0] : mint
+      const color = game.download_paused ? paper.keys[2] : mint
       p.text(status, x + w - 94, top + 54, 79, 17, color, true, 'right')
-      p.rect(x + 15, top + 81, w - 30, 9, '#ffffff35', 5, true)
+      p.rect(x + 15, top + 81, w - 30, 9, '#302e3025', 5, true)
       if (pct > 0) p.rect(x + 15, top + 81, (w - 30) * pct, 9, color, 5, true)
-      p.text(amount, x + 15, top + 117, w - 93, 16, white, false, 'left', 12)
+      p.text(amount, x + 15, top + 117, w - 93, 16, ink, false, 'left', 12)
       if (pct != null) p.text(Math.floor(pct * 100) + '%', x + w - 75, top + 117, 60, 18, color, true, 'right')
     }, Math.min(games.length, gridColumns(visible)))
   })
