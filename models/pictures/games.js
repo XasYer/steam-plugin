@@ -1,5 +1,6 @@
 import { Sheet, mix } from './sheet.js'
 import { gridColumns, gridRows } from '../gridColumns.js'
+import { wrap } from '../storeLayout.js'
 
 export const white = '#f4f8ff'
 export const muted = '#bdcdde'
@@ -40,6 +41,13 @@ export function section (p, y, title, detail, icon = 'playing', accent = mint) {
 
 export function gameWidth (count) {
   return Math.max(920, 48 + gridColumns(count) * 278)
+}
+
+// 为长名称留出两行，避免标题挤占下方的价格、标签和 AppID。
+export function coverTitle (p, name, x, top, width) {
+  const title = wrap(name, (width - 30) / 17, 2)
+  title.forEach((line, i) => p.text(line, x + 15, top + 26 + (i - (title.length - 1) / 2) * 23,
+    width - 30, title.length === 1 ? 22 : 18, white, true, 'left', 15))
 }
 
 // 以实际展示的游戏数计算列数，最后一行居中，避免一个封面占满整行。
@@ -107,9 +115,12 @@ export function discoverySheet ({ games, total, skipped, country, owner }) {
     const artY = top - Math.round(w * 215 / 460)
     p.rect(x + 10, artY + 10, 46, 32, '#112031e8', 9, true)
     p.text(badge, x + 10, artY + 26, 46, 18, white, true, 'center', 14)
-    p.text(game.name, x + 15, top + 17, w - 30, 23, white, true, 'left', 17)
-    p.text(tags.length ? tags.join('  ·  ') : game.kind, x + 15, top + 50, w - 30, 16, muted, false, 'left', 14)
-    p.text('AppID ' + appid, x + 15, top + 77, w - 30, 15, muted)
+    coverTitle(p, game.name, x, top, w)
+    // 空间不足时保留完整的前几个标签，避免最后一个词只显示一半。
+    let count = tags.length
+    while (count > 1 && wrap(tags.slice(0, count).join(' · '), (w - 30) / 14, 2).length > 1) count--
+    p.text(count ? tags.slice(0, count).join(' · ') : game.kind, x + 15, top + 61, w - 30, 16, muted, false, 'left', 14)
+    p.text('AppID ' + appid, x + 15, top + 84, w - 30, 15, muted)
     if (price.discount) {
       p.rect(x + 15, top + 98, 65, 28, '#b8ee9f', 6, true)
       p.text(price.discount, x + 15, top + 112, 65, 17, '#193a24', true, 'center', 13)

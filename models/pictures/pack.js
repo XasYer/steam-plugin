@@ -1,4 +1,4 @@
-import { gamePage, gameFooter, gameWidth, section, coverGrid, muted, white, mint } from './games.js'
+import { gamePage, gameFooter, gameWidth, section, coverGrid, coverTitle, muted, white, mint } from './games.js'
 import { wrap } from '../storeLayout.js'
 
 function offer (p, price, x, cy, w, large = false) {
@@ -41,9 +41,7 @@ export function packSheet (pack) {
   } else if (games.length) {
     y = section(p, y, '包含内容', '单独购买价格', 'playing')
     y = coverGrid(p, games, y, 130, (game, x, top, width) => {
-      const title = wrap(game.name, (width - 30) / 18, 2)
-      title.forEach((line, i) => p.text(line, x + 15, top + 26 + (i - (title.length - 1) / 2) * 23,
-        width - 30, title.length === 1 ? 22 : 18, white, true, 'left', 15))
+      coverTitle(p, game.name, x, top, width)
       if (game.appid) p.text('AppID ' + game.appid, x + 15, top + 65, width - 30, 16, muted)
       offer(p, game.price, x + 15, top + 100, width - 30)
     })
