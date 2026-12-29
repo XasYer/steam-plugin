@@ -105,14 +105,18 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 ### 玩家名片
 
-发送 `#steam状态` 或 `#steam信息` 查看名片。右侧展示 Steam 个人资料背景，左侧昵称区域取自背景主色，保持浅色底。游戏中会附上游戏名和封面，离线时会显示最后在线时间。
+发送 `#steam状态` 或 `#steam信息` 查看名片。名片右侧展示 Steam 个人资料背景，左侧根据背景主色搭配浅色底。没有个人背景时，右侧会显示草地上的猫咪。游戏中会附上游戏名和封面，离线时会显示最后在线时间。
 
 | 在线 | 游戏中 |
 | --- | --- |
 | ![阿橘的在线名片，背景为湖泊和森林](./docs/previews/profile-online.jpg) | ![阿橘正在玩星露谷物语，名片中间显示游戏封面](./docs/previews/profile-playing.jpg) |
 
 <details>
-<summary>查看离线名片和动态头像效果</summary>
+<summary>查看默认背景、离线名片和动态头像效果</summary>
+
+| 默认背景 · 在线 | 默认背景 · 离线 |
+| --- | --- |
+| ![在线时，草地上的猫咪抬爪打招呼](./docs/previews/profile-default.jpg) | ![离线时，草地上的猫咪趴下小睡](./docs/previews/profile-default-offline.jpg) |
 
 名片默认由 Canvas 生成静态图。发送 `#steam设置状态gif开启` 后，插件会用系统中的 FFmpeg 合成动态头像、头像框或背景。没有动态素材或合成失败时，仍会发送静态图。
 

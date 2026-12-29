@@ -1,12 +1,10 @@
-import { fileURLToPath } from 'node:url'
 import QRCode from 'qrcode'
 import palette from '../../resources/push/palette.cjs'
 import { banner, dark, footer, frame, page, paper, tabs } from '../pictures/manual.js'
+import { catScene } from '../pictures/catScene.js'
 import { canvasPKG } from './canvas.js'
 import { box, photo } from './drawing.js'
 import { paintSheet } from './sheet.js'
-
-const meadow = fileURLToPath(new URL('../../resources/push/scenes/meadow-online.png', import.meta.url))
 
 // 头像框尺寸为 Steam 头像的约 1.23 倍。静态图与动图共用同一组坐标。
 function layout (playing, bg) {
@@ -38,7 +36,7 @@ function heading (p, data) {
 
 function identity (p, data, positions, bg, custom) {
   frame(p, paper, 32, 120, 736, 216, bg)
-  if (!custom) p.image(meadow, 342, 122, 424, 212, 13, { pixel: true })
+  if (!custom) catScene(p, 'meadow.svg', data.status !== '离线' || Boolean(data.gameId), 342, 122, 424, 212)
   const { avatar: a } = positions
   const name = data.name || 'Steam 玩家'
   p.rect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, paper.ink, 4)
