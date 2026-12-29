@@ -1,6 +1,7 @@
+import { imageSource } from '../../lib/image.js'
 import { downloadAsset } from '../utils/assets.js'
 import { logger, segment } from '#lib'
-import { Config, Version } from '#components'
+import { Config } from '#components'
 import { utils } from '#models'
 import { canvasPKG, loadImage } from './canvas.js'
 import { drawCard } from './profile.js'
@@ -32,7 +33,7 @@ async function download (url) {
 }
 
 function image (buffer) {
-  return segment.image(Version.BotName === 'Karin' ? `base64://${buffer.toString('base64')}` : buffer)
+  return segment.image(imageSource(buffer))
 }
 
 export async function render (data) {

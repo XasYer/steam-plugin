@@ -1,3 +1,4 @@
+import { imageSource } from '../../lib/image.js'
 import fs from 'fs'
 import { downloadAsset } from './assets.js'
 import { randomUUID } from 'node:crypto'
@@ -52,12 +53,8 @@ export async function getImgUrlBuffer (url, retry = 3) {
   retry = Number(retry) || 3
   for (let i = 0; i < retry; i++) {
     try {
-      const buffer = await downloadAsset(url, { timeout: 15000 }).then(res => res.data)
-      if (Version.BotName === 'Karin') {
-        return `base64://${buffer.toString('base64')}`
-      } else {
-        return buffer
-      }
+      const { data } = await downloadAsset(url, { timeout: 15000 })
+      return imageSource(data)
     } catch (error) {
       logger.error(`获取图片${url}失败, 第${i + 1}次重试\n`, error.message)
     }

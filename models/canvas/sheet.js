@@ -1,7 +1,7 @@
 import { Config } from '#components'
 import { sheetLayout } from '../pictures/sheet.js'
 import palette from '../../resources/push/palette.cjs'
-import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
+import { canvasPKG, drawImages, renderCanvas } from './canvas.js'
 import { box, photo, text, icon, steamMark } from './drawing.js'
 
 function drawRect (ctx, { x, y, w, h, color, r }) {
@@ -90,21 +90,34 @@ export async function renderManual (page, scale, signal) {
 
 export async function render (layout, signal) {
   const { width, height, scale } = layout
-  const { canvas, ctx } = createCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
-  // 按最终像素边界映射纸面，避免非整数缩放时边缘残留透明像素，转 JPEG 后变黑。
-  ctx.scale(canvas.width / width, canvas.height / height)
-  await paintSheet(ctx, layout, signal)
-  return toImage(canvas)
+  const w = Math.max(1, Math.round(width * scale))
+  const h = Math.max(1, Math.round(height * scale))
+  return renderCanvas(w, h, ctx => {
+    // 按最终像素边界映射纸面，避免非整数缩放时边缘残留透明像素，转 JPEG 后变黑。
+    ctx.scale(w / width, h / height)
+    return paintSheet(ctx, layout, signal)
+  })
 }
 
-// 名片还需叠加头像、动态背景和二维码，先绘制手册底图，避免中途编码。
-export async function paintSheet (ctx, layout, signal) {
-  const { width, height, background, panels, images, items } = layout
-  ctx.textBaseline = 'middle'
-  ctx.imageSmoothingQuality = 'high'
-  box(ctx, 0, 0, width, height, background)
-  for (const panel of panels) drawRect(ctx, panel)
+function drawPicture (ctx, image, place, fills) {
+  if ((place.sticker || place.pixel) && !image) return
+  ctx.imageSmoothingEnabled = !place.pixel
+  if (place.cover) {
+    const style = place.paper ? 'paper' : 'tile'
+    const bg = fills[style] ??= palette(image, true, canvasPKG.createCanvas, place.paper ? 'paper' : true)?.bg ||
+      (place.paper ? '#f4ebd8' : '#203849')
+    drawCover(ctx, image, place, bg)
+  } else if (place.poster) drawPoster(ctx, image, place)
+  else if (place.locked) {
+    ctx.save()
+    ctx.filter = 'grayscale(1)'
+    ctx.globalAlpha = 0.74
+    photo(ctx, image, place)
+    ctx.restore()
+  } else photo(ctx, image, place)
+}
 
+async function paintImages (ctx, images, signal) {
   // 同一头像或封面只解码一次，加载结束后立即填充所有位置。
   const slots = new Map()
   const stickers = []
@@ -122,28 +135,22 @@ export async function paintSheet (ctx, layout, signal) {
       return
     }
     const fills = {}
-    for (const place of slot.places) {
-      if ((place.sticker || place.pixel) && !image) continue
-      ctx.imageSmoothingEnabled = !place.pixel
-      if (place.cover) {
-        const style = place.paper ? 'paper' : 'tile'
-        const bg = fills[style] ??= palette(image, true, canvasPKG.createCanvas, place.paper ? 'paper' : true)?.bg ||
-          (place.paper ? '#f4ebd8' : '#203849')
-        drawCover(ctx, image, place, bg)
-      } else if (place.poster) drawPoster(ctx, image, place)
-      else if (place.locked) {
-        ctx.save()
-        ctx.filter = 'grayscale(1)'
-        ctx.globalAlpha = 0.74
-        photo(ctx, image, place)
-        ctx.restore()
-      } else photo(ctx, image, place)
-    }
+    for (const place of slot.places) drawPicture(ctx, image, place, fills)
   }, signal)
   ctx.imageSmoothingEnabled = true
   for (const { image, place } of stickers) {
     if (image) photo(ctx, image, place)
   }
+}
+
+// 名片还需叠加头像、动态背景和二维码，先绘制手册底图，避免中途编码。
+export async function paintSheet (ctx, layout, signal) {
+  const { width, height, background, panels, images, items } = layout
+  ctx.textBaseline = 'middle'
+  ctx.imageSmoothingQuality = 'high'
+  box(ctx, 0, 0, width, height, background)
+  for (const panel of panels) drawRect(ctx, panel)
+  await paintImages(ctx, images, signal)
   for (const item of items) {
     const { kind, name, x, y, size, color } = item
     if (kind === 'text') drawLabel(ctx, item)

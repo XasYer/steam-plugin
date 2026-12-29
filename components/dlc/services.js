@@ -1,3 +1,4 @@
+import { imageSource } from '../../lib/image.js'
 import { join } from 'node:path'
 import { format } from 'node:util'
 import { Render, Version } from '#components'
@@ -57,7 +58,7 @@ async function renderLocal (runtime, name, data = {}, options = {}) {
     const result = await render(data, { ...ctx, signal })
     if (Buffer.isBuffer(result) && !result.length) throw new Error('Canvas 模板返回了空图片')
     if (!Buffer.isBuffer(result)) return result
-    return segment.image(Version.BotName === 'Karin' ? 'base64://' + result.toString('base64') : result)
+    return segment.image(imageSource(result))
   } : undefined
   return Render.render('dlc/' + runtime.id + '/' + name, {
     ...data, tplFile: html, dlcResPath: root.replaceAll('\\', '/') + '/'

@@ -1,3 +1,4 @@
+import { imageSource } from '../../lib/image.js'
 import { remoteImage } from './images.js'
 import { join } from 'path'
 import { logger, segment } from '#lib'
@@ -21,7 +22,6 @@ export const canvasPKG = await (async () => {
 export const hasCanvas = !!canvasPKG
 
 const imageConcurrency = 8
-const renderTimes = new WeakMap()
 
 /**
  * 加载图片
@@ -72,29 +72,19 @@ export async function drawImages (ctx, slots, draw = drawSlot, signal) {
   await Promise.all(Array.from({ length: Math.min(slots.length, imageConcurrency) }, worker))
 }
 
-export function createCanvas (width, height) {
+// 计时器覆盖绘制和编码，任何阶段失败都及时清理，避免稍后误报超时。
+export async function renderCanvas (width, height, paint) {
   if (!hasCanvas) throw new Error('请先pnpm i 安装依赖')
   const canvas = canvasPKG.createCanvas(width, height)
-  const ctx = canvas.getContext('2d')
+  const start = Date.now()
   const timer = setTimeout(() => logger.error('[图片生成][canvas] 超时 30000ms'), 30000).unref()
-  renderTimes.set(canvas, { start: Date.now(), timer })
-  return { ctx, canvas }
-}
-
-/**
- * 转换成可发送的图片
- * @param {import('@napi-rs/canvas').Canvas} canvas
- * @returns
- */
-export async function toImage (canvas) {
-  const { start, timer } = renderTimes.get(canvas)
   try {
+    await paint(canvas.getContext('2d'))
     const buffer = await canvas.encode('jpeg')
     logger.info(`[图片生成][canvas] ${(buffer.length / 1024).toFixed(2)}KB ${Date.now() - start}ms`)
-    return segment.image(Version.BotName === 'Karin' ? `base64://${buffer.toString('base64')}` : buffer)
+    return segment.image(imageSource(buffer))
   } finally {
     clearTimeout(timer)
-    renderTimes.delete(canvas)
   }
 }
 
@@ -121,20 +111,4 @@ export function shortenText (ctx, text, maxWidth, replace = '...') {
     else hi = mid - 1
   }
   return text.slice(0, offsets[lo]) + replace
-}
-
-export function drawBackgroundColor (ctx, color, x, y, width, height, radius) {
-  ctx.beginPath()
-  const backgroundX = x - 5
-  const backgroundY = y - 20
-  const backgroundWidth = width + 2
-  const backgroundHeight = height + 5
-  ctx.fillStyle = color
-  ctx.moveTo(backgroundX + radius, backgroundY)
-  ctx.arcTo(backgroundX + backgroundWidth, backgroundY, backgroundX + backgroundWidth, backgroundY + backgroundHeight, radius)
-  ctx.arcTo(backgroundX + backgroundWidth, backgroundY + backgroundHeight, backgroundX, backgroundY + backgroundHeight, radius)
-  ctx.arcTo(backgroundX, backgroundY + backgroundHeight, backgroundX, backgroundY, radius)
-  ctx.arcTo(backgroundX, backgroundY, backgroundX + backgroundWidth, backgroundY, radius)
-  ctx.closePath()
-  ctx.fill()
 }

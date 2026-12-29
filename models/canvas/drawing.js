@@ -27,30 +27,6 @@ export function photo (ctx, image, { x, y, w, h, r = 0, alignX = 0.5, alignY = 0
   ctx.restore()
 }
 
-export function avatar (ctx, image, x, y, size, border, radius = size / 2) {
-  box(ctx, x - 2, y - 2, size + 4, size + 4, border, radius + 2)
-  photo(ctx, image, { x, y, w: size, h: size, r: radius })
-}
-
-export function statusDot (ctx, x, y, color, border, radius = 7, gap = 3) {
-  const outer = radius + gap
-  box(ctx, x - outer, y - outer, outer * 2, outer * 2, border, outer)
-  box(ctx, x - radius, y - radius, radius * 2, radius * 2, color, radius)
-}
-
-export function bars (ctx, x, y, color) {
-  const heights = [9, 19, 14, 23, 11]
-  heights.forEach((h, i) => box(ctx, x + i * 5.5, y - h / 2, 3.2, h, color, 2))
-}
-
-// 在给定宽度内完整显示金额和已经断行的文本。
-export function fit (ctx, value, x, y, size, color, limit, font = 'Bold') {
-  ctx.font = `${size}px ${font}`
-  ctx.fillStyle = color
-  ctx.fillText(value, x, y, limit)
-  return Math.min(limit, ctx.measureText(value).width)
-}
-
 export function text (ctx, value, x, y, size, color, width, font = 'MiSans') {
   ctx.font = `${size}px ${font}`
   ctx.fillStyle = color
