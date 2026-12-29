@@ -1,5 +1,5 @@
-import { App } from '#components'
-import { segment } from '#lib'
+import { App, Config, Render } from '#components'
+import { onlineSheet } from '../models/pictures/online.js'
 import { api, utils } from '#models'
 
 const appInfo = {
@@ -14,18 +14,22 @@ const rule = {
       appid: true
     },
     fnc: async (e, { appid }) => {
-      const players = await api.ISteamUserStats.GetNumberOfCurrentPlayers(appid)
+      const [players, games] = await Promise.all([
+        api.ISteamUserStats.GetNumberOfCurrentPlayers(appid),
+        utils.steam.getGameSchineseInfo([appid]).catch(() => ({}))
+      ])
       if (players === false) {
         return '查询失败，可能没有这个游戏?'
       }
-      const icon = utils.steam.getHeaderImgUrlByAppid(appid)
-      const iconBuffer = await utils.getImgUrlBuffer(icon)
-      const msg = []
-      if (iconBuffer) {
-        msg.push(segment.image(iconBuffer))
-      }
-      msg.push(`当前在线人数: ${players}`)
-      return msg
+      const game = games[appid]
+      const sheet = onlineSheet({
+        name: game?.name, appid, players,
+        image: utils.steam.getHeaderImgUrlByAppid(appid, 'apps', game?.header),
+        fallback: utils.steam.getHeaderImgUrlByAppid(appid)
+      })
+      const image = await Render.render('common/sheet', { sheet })
+      if (image && image !== Config.tips.makeImageFailedTips) return image
+      return `当前在线人数: ${players}`
     }
   }
 }
