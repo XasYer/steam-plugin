@@ -79,8 +79,8 @@ function header (p, commands) {
   }
 }
 
-export function helpSheet (groups, hour = new Date().getHours()) {
-  const { p, t } = page('help', width, hour)
+export function helpSheet (groups) {
+  const { p, t } = page('help', width)
   const visible = groups.filter(group => group.list.length)
   const commands = visible.flatMap(group => group.list)
   header(p, commands)

@@ -20,10 +20,10 @@ function status (item, value, file) {
   return label ? value + ' · ' + label : String(value)
 }
 
-export function settingsSheet ({ schema, groups, selected }, hour) {
+export function settingsSheet ({ schema, groups, selected }) {
   const entries = Object.entries(schema).filter(([, g]) => Object.keys(g.cfg).length)
   const n = entries.reduce((n, [, g]) => n + Object.keys(g.cfg).length, 0)
-  const { p, t } = page('settings', 1280, hour)
+  const { p, t } = page('settings', 1280)
   masthead(p, 'Steam 设置', n + ' 项配置　·　仅机器人主人可用')
   let y = 184
   for (const [index, [file, group]] of entries.entries()) {

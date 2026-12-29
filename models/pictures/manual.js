@@ -1,28 +1,18 @@
 import { fileURLToPath } from 'node:url'
 import { Sheet } from './sheet.js'
 
-// 插画与色签在两种模式下保持原色，纸面、正文、分隔线和印章随时间变化。
+// 内置图片共用手册的奶油纸色、描边和分区色签。
 export const cat = fileURLToPath(new URL('../../resources/help/cat.svg', import.meta.url)).replaceAll('\\', '/')
 export const dark = '#282437'
 export const tabs = ['#b5e6c9', '#b4d6fc', '#ddc8fa', '#ffb6a5', '#ffe082', '#b1e5e9']
-const day = {
-  paper: '#fff9e8', panel: '#fffdf6', ink: '#302e30', sub: '#675e54', line: '#dfd5bf',
+export const paper = {
+  bg: '#fff9e8', panel: '#fffdf6', ink: '#302e30', sub: '#675e54', line: '#dfd5bf',
   muted: '#796b5e', quiet: '#b3a898', off: '#f0ebdf', tint: '#fff4cb',
   keys: ['#126947', '#275f9e', '#935009', '#ab375d', '#7450aa', '#086574']
 }
-const night = {
-  paper: '#25232b', panel: '#302d34', ink: '#fff5d7', sub: '#d5cbbc', line: '#544b4d',
-  muted: '#c1b6aa', quiet: '#817984', off: '#423e46', tint: '#4a3e37',
-  keys: ['#91e2bc', '#a1d1ff', '#ffce81', '#ffacc4', '#dcbaff', '#97e5eb']
-}
 
-export function paper (hour = new Date().getHours()) {
-  return hour < 6 || hour >= 18 ? night : day
-}
-
-export function page (name, width, hour) {
-  const t = paper(hour)
-  return { p: new Sheet(name, width, t.paper), t }
+export function page (name, width) {
+  return { p: new Sheet(name, width, paper.bg), t: paper }
 }
 
 // 保持耳机猫原始比例。返回插画左侧能容纳文字的右边界。
@@ -69,7 +59,7 @@ export function chapter (p, t, { x, y, w, h, title, icon, number, color, detail 
 
 export function footer (p, t, y, note, inset = 32) {
   p.rect(inset, y - 18, 168, 36, t.ink, 6)
-  p.text('steam-plugin', inset, y, 168, 20, t.paper, true, 'center')
+  p.text('steam-plugin', inset, y, 168, 20, t.bg, true, 'center')
   p.text(note, inset + 212, y, p.width - inset * 2 - 212, 19, t.ink, true, 'right', 15)
   return p.finish(y + 41)
 }

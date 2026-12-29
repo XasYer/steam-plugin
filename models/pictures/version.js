@@ -27,10 +27,10 @@ async function releases () {
   return versions
 }
 
-export async function versionSheet ({ currentVersion, changelogs }, hour) {
+export async function versionSheet ({ currentVersion, changelogs }) {
   const current = currentVersion || Version.pluginVersion
   const records = changelogs || await releases()
-  const { p, t } = page('version-info', 1024, hour)
+  const { p, t } = page('version-info', 1024)
   masthead(p, '版本记录', 'steam-plugin  v' + current)
   let y = 184
   for (const [i, record] of records.entries()) {

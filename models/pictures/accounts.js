@@ -164,8 +164,8 @@ function bindingMethod (p, t, row, x, cy) {
   p.text(row.qr ? '扫码绑定' : '普通绑定', x + 26, cy, 80, 18, color)
 }
 
-function accountHeader (name, title, owner, summary, hour, symbol) {
-  const { p, t } = page(name, 920, hour)
+function accountHeader (name, title, owner, summary, symbol) {
+  const { p, t } = page(name, 920)
   const end = masthead(p, title)
   p.icon(symbol, 34, 108, 24, dark)
   const w = Math.min(204, Array.from(owner).length * 22 + 4)
@@ -194,8 +194,8 @@ function bindingRow (p, t, row, y, keys, current) {
   }
 }
 
-export function bindingsSheet ({ owner, group, rows, keys }, hour) {
-  const { p, t } = accountHeader('bindings', '绑定账号', owner, '已绑定 ' + rows.length + ' 个 Steam 账号', hour, 'user')
+export function bindingsSheet ({ owner, group, rows, keys }) {
+  const { p, t } = accountHeader('bindings', '绑定账号', owner, '已绑定 ' + rows.length + ' 个 Steam 账号', 'user')
   // 当前账号置顶，卡片仍显示绑定时的序号，方便切换与解绑。
   const current = rows.find(row => row.isBind)
   const others = rows.filter(row => row !== current)
