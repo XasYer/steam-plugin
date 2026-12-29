@@ -2,7 +2,7 @@ import { App, Config, Render } from '#components'
 import { api } from '#models'
 import { accountOwner } from '../models/playerNames.js'
 import { displayLimit } from '../models/layout/grid.js'
-import { discoveryGames } from '../models/store.js'
+import { discoveryGames, withStoreCountry } from '../models/store.js'
 import { discoverySheet } from '../models/pictures/games.js'
 import { categories, featuredStore } from '../models/discounts.js'
 
@@ -32,11 +32,7 @@ const rule = {
       tips: true,
       accessToken: true
     },
-    fnc: async (e, { accessToken, steamId }) => {
-      const country = await api.IUserAccountService.GetUserCountry(accessToken, steamId)
-      if (!country) {
-        return '获取地区代码失败...'
-      }
+    fnc: withStoreCountry(async (e, { accessToken, steamId, country }) => {
       const { appids = [], skipped = 0 } = await api.IStoreService.GetDiscoveryQueue(accessToken, country)
       if (!appids.length) return `当前探索队列为空，已跳过 ${skipped} 款游戏`
       const visible = appids.slice(0, displayLimit(Config.other.hiddenLength))
@@ -46,7 +42,7 @@ const rule = {
       ])
       const sheet = discoverySheet({ games, total: appids.length, skipped, country, owner })
       return Render.render('common/sheet', { sheet })
-    }
+    })
   },
   queueSkip: {
     reg: App.getReg('探索队列跳过\\s*(\\d*)'),
@@ -64,15 +60,11 @@ const rule = {
     cfg: {
       accessToken: true
     },
-    fnc: async (e, { accessToken, steamId }) => {
-      const country = await api.IUserAccountService.GetUserCountry(accessToken, steamId)
-      if (!country) {
-        return '获取地区代码失败...'
-      }
-      const appids = (await api.IStoreService.GetDiscoveryQueue(accessToken, country)).appids
-      await Promise.all(appids.map(async appid => await api.IStoreService.SkipDiscoveryQueueItem(accessToken, appid)))
+    fnc: withStoreCountry(async (e, { accessToken, country }) => {
+      const { appids } = await api.IStoreService.GetDiscoveryQueue(accessToken, country)
+      await Promise.all(appids.map(appid => api.IStoreService.SkipDiscoveryQueueItem(accessToken, appid)))
       return '已跳过所有游戏~'
-    }
+    })
   }
 }
 

@@ -51,6 +51,27 @@ export async function GetFriendOwnershipForGifting (accessToken, appids) {
   }).then(res => res.response?.ownership_info || [])
 }
 
+// 主商品和内含商品共用字段，内含商品只展开一层。
+const itemData = {
+  include_assets: true,
+  include_release: true,
+  include_platforms: true,
+  include_all_purchase_options: false,
+  include_screenshots: false,
+  include_trailers: false,
+  include_ratings: false,
+  include_tag_count: 0,
+  include_reviews: false,
+  include_basic_info: true,
+  include_supported_languages: false,
+  include_full_description: false,
+  include_included_items: false,
+  included_item_data_request: null,
+  include_assets_without_overrides: false,
+  apply_user_filters: false,
+  include_links: false
+}
+
 /**
  * 验证购物车
  * @param {string} accessToken
@@ -67,41 +88,9 @@ export async function ValidateCart (accessToken, country = 'CN') {
       steam_realm: 1
     },
     data_request: {
-      include_assets: true,
-      include_release: true,
-      include_platforms: true,
-      include_all_purchase_options: false,
-      include_screenshots: false,
-      include_trailers: false,
-      include_ratings: false,
-      include_tag_count: 0,
-      include_reviews: false,
-      include_basic_info: true,
-      include_supported_languages: false,
-      include_full_description: false,
+      ...itemData,
       include_included_items: true,
-      included_item_data_request: {
-        include_assets: true,
-        include_release: true,
-        include_platforms: true,
-        include_all_purchase_options: false,
-        include_screenshots: false,
-        include_trailers: false,
-        include_ratings: false,
-        include_tag_count: 0,
-        include_reviews: false,
-        include_basic_info: true,
-        include_supported_languages: false,
-        include_full_description: false,
-        include_included_items: false,
-        included_item_data_request: null,
-        include_assets_without_overrides: false,
-        apply_user_filters: false,
-        include_links: false
-      },
-      include_assets_without_overrides: false,
-      apply_user_filters: false,
-      include_links: false
+      included_item_data_request: itemData
     },
     gift_info: null,
     gidreplayoftransid: '0',
