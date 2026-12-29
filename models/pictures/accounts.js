@@ -1,30 +1,15 @@
-import { Version } from '#components'
+import { panelPage } from './panels.js'
 import { types } from '../subscriptions.js'
-import { Sheet, mix } from './sheet.js'
-
-const day = {
-  bg: '#eff5fb', top: '#def7ff', ink: '#142d49', sub: '#385a76', muted: '#5f748c', line: '#dce7f0',
-  panel: '#ffffff', tint: '#f3f8fd', quiet: '#7d93aa', off: '#ecf1f7', keys: ['#087458', '#1b64b6', '#a35e03', '#b63c6e']
-}
-const night = {
-  bg: '#0e182b', top: '#1d3556', ink: '#f4f8ff', sub: '#c3d5f1', muted: '#bbcee7', line: '#314762',
-  panel: '#192b45', tint: '#1d3453', quiet: '#7890ae', off: '#253a55', keys: ['#73edc1', '#8ac9ff', '#ffd38a', '#ffabc8']
-}
+import { mix } from './sheet.js'
 
 function accountPage (name, title, owner, summary, hour, symbol) {
-  const dark = hour < 6 || hour >= 18
-  const t = dark ? night : day
-  const p = new Sheet(name, 920, t.bg)
-  p.rect(0, 0, 920, 320, { from: t.top, to: t.bg, vertical: true })
-  p.image(Version.pluginPath + '/resources/group/' + (dark ? 'night' : 'day') + '.png', 200, 0, 720, 185, 0, { pixel: true, alignY: 0 })
-  p.icon('steam', 36, 39, 50, t.ink, t.top)
-  p.text(title, 103, 64, 415, 44, t.ink, true)
+  const { p, t } = panelPage(name, title, 920, hour)
   p.icon(symbol, 38, 119, 24, t.sub)
   const end = 73 + Math.min(156, Array.from(owner).length * 22 + 2)
   p.text(owner, 73, 131, end - 73, 22, t.ink, true)
   p.rect(end + 14, 128, 6, 6, t.sub, 3)
   p.text(summary, end + 36, 131, 440 - end, 22, t.sub, false, 'left', 17)
-  return { p, t, dark }
+  return { p, t }
 }
 
 function finish (p, t, y, note) {

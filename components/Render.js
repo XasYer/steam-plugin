@@ -1,5 +1,6 @@
 import { pushLayout } from '../models/pushLayout.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
+import { helpSheet } from '../models/pictures/help.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
@@ -68,6 +69,10 @@ const Render = {
 
 async function renderTemplate (path, params, options, signal, deadline) {
   let draw = options.draw
+  if (path === 'help/index' && !params.tplFile && !draw) {
+    params = { sheet: helpSheet(params.helpGroup) }
+    path = 'common/sheet'
+  }
   const layoutPath = join(Version.pluginPath, 'resources', 'common', 'layout')
   const data = {
     tplFile: `${Version.pluginPath}/resources/${path}.html`,

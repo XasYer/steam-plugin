@@ -1,4 +1,3 @@
-import _ from 'lodash'
 import { help as helpUtil, db } from '#models'
 import { App, Render, Version } from '#components'
 
@@ -16,41 +15,15 @@ const rule = {
       // 帮助页只展示当前绑定账号有登录记录的功能，不主动刷新令牌。
       const steamId = await db.user.getBind(e.user_id)
       const hasToken = steamId && await db.token.hasLogin(e.user_id, steamId)
-      _.forEach(helpUtil.helpList, (group) => {
-        if (group.enabled && !group.enabled()) return
+      for (const group of helpUtil.helpList) {
+        if (group.enabled && !group.enabled()) continue
+        if (group.auth === 'master' && !e.isMaster) continue
+        if (group.auth === 'accessToken' && !hasToken) continue
         const list = group.list.filter(item => helpUtil.available(item) && App.hasPermission(e, item.permission))
-        if (!list.length) return
-        group = { ...group, list }
-        switch (group.auth) {
-          case 'master':
-            if (!e.isMaster) {
-              return true
-            }
-            break
-          case 'accessToken':
-            if (!hasToken) {
-              return true
-            }
-        }
-
-        _.forEach(group.list, (help) => {
-          const icon = _.random(1, 350)
-          const x = (icon - 1) % 10
-          const y = (icon - x - 1) / 10
-          help.css = `background-position:-${x * 50}px -${y * 50}px`
-        })
-
-        helpGroup.push(group)
-      })
-      const themeData = await helpUtil.helpTheme.getThemeData({
-        colCount: hasToken ? 4 : 3,
-        colWidth: 275
-      })
-      return await Render.render('help/index', {
-        helpGroup,
-        ...themeData,
-        scale: 1.4
-      })
+          .map(({ title, desc }) => ({ title, desc }))
+        if (list.length) helpGroup.push({ group: group.group, icon: group.icon, note: group.note, list })
+      }
+      return Render.render('help/index', { helpGroup })
     }
   }
   // version: {
