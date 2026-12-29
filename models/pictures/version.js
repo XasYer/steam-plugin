@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Version } from '#components'
-import { panelPage, panelHeading, panelFooter } from './panels.js'
+import { page, masthead, chapter, footer } from './manual.js'
 import { mix, wrapLines } from './sheet.js'
 
 const names = { 'Bug Fixes': '修复', 'Performance Improvements': '优化', Features: '新增' }
@@ -30,31 +30,36 @@ async function releases () {
 export async function versionSheet ({ currentVersion, changelogs }, hour) {
   const current = currentVersion || Version.pluginVersion
   const records = changelogs || await releases()
-  const { p, t } = panelPage('version-info', '版本记录', 1024, hour)
-  p.text('steam-plugin  v' + current, 36, 129, 478, 24, t.sub, true)
-  let y = 183
-  for (const record of records) {
+  const { p, t } = page('version-info', 1024, hour)
+  masthead(p, '版本记录', 'steam-plugin  v' + current)
+  let y = 184
+  for (const [i, record] of records.entries()) {
     const version = String(record.version).replace(/^v/, '')
     const active = version === String(current).replace(/^v/, '')
-    y = panelHeading(p, t, y, active ? 'star' : 'clock', t.keys[active ? 0 : 1],
-      'v' + version + (active ? '　当前版本' : ''), record.date || '')
-    const logs = record.logs || []
-    for (const entry of logs) {
+    const rows = (record.logs || []).map(entry => {
       const lines = [entry.title || entry, ...(entry.logs || [])].flatMap(s =>
         wrapLines(String(s).replace(/<[^>]*>/g, ''), 810, 21, 6))
-      const h = 35 + Math.max(1, lines.length) * 31
-      const type = entry.type || '更新'
+      return { type: entry.type || '更新', lines, h: 31 + Math.max(1, lines.length) * 31 }
+    })
+    const h = rows.reduce((sum, row) => sum + row.h, 74)
+    chapter(p, t, {
+      x: 32, y, w: 960, h, icon: active ? 'star' : 'clock', number: i + 1,
+      title: 'v' + version + (active ? '　当前版本' : ''), detail: record.date
+    })
+    let top = y + 66
+    for (const { type, lines, h } of rows) {
       const color = t.keys[{ 修复: 2, 优化: 1, 新增: 0 }[type] ?? 3]
-      p.rect(32, y, 960, h, t.panel, 15)
-      p.rect(50, y + 16, 76, 34, mix(t.panel, color, 0.14), 10)
-      p.text(type, 50, y + 33, 76, 17, color, true, 'center')
-      lines.forEach((line, j) => p.text(line, 145, y + 33 + j * 31, 818, 21, t.ink, false, 'left', 16))
-      y += h + 9
+      if (top > y + 66) p.rect(52, top, 920, 1.5, t.line)
+      p.rect(52, top + 14, 76, 34, mix(t.panel, color, 0.15), 9)
+      p.text(type, 52, top + 31, 76, 18, color, true, 'center', 14)
+      lines.forEach((line, j) => p.text(line, 147, top + 31 + j * 31, 821, 21, t.ink, false, 'left', 16))
+      top += h
     }
+    y += h + 20
   }
   if (!records.length) {
     p.text('暂无更新记录', 36, y + 43, 480, 24, t.sub)
     y += 86
   }
-  return panelFooter(p, t, y, '共 ' + records.length + ' 个版本')
+  return footer(p, t, y + 24, '更新日志　·　共 ' + records.length + ' 个版本')
 }
