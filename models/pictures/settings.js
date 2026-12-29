@@ -1,4 +1,4 @@
-import { panelPage, panelHeading, panelFooter } from './panels.js'
+import { page, masthead, chapter, footer } from './manual.js'
 import { mix, wrapLines } from './sheet.js'
 
 const icons = { steam: 'link', other: 'monitor', gif: 'play', push: 'pulse', setAll: 'check' }
@@ -23,35 +23,46 @@ function status (item, value, file) {
 export function settingsSheet ({ schema, groups, selected }, hour) {
   const entries = Object.entries(schema).filter(([, g]) => Object.keys(g.cfg).length)
   const n = entries.reduce((n, [, g]) => n + Object.keys(g.cfg).length, 0)
-  const { p, t } = panelPage('settings', 'Steam 设置', 1280, hour)
-  p.text(n + ' 项配置　·　仅机器人主人可用', 37, 130, 540, 22, t.sub, true)
-  let y = 178
-  for (const [file, group] of entries) {
+  const { p, t } = page('settings', 1280, hour)
+  masthead(p, 'Steam 设置', n + ' 项配置　·　仅机器人主人可用')
+  let y = 184
+  for (const [index, [file, group]] of entries.entries()) {
     const list = Object.entries(group.cfg)
-    const color = t.keys[group.dlc ? 3 : 1]
-    y = panelHeading(p, t, y, icons[file] || 'box', color, group.title, list.length + ' 项')
+    const rows = []
+    // 两列共享行高，长说明只增高当前一行，奇数末项利用整行宽度。
     for (let i = 0; i < list.length; i += 2) {
-      const row = list.slice(i, i + 2)
-      const w = row.length === 1 ? 1216 : 600
-      const desc = row.map(([, item]) => item.showDesc === false ? [] : wrapLines(item.desc || '', w - 44, 17, 4))
-      const h = 100 + 24 * Math.max(...desc.map(lines => lines.length))
-      row.forEach(([field, item], j) => {
-        const value = groups[file]?.[field] ?? item.def
-        const label = status(item, value, file)
-        const active = item.key === selected
-        const tone = label === '已开启' ? t.keys[0] : ['已关闭', '未设置', '0 项'].includes(label) ? t.muted : color
-        const x = 32 + j * 616
-        if (active) p.rect(x - 2, y - 2, w + 4, h + 4, color, 18)
-        p.rect(x, y, w, h, t.panel, 16)
-        const badge = Math.min(248, Math.max(96, label.length * 18 + 32))
-        p.text(item.title || item.key, x + 21, y + 33, w - badge - 59, 22, t.ink, true, 'left', 16)
-        p.rect(x + w - badge - 19, y + 15, badge, 36, mix(t.panel, tone, 0.13), 10)
-        p.text(label, x + w - badge - 11, y + 33, badge - 16, 18, tone, true, 'center', 13)
-        p.text(command(item, group.dlc), x + 21, y + 72, w - 42, 18, color, true, 'left', 14)
-        desc[j].forEach((line, k) => p.text(line, x + 21, y + 103 + k * 24, w - 42, 17, t.sub, false, 'left', 14))
-      })
-      y += h + 14
+      const items = list.slice(i, i + 2)
+      const w = 1212 / items.length
+      const desc = items.map(([, item]) => item.showDesc === false ? [] : wrapLines(item.desc || '', w - 48, 17, 4))
+      rows.push({ items, w, desc, h: 85 + 24 * Math.max(...desc.map(lines => lines.length)) })
     }
+    const h = rows.reduce((h, row) => h + row.h, 70)
+    chapter(p, t, {
+      x: 32, y, w: 1216, h, number: index + 1, title: group.title,
+      icon: icons[file] || 'box', detail: list.length + ' 项'
+    })
+    let top = y + 64
+    for (const { items, w, desc, h } of rows) {
+      if (top > y + 64) p.rect(52, top, 1176, 1.5, t.line)
+      items.forEach(([field, item], j) => {
+        const label = status(item, groups[file]?.[field] ?? item.def, file)
+        const tone = label === '已开启' ? t.keys[0] : ['已关闭', '未设置', '0 项'].includes(label) ? t.sub : t.keys[1]
+        const x = 34 + j * w
+        if (j) p.rect(x, top + 12, 1.5, h - 24, t.line)
+        if (item.key === selected) {
+          p.rect(x + 7, top + 5, w - 14, h - 10, t.tint, 10)
+          p.rect(x + 7, top + 12, 5, h - 24, t.keys[2], 3)
+        }
+        const badge = Math.min(248, Math.max(96, label.length * 18 + 32))
+        p.text(item.title || item.key, x + 22, top + 30, w - badge - 58, 22, t.ink, true, 'left', 16)
+        p.rect(x + w - badge - 20, top + 13, badge, 34, mix(t.panel, tone, 0.14), 9)
+        p.text(label, x + w - badge - 12, top + 30, badge - 16, 18, tone, true, 'center', 13)
+        p.text(command(item, group.dlc), x + 22, top + 61, w - 44, 18, t.keys[group.dlc ? 4 : 1], true, 'left', 14)
+        desc[j].forEach((line, k) => p.text(line, x + 22, top + 88 + k * 24, w - 44, 17, t.sub, false, 'left', 14))
+      })
+      top += h
+    }
+    y += h + 20
   }
-  return panelFooter(p, t, y, 'API Key、代理地址和敏感项仅显示配置状态')
+  return footer(p, t, y + 24, 'API Key、代理地址和敏感项仅显示配置状态')
 }

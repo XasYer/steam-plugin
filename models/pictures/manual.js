@@ -28,10 +28,22 @@ export function page (name, width, hour) {
 // 保持耳机猫原始比例。返回插画左侧能容纳文字的右边界。
 export function banner (p, height) {
   const w = Math.round(height * 640 / 194)
-  p.rect(0, 0, p.width - w, height, { from: '#ffdb76', to: '#ffd064' })
+  p.rect(0, 0, p.width - w + 2, height, { from: '#ffdb76', to: '#ffd064' })
   p.image(cat, p.width - w, 0, w, height)
   p.rect(0, height, p.width, 3, dark)
   return p.width - Math.ceil(w * 0.72)
+}
+
+// 图标和标题为第一行，第二行放摘要。较窄的卡片也给猫咪留出固定比例的空间。
+export function masthead (p, title, detail, height = 160) {
+  const end = banner(p, height)
+  const size = Math.min(50, Math.round(height * 0.32))
+  const y = Math.round(height * 0.375)
+  p.icon('steam', 32, y - size / 2, size, dark, '#ffda72')
+  const left = 47 + size
+  p.text(title, left, y, end - left, size - 4, dark, true, 'left', 27)
+  p.text(detail, 34, Math.round(height * 0.75), end - 34, height < 140 ? 20 : 22, dark, true, 'left', 16)
+  return end
 }
 
 export function frame (p, t, x, y, w, h, color = t.panel, r = 15) {
