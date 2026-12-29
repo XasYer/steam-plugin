@@ -1,8 +1,9 @@
 import moment from 'moment'
-import { mix, wrapLines } from './sheet.js'
-import { gamePage, gameFooter, section, mint, white, muted } from './games.js'
+import { wrapLines } from './sheet.js'
+import { gamePage, gameFooter, section, cover, mint, ink, muted } from './covers.js'
+import { paper, frame, tabs } from './manual.js'
 
-const red = '#ffa699'
+const red = paper.keys[3]
 const number = new Intl.NumberFormat('en-US')
 
 // 只渲染纯文本，不加载评论中的链接、图片或远端 HTML。剧透内容保留遮挡。
@@ -15,13 +16,13 @@ function body (value) {
 }
 
 function overview (p, data) {
-  const { name, image, fallback, summary = {} } = data
+  const { name, summary = {} } = data
   const total = Number(summary.total_reviews) || 0
   const ratio = total ? Math.min(1, Math.max(0, (summary.total_positive || 0) / total)) : 0
-  p.image(image, 32, 150, 896, 248, 22, { cover: 'right', art: 538, fallback })
-  p.text(name, 62, 198, 372, 33, white, true, 'left', 19)
+  cover(p, data, 32, 150, 896, 248, 538)
+  p.text(name, 62, 198, 372, 33, ink, true, 'left', 19)
   if (total) {
-    p.text((ratio * 100).toFixed(1) + '%', 61, 266, 195, 46, ratio >= 0.7 ? mint : white, true)
+    p.text((ratio * 100).toFixed(1) + '%', 61, 266, 195, 46, ratio >= 0.7 ? mint : ink, true)
     p.text('好评率', 258, 274, 130, 20, muted)
     p.rect(63, 309, 335, 10, red, 5, true)
     p.rect(63, 309, 335 * ratio, 10, mint, 5, true)
@@ -46,15 +47,15 @@ export function reviewSheet (data) {
     const color = up ? mint : red
     const lines = wrapLines(body(review.review), 840, 22, 8)
     const h = 155 + lines.length * 34
-    p.rect(32, y, 896, h, '#1b3046', 19)
+    frame(p, paper, 32, y, 896, h)
     if (face) p.image(face, 58, y + 22, 54, 54, 27)
     const x = face ? 127 : 58
-    p.text(user?.personaname || 'Steam 玩家', x, y + 33, 494, 23, white, true)
+    p.text(user?.personaname || 'Steam 玩家', x, y + 33, 494, 23, ink, true)
     p.text([time, review.refunded && '已退款', review.received_for_free && '免费获得'].filter(Boolean).join('　·　'), x, y + 66, 560, 17, muted)
-    p.rect(744, y + 24, 158, 46, mix('#1b3046', color, 0.14), 13)
+    p.rect(744, y + 24, 158, 46, up ? tabs[0] : tabs[3], 13)
     p.icon(up ? 'like' : 'dislike', 769, y + 35, 23, color)
     p.text(up ? '推荐' : '不推荐', 802, y + 47, 85, 21, color, true)
-    lines.forEach((line, i) => p.text(line, 59, y + 114 + i * 34, 842, 22, white, false, 'left', 18))
+    lines.forEach((line, i) => p.text(line, 59, y + 114 + i * 34, 842, 22, ink, false, 'left', 18))
     y += h
     const date = review.timestamp_created
     p.text(date && moment.unix(date).format('YYYY.MM.DD') || '', 59, y - 32, 184, 17, muted)
