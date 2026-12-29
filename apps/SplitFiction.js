@@ -1,7 +1,9 @@
-import { App, Render, Version } from '#components'
-import { api, utils } from '#models'
+import { App, Config, Render, Version } from '#components'
+import { api } from '#models'
+import { libraryOwner } from '../models/playerNames.js'
+import { displayLimit } from '../models/gridColumns.js'
+import { saveSheet } from '../models/pictures/save.js'
 import { achievementIcon, gameSchema, unlockedNames } from '../models/achievement.js'
-import { join } from 'path'
 import axios from 'axios'
 
 const appInfo = {
@@ -21,106 +23,54 @@ const rule = {
       const bodyReg = /<tbody>([\s\S]*)<\/tbody>/
       const body = (bodyReg.exec(html)?.[1] || '').split('</tr>').find(i => i.includes('SplitFiction/SaveData.Split'))
       if (!body) return 'Steam云存档中没有找到双影奇境的存档数据哦,先上传到Steam云存档吧'
-      const urlReg = /<a\s*href="(.*)">/
-      const url = urlReg.exec(body)[1]
-      const data = (await axios.get(url)).data
-      const nickname = await utils.bot.getUserName(e.self_id, uid, e.group_id) || uid
-      const profileCounter = [
-        `总跳跃次数: ${data['ProfileCounter.TotalJumps']}`
-      ]
-      if (data['ProfileCounter.TrickPointsZoe']) {
-        profileCounter.push(`战争坡道分数(佐伊): ${data['ProfileCounter.TrickPointsZoe']}`)
-      }
-      if (data['ProfileCounter.TrickPointsMio']) {
-        profileCounter.push(`战争坡道分数(米欧): ${data['ProfileCounter.TrickPointsMio']}`)
-      }
-      const imgPath = join(Version.pluginPath, 'resources', 'SplitFiction')
-      // 最后一次保存位置
-      const lastSaveChapterMap = map[data.LastSaveChapter]
-      // 最远到达位置
-      const furthestUnlockedChapter = map[data.FurthestUnlockedChapter]
-      // 支线收集
-      let completeBranch = 0
-      const branchLine = branchMapKeys.map(key => {
-        const flag = data[`SideContent.Complete.${key}`]
-        const i = map[key]
-        if (flag) completeBranch++
-        return {
-          name: i.name,
-          detail: `解锁位置: ${i.chapter}-${i.scene}`,
-          desc: flag ? '已收集' : '未收集',
-          descBgColor: flag ? '#beee11' : '#999999',
-          image: join(imgPath, i.name + '.png')
-        }
-      })
-      // 获取一下成就
-      const complateAchievement = []
-      const unComplateAchievement = []
-      const userAchievement = await api.ISteamUserStats.GetUserStatsForGame(2001120, steamId).catch(() => {})
-      if (Array.isArray(userAchievement?.achievements)) {
+      const url = /<a\b[^>]*\bhref="([^"]+)"/i.exec(body)?.[1]
+      if (!url) return '未找到存档下载地址'
+      const { data } = await axios.get(url.replaceAll('&amp;', '&'))
+      if (!data || typeof data !== 'object') return '无法读取双影奇境存档'
+      const [owner, stats] = await Promise.all([
+        libraryOwner(e, { uid, steamId }),
+        api.ISteamUserStats.GetUserStatsForGame(2001120, steamId).catch(() => null)
+      ])
+      if (!Config.other.steamAvatar) owner.avatar = ''
+      const positions = [chapter(data.LastSaveChapter), chapter(data.FurthestUnlockedChapter)]
+      const branches = branchMapKeys.map(key => ({
+        ...chapter(key), done: !!data['SideContent.Complete.' + key]
+      }))
+      const achievements = []
+      if (Array.isArray(stats?.achievements)) {
         const schema = await gameSchema(2001120)
-        const unlocked = unlockedNames(userAchievement.achievements)
-        const gameAchievement = schema?.availableGameStats?.achievements || []
-        for (const i of gameAchievement) {
-          const done = unlocked.has(i.name)
-          const info = {
-            name: i.displayName,
-            desc: i.hidden ? '已隐藏' : i.description,
-            image: achievementIcon(i, !done),
-            isAvatar: true
-          }
-          if (done) {
-            complateAchievement.push(info)
-          } else {
-            unComplateAchievement.push(info)
-          }
+        const unlocked = unlockedNames(stats.achievements)
+        for (const item of schema?.availableGameStats?.achievements || []) {
+          const done = unlocked.has(item.name)
+          achievements.push({
+            name: item.displayName || item.name, desc: item.hidden && !done ? '隐藏成就' : item.description,
+            image: achievementIcon(item, !done), done
+          })
         }
       }
-      const screenshotOptions = [
-        {
-          title: `${nickname}的双影奇境存档数据`,
-          desc: profileCounter,
-          games: [
-            {
-              name: lastSaveChapterMap.name,
-              detail: `${lastSaveChapterMap.chapter}-${lastSaveChapterMap.scene}`,
-              desc: '最后一次保存',
-              image: join(imgPath, lastSaveChapterMap.name + '.png')
-            },
-            {
-              name: furthestUnlockedChapter.name,
-              detail: `${furthestUnlockedChapter.chapter}-${furthestUnlockedChapter.scene}`,
-              desc: '历史最高章节',
-              image: join(imgPath, furthestUnlockedChapter.name + '.png')
-            }
-          ]
-        },
-        {
-          title: `支线收集 ${completeBranch}/12`,
-          games: branchLine
-        }
-      ]
-      if (complateAchievement.length || unComplateAchievement.length) {
-        const achievementLength = complateAchievement.length + unComplateAchievement.length
-        screenshotOptions.push(
-          {
-            title: `已完成成就 ${complateAchievement.length}/${achievementLength}`,
-            games: complateAchievement
-          },
-          {
-            title: `未完成成就 ${unComplateAchievement.length}/${achievementLength}`,
-            games: unComplateAchievement
-          }
-        )
-      }
-      return await Render.render('inventory/index', {
-        data: screenshotOptions
+      const sheet = saveSheet({
+        owner, positions, branches, achievements, limit: displayLimit(Config.other.hiddenLength),
+        counters: [
+          ['总跳跃次数', data['ProfileCounter.TotalJumps']],
+          ['战争坡道 · 佐伊', data['ProfileCounter.TrickPointsZoe']],
+          ['战争坡道 · 米欧', data['ProfileCounter.TrickPointsMio']]
+        ].filter(([, value]) => value != null)
       })
+      return Render.render('common/sheet', { sheet })
     }
   }
 }
 
 export const app = new App(appInfo, rule).create()
+
+function chapter (key) {
+  const item = map[key]
+  if (!item?.name) return { name: '未知章节', detail: '暂无记录' }
+  return {
+    name: item.name, detail: item.chapter + '-' + item.scene,
+    image: Version.pluginPath + '/resources/SplitFiction/' + item.name + '.png'
+  }
+}
 
 const map = {
   // 第一章 雷德出版社
