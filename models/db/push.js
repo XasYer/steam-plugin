@@ -1,4 +1,4 @@
-import { Config } from '#components'
+import { findPushes } from './pushQuery.js'
 import { sequelize, DataTypes, Op } from './base.js'
 import { table as familyInventoryPush } from './familyInventoryPush.js'
 
@@ -63,6 +63,8 @@ export const table = sequelize.define('push', {
 
 await table.sync()
 
+const defaultColumns = { play: true, state: true, inventory: false, wishlist: false }
+
 /**
  * 添加一个推送群
  * @param {string} userId
@@ -114,14 +116,7 @@ export async function set (userId, steamId, botId, groupId, columns = {}, transa
  */
 export async function getAllByUserIdAndGroupId (userId, groupId) {
   if (!groupId) return []
-  userId = String(userId)
-  groupId = String(groupId)
-  return await table.findAll({
-    where: {
-      userId,
-      groupId
-    }
-  }).then(result => result.map(item => item?.dataValues))
+  return findPushes(table, { scope: { userId: String(userId), groupId: String(groupId) } })
 }
 
 /**
@@ -163,44 +158,12 @@ export async function clearLeftUsers (groupId, memberIds) {
 
 /**
  * 获取所有推送群组
- * @param {{play: boolean, state: boolean, inventory: boolean, wishlist: boolean}} where 查询条件
+ * @param {{play: boolean, state: boolean, inventory: boolean, wishlist: boolean}} columns 查询条件
  * @param {boolean} [filter=true] 是否使用黑白名单查找 默认开启
  * @returns {Promise<PushColumns[]>}
  */
-export async function getAll (columns = {
-  play: true,
-  state: true,
-  inventory: false,
-  wishlist: false
-}, filter = true) {
-  const where = {
-  }
-  if (Object.keys(columns).length) {
-    where[Op.or] = columns
-  }
-  if (filter) {
-    if (Config.push.whiteGroupList.length) {
-      where.groupId = {
-        [Op.in]: Config.push.whiteGroupList.map(String)
-      }
-    } else if (Config.push.blackGroupList.length) {
-      where.groupId = {
-        [Op.notIn]: Config.push.blackGroupList.map(String)
-      }
-    }
-    if (Config.push.whiteBotList.length) {
-      where.botId = {
-        [Op.in]: Config.push.whiteBotList.map(String)
-      }
-    } else if (Config.push.blackBotList.length) {
-      where.botId = {
-        [Op.notIn]: Config.push.blackBotList.map(String)
-      }
-    }
-  }
-  return await table.findAll({
-    where
-  }).then(result => result?.map(item => item?.dataValues))
+export function getAll (columns = defaultColumns, filter = true) {
+  return findPushes(table, { columns, filter })
 }
 
 /**
@@ -226,45 +189,17 @@ export async function setNA (userId, steamId) {
  * @param {{play: boolean, state: boolean, inventory: boolean, wishlist: boolean}} columns 查询条件
  * @returns {Promise<PushColumns[]>}
  */
-export async function getAllByGroupId (groupId, columns = {
-  play: true,
-  state: true,
-  inventory: false,
-  wishlist: false
-}) {
-  groupId = String(groupId)
-  const where = {
-    groupId
-  }
-  if (Object.keys(columns).length) {
-    where[Op.or] = columns
-  }
-  return await table.findAll({
-    where
-  }).then(result => result?.map(item => item?.dataValues))
+export function getAllByGroupId (groupId, columns = defaultColumns) {
+  return findPushes(table, { scope: { groupId: String(groupId) }, columns })
 }
 
 /**
  * 根据userId列表获取对应的所有数据
  * @param {string[]} userList
  * @param {{play: boolean, state: boolean, inventory: boolean, wishlist: boolean}} columns 查询条件
- * @returns
+ * @returns {Promise<PushColumns[]>}
  */
-export async function getAllByUserIds (userList, columns = {
-  play: true,
-  state: true,
-  inventory: false,
-  wishlist: false
-}) {
-  const where = {
-    userId: {
-      [Op.in]: userList.map(String)
-    }
-  }
-  if (Object.keys(columns).length) {
-    where[Op.or] = columns
-  }
-  return await table.findAll({
-    where
-  }).then(result => result?.map(item => item?.dataValues))
+export function getAllByUserIds (userList, columns = defaultColumns) {
+  const scope = { userId: { [Op.in]: userList.map(String) } }
+  return findPushes(table, { scope, columns })
 }

@@ -1,5 +1,5 @@
-import { Config } from '#components'
-import { sequelize, DataTypes, Op } from './base.js'
+import { findPushes } from './pushQuery.js'
+import { sequelize, DataTypes } from './base.js'
 
 /**
  * @typedef {Object} familyInventoryPushColumns
@@ -111,29 +111,6 @@ export function getAllByGroupId (groupId) {
  * @param {boolean} [filter=true] 是否使用黑白名单查找 默认开启
  * @returns {Promise<familyInventoryPushColumns[]>}
  */
-export async function getAll (filter = true) {
-  const where = {}
-  if (filter) {
-    if (Config.push.whiteGroupList.length) {
-      where.groupId = {
-        [Op.in]: Config.push.whiteGroupList.map(String)
-      }
-    } else if (Config.push.blackGroupList.length) {
-      where.groupId = {
-        [Op.notIn]: Config.push.blackGroupList.map(String)
-      }
-    }
-    if (Config.push.whiteBotList.length) {
-      where.botId = {
-        [Op.in]: Config.push.whiteBotList.map(String)
-      }
-    } else if (Config.push.blackBotList.length) {
-      where.botId = {
-        [Op.notIn]: Config.push.blackBotList.map(String)
-      }
-    }
-  }
-  return await table.findAll({
-    where
-  }).then(result => result?.map(item => item?.dataValues))
+export function getAll (filter = true) {
+  return findPushes(table, { filter })
 }
