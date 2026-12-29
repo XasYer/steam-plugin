@@ -19,7 +19,7 @@ h1 svg { width: 36px; height: 36px; }
 [data-fit] { display: block; min-width: 0; overflow: hidden; }
 article { position: absolute; left: 30px; right: 30px; border-radius: 16px; overflow: hidden; background: var(--bg); }
 .art { position: absolute; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #254159; }
-.art svg { position: absolute; height: 56%; color: #89abc5; }
+.art svg { position: absolute; width: 56%; height: 56%; color: #89abc5; }
 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .row { background: linear-gradient(105deg,#142b3200,#142b32a8),linear-gradient(#ffffff10,#ffffff10),var(--bg); }
 .row .art { left: 12px; top: 50%; transform: translateY(-50%); width: 198px; height: 92px; }

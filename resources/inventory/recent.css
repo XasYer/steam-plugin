@@ -14,7 +14,7 @@ h1 svg { width: 48px; height: 48px; }
 .face { border-radius: 50%; height: 68px; width: 68px; box-shadow: 0 0 0 2px #ffffff75; }
 .face.loaded { background: transparent; }
 .face.loaded svg { display: none; }
-.face svg, .art svg { height: 56%; position: absolute; color: #89abc5; }
+.face svg, .art svg { position: absolute; width: 56%; height: 56%; color: #89abc5; }
 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .face img { inset: -1px; width: 70px; height: 70px; }
 .summary { position: absolute; top: 97px; left: 34px; font-size: 23px; color: #b3c9ca; max-width: 640px; }

@@ -13,9 +13,9 @@ h1 svg { width: 40px; height: 40px; }
 .names span { margin-top: 4px; color: #adc0c6; font-size: 15px; }
 .face, .art { display: grid; place-items: center; position: relative; overflow: hidden; background: #254159; }
 .face { width: 50px; height: 50px; border-radius: 50%; box-shadow: 0 0 0 2px #52897c; }
-.face svg, .art svg { position: absolute; height: 56%; color: #89abc5; }
+.face svg, .art svg { position: absolute; width: 56%; height: 56%; color: #89abc5; }
 .face.watch { background: #204b49; box-shadow: none; }
-.face.watch svg { height: 26px; stroke: #82efd1; stroke-width: 2; stroke-linecap: round; fill: none; }
+.face.watch svg { width: 26px; height: 26px; stroke: #82efd1; stroke-width: 2; stroke-linecap: round; fill: none; }
 .face.loaded svg { display: none; }
 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .face img { inset: -1px; width: 52px; height: 52px; }
