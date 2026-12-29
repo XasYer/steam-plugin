@@ -2,21 +2,20 @@ import moment from 'moment'
 import _ from 'lodash'
 import { gridColumns, gridRows } from './gridColumns.js'
 import { wrap } from './storeLayout.js'
+import { paper, tabs } from './pictures/manual.js'
 
 const width = 1040
 const pad = 34
 const inner = width - pad * 2
 const gap = 14
-const white = '#f8fbff'
-const mint = '#9eebd9'
-const green = '#bcf48c'
-const dim = '#c3d2df'
+const { ink, sub: dim } = paper
+const mint = paper.keys[0]
 const themes = {
-  overview: ['STORE HIGHLIGHTS', '#a4dcff', '#203c58', '#101f32'],
-  sale: ['STORE SPECIALS', mint, '#183c47', '#102334'],
-  hot: ['TOP SELLERS', '#ffb785', '#422c30', '#1b1c29'],
-  fresh: ['NEW RELEASES', '#c5b2ff', '#332c55', '#17192c'],
-  soon: ['COMING SOON', '#9df1ce', '#17433f', '#0f232e']
+  overview: ['STORE HIGHLIGHTS', 1, 'cart'],
+  sale: ['STORE SPECIALS', 0, 'tag'],
+  hot: ['TOP SELLERS', 3, 'playing'],
+  fresh: ['NEW RELEASES', 2, 'star'],
+  soon: ['COMING SOON', 5, 'clock']
 }
 const date = time => moment(time).utcOffset(480)
 const stamp = time => date(time).format('MM.DD HH:mm')
@@ -32,7 +31,7 @@ function countdown (delta) {
 }
 
 // 文本和价格使用卡片内的相对坐标，两端共用换行、对齐与留白。
-function label (card, value, x, y, w, size, color = white, options = {}) {
+function label (card, value, x, y, w, size, color = ink, options = {}) {
   if (!value || w <= 0) return
   if (options.icon) {
     card.icons.push({ name: options.icon, x, y, size, color })
@@ -43,14 +42,14 @@ function label (card, value, x, y, w, size, color = white, options = {}) {
 }
 
 function lines (card, parts, x, y, width, size, step, bold = true) {
-  parts.forEach((s, i) => label(card, s, x, y + step * i, width, size, bold ? white : dim, { bold }))
+  parts.forEach((s, i) => label(card, s, x, y + step * i, width, size, bold ? ink : dim, { bold }))
 }
 
 function chips (card, game, x, y, room) {
   for (const value of game.tags.slice(0, 4)) {
     const w = Math.min(room, value.length * 15 + 21)
     if (w < 47) break
-    label(card, value, x, y, w, 15, white, { fill: '#ffffff1c', align: 'center' })
+    label(card, value, x, y, w, 15, ink, { fill: '#fffdf6d9', align: 'center' })
     x += w + 7
     room -= w + 7
   }
@@ -62,8 +61,8 @@ function cost (card, price, left, end, y, size, original = false) {
   const space = Math.ceil(size * 0.38)
   if (discount) {
     const start = original ? left : Math.max(left, end - sale - space - Math.ceil(current.length * size * 0.63))
-    label(card, discount, start, y, sale, Math.round(size * 0.73), '#152e1a', {
-      fill: green, align: 'center', bold: true
+    label(card, discount, start, y, sale, Math.round(size * 0.73), mint, {
+      fill: tabs[0], align: 'center', bold: true
     })
     left = start + sale + space
   }
@@ -72,7 +71,7 @@ function cost (card, price, left, end, y, size, original = false) {
     label(card, price.original, left, y, old, Math.round(size * 0.67), dim, { strike: true })
     left += old + space
   }
-  label(card, current, left, y, end - left, size, white, { align: 'right', bold: true })
+  label(card, current, left, y, end - left, size, ink, { align: 'right', bold: true })
 }
 
 function panel (game, role, x, y, w, h, featured = false) {
@@ -85,7 +84,7 @@ function panel (game, role, x, y, w, h, featured = false) {
 }
 
 function ring (card, rate, x, y, size) {
-  card.ring = { x, y, size, rate, color: rate >= 80 ? mint : '#ffcd88' }
+  card.ring = { x, y, size, rate, color: rate >= 80 ? mint : paper.keys[2] }
 }
 
 function hero (game, role, y, intro) {
@@ -93,11 +92,11 @@ function hero (game, role, y, intro) {
   const soon = role === 'soon'
   const card = panel(game, role, pad, y, inner, hot ? 366 : soon ? 300 : 326, true)
   const { w, h } = card
-  card.art.x = hot ? 298 : soon ? 0 : 103
-  if (hot) card.art.w -= card.art.x
+  card.art.w = Math.round(w * 0.57)
+  card.art.x = w - card.art.w
   const text = wrap(game.name, 10, 2)
   const font = text.length === 1 ? 49 : 34
-  label(card, intro, 35, 44, 440, 17, hot || soon ? themes[role][1] : green, {
+  label(card, intro, 35, 44, 440, 17, hot || soon ? paper.keys[themes[role][1]] : mint, {
     bold: true, icon: soon ? 'clock' : hot ? 'playing' : 'tag'
   })
   lines(card, text, 35, text.length === 1 ? 108 : 88, 415, font, 41)
@@ -106,7 +105,7 @@ function hero (game, role, y, intro) {
     lines(card, wrap(game.description, 22, 3), 35, 207, 376, 17, 25, false)
     if (game.review) {
       ring(card, game.review.rate, 36, h - 83, 55)
-      label(card, game.review.label, 105, h - 68, 230, 18, white, { bold: true })
+      label(card, game.review.label, 105, h - 68, 230, 18, ink, { bold: true })
       label(card, game.review.count, 105, h - 42, 230, 15, dim)
     }
     card.priceBox = true
@@ -114,11 +113,11 @@ function hero (game, role, y, intro) {
   } else if (soon) {
     label(card, game.releaseText + '   ·   ' + appid(game), 35, 174, 380, 18)
     chips(card, game, 35, 230, 350)
-    if (game.preorder) label(card, game.preorder, 35, 269, 350, 16, green)
+    if (game.preorder) label(card, game.preorder, 35, 269, 350, 16, mint)
   } else {
     const r = game.review
     label(card, r ? r.label + ' · ' + r.rate + '% 好评' : game.kind, 35, 169, 320, 17, mint, { icon: r && 'like' })
-    label(card, game.price.saving, 35, h - 37, 330, 19, green, { bold: true })
+    label(card, game.price.saving, 35, h - 37, 330, 19, mint, { bold: true })
     cost(card, game.price, 35, 389, 239, 37, true)
   }
   return card
@@ -126,9 +125,9 @@ function hero (game, role, y, intro) {
 
 function spread (game, x, y, w) {
   const card = panel(game, 'spread', x, y, w, 346, true)
-  card.art.h = 290
+  card.art.h = 181
   const release = game.today ? '今日 ' + game.releaseText + ' 上架' : game.releaseText
-  label(card, release, 21, 37, 168, 16, white, { fill: '#101526d9', align: 'center', bold: true })
+  label(card, release, 21, 37, 168, 16, ink, { fill: tabs[2], align: 'center', bold: true })
   const title = wrap(game.name, 15, 2)
   lines(card, title, 21, 239 - (title.length - 1) * 35, w - 42, 31, 35)
   label(card, appid(game), 21, 270, 300, 14, dim)
@@ -173,7 +172,7 @@ function overviewTail (layout, row, kind, y, sameEnd) {
     const title = wrap(game.name, (end - left) / font, 2)
     const top = (single ? 44 : 35) - (title.length - 1) * 12
     lines(card, title, left, top, end - left, font, font + 4)
-    if (extra && game.end) label(card, stamp(game.end) + ' 结束', left, h - 61, end - left, 14, green)
+    if (extra && game.end) label(card, stamp(game.end) + ' 结束', left, h - 61, end - left, 14, mint)
     overviewDetails(card, game, kind, left, end, h - (single ? 37 : 32))
     layout.cards.push(card)
   })
@@ -211,7 +210,7 @@ function wall (layout, games, kind, y, sameEnd) {
       const bottom = h - (separate ? 30 : 25)
       const end = w - inset
       lines(card, names[i], inset, start, room, font, step)
-      if (extra && game.end) label(card, stamp(game.end) + ' 结束', inset, start + titleHeight, room, 14, green)
+      if (extra && game.end) label(card, stamp(game.end) + ' 结束', inset, start + titleHeight, room, 14, mint)
       if (overview) {
         overviewDetails(card, game, kind, inset, end, bottom, stacked)
         layout.cards.push(card)
@@ -291,23 +290,24 @@ function timeline (layout, games, y, now) {
 
 // 总览直接展示各分区的全部可见卡片，独立查询才从列表中取出主图。
 export function discountsLayout ({ kind, title, sections, country, now }, renderScale) {
-  const [subtitle, accent, surface, background] = themes[kind]
+  const [subtitle, key] = themes[kind]
   const overview = kind === 'overview'
   const region = country === 'CN' ? '国区' : country
   const total = sections.reduce((n, s) => n + s.count, 0)
   const shown = sections.reduce((n, s) => n + s.games.length, 0)
   const layout = {
-    width, title: 'Steam ' + title, subtitle, kind, accent, surface, background,
+    width, title: 'Steam ' + title, subtitle, kind, accent: paper.keys[key], surface: tabs[key], background: paper.bg,
     summary: region + ' · ' + (overview ? sections.length + ' 个分区 · ' + shown + ' 项' : count(sections[0])),
     detail: date(now).format('MM 月 DD 日 HH:mm 更新'),
     footer: region + '  ·  ' + date(now).format('YYYY.MM.DD HH:mm') + ' 更新  ·  北京时间',
     headings: [], slots: [], cards: []
   }
   if (overview && shown < total) layout.detail = `展示 ${shown} / ${total} 项`
-  let y = 114
+  let y = 151
   function heading (label, detail, theme) {
-    layout.headings.push({ label, detail, accent: themes[theme][1], y: y + 25 })
-    y += 57
+    const [, key, icon] = themes[theme]
+    layout.headings.push({ label, detail, accent: tabs[key], icon, y: y + 25 })
+    y += 68
   }
   for (const section of sections) {
     const { kind: type } = section
@@ -358,7 +358,7 @@ export function discountsLayout ({ kind, title, sections, country, now }, render
     heading(...caption[type], type)
     y = kind === 'soon' ? timeline(layout, games, y, now) : wall(layout, games, type, y, sameEnd)
   }
-  layout.height = y + 68
+  layout.height = y - gap + 85
   layout.scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1), 15500 / layout.height,
     Math.sqrt(16000000 / (width * layout.height)))
   return layout

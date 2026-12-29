@@ -12,7 +12,7 @@ function drawRect (ctx, { x, y, w, h, color, r }) {
   box(ctx, x, y, w, h, gradient, r)
 }
 
-function drawLabel (ctx, { label, x, y, w, size, color, bold, align, min }) {
+function drawLabel (ctx, { label, x, y, w, size, color, bold, align, min, strike }) {
   const font = bold ? 'Bold' : 'MiSans'
   if (min < size) {
     ctx.font = size + 'px ' + font
@@ -20,7 +20,21 @@ function drawLabel (ctx, { label, x, y, w, size, color, bold, align, min }) {
   }
   ctx.textAlign = align
   const left = x + (align === 'right' ? w : align === 'center' ? w / 2 : 0)
-  text(ctx, label, left, y, size, color, w, font)
+  const used = text(ctx, label, left, y, size, color, w, font)
+  if (strike) box(ctx, left - (align === 'right' ? used : align === 'center' ? used / 2 : 0), y, used, 1.2, color)
+}
+
+function drawRing (ctx, { x, y, size, rate, color, track, stroke }) {
+  ctx.save()
+  ctx.lineWidth = stroke
+  for (const [value, paint] of [[100, track], [rate, color]]) {
+    if (!value) continue
+    ctx.strokeStyle = paint
+    ctx.beginPath()
+    ctx.arc(x + size / 2, y + size / 2, (size - stroke) / 2, -Math.PI / 2, (value / 50 - 0.5) * Math.PI)
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 // 横幅从右向左融入底色，普通封面从上往下。色板和浏览器共用推送的取色算法。
@@ -109,6 +123,7 @@ export async function render (layout, signal) {
     const { kind, name, x, y, size, color } = item
     if (kind === 'text') drawLabel(ctx, item)
     else if (kind === 'rect') drawRect(ctx, item)
+    else if (kind === 'ring') drawRing(ctx, item)
     else if (kind === 'steam') steamMark(ctx, x, y, color, item.base, size)
     else icon(ctx, name, x, y, size, color)
   }

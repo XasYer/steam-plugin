@@ -16,6 +16,7 @@ import { discountsLayout } from '../models/discountsLayout.js'
 import { achievementLayout } from '../models/achievementLayout.js'
 import { recentSheet } from '../models/pictures/recent.js'
 import { wishlistSheet } from '../models/pictures/wishlist.js'
+import { discountsSheet } from '../models/pictures/discounts.js'
 import { galleryData, gallerySheet } from '../models/pictures/gallery.js'
 import { displayLimit } from '../models/gridColumns.js'
 import { join } from 'path'
@@ -36,6 +37,7 @@ const manuals = new Map([
   ['inventory/recent', recentSheet],
   ['store/index', storeSheet],
   ['inventory/wishlist', wishlistSheet],
+  ['discounts/index', discountsSheet],
   ['inventory/gallery', gallerySheet]
 ])
 
@@ -138,7 +140,6 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     draw = images => canvas.achievement.render(data.layout, images)
   } else if (path === 'discounts/index') {
     data.layout = discountsLayout(params, Config.other.renderScale)
-    draw = images => canvas.discounts.render(data.layout, images)
   } else if (path === 'charts/index') {
     data.layout = chartsLayout(params, Config.other.renderScale, Config.other.countryCode)
     draw = images => canvas.charts.render(data.layout, images)

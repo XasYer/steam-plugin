@@ -31,7 +31,12 @@
     {{/each}}
     {{each layout.items p}}
       {{if p.kind === 'text'}}
-      <span data-fit="{{p.min}}" style="left:{{p.x}}px;top:{{p.y}}px;width:{{p.w}}px;font-size:{{p.size}}px;color:{{p.color}};text-align:{{p.align}};font-weight:{{p.bold ? 700 : 400}}">{{p.label}}</span>
+      <span data-fit="{{p.min}}" style="left:{{p.x}}px;top:{{p.y}}px;width:{{p.w}}px;font-size:{{p.size}}px;color:{{p.color}};text-align:{{p.align}};font-weight:{{p.bold ? 700 : 400}}{{if p.strike}};text-decoration:line-through{{/if}}">{{p.label}}</span>
+      {{else if p.kind === 'ring'}}
+      <svg style="left:{{p.x}}px;top:{{p.y}}px;width:{{p.size}}px;height:{{p.size}}px;transform:rotate(-90deg)" fill="none" stroke-width="{{p.stroke}}">
+        <circle cx="50%" cy="50%" r="{{(p.size - p.stroke) / 2}}" stroke="{{p.track}}"/>
+        <circle cx="50%" cy="50%" r="{{(p.size - p.stroke) / 2}}" stroke="{{p.color}}" pathLength="100" stroke-dasharray="{{p.rate}} 100"/>
+      </svg>
       {{else if p.kind === 'rect'}}
       <i style="left:{{p.x}}px;top:{{p.y}}px;width:{{p.w}}px;height:{{p.h}}px;background:{{if p.color.from}}linear-gradient({{p.color.vertical ? 180 : 90}}deg,{{p.color.from}},{{p.color.to}}){{else}}{{p.color}}{{/if}};border-radius:{{p.r}}px"></i>
       {{else}}

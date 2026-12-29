@@ -21,11 +21,16 @@ export class Sheet {
     this.images.push({ source, x, y, w, h, r, ...options })
   }
 
+  ring (x, y, size, rate, color, track, stroke = 4) {
+    const progress = Math.max(0, Math.min(100, Number(rate) || 0))
+    this.items.push({ kind: 'ring', x, y, size, rate: progress, color, track, stroke })
+  }
+
   // 文本按中心线定位，缩小到最小字号后省略，账号和金额可单独指定最小字号。
-  text (value, x, y, w, size, color, bold = false, align = 'left', min = size) {
+  text (value, x, y, w, size, color, bold = false, align = 'left', min = size, strike = false) {
     if (value == null || value === '' || w <= 0) return
     const label = String(value).replace(/\s+/g, ' ').trim()
-    this.items.push({ kind: 'text', label, x, y, w, size, color, bold, align, min })
+    this.items.push({ kind: 'text', label, x, y, w, size, color, bold, align, min, strike })
   }
 
   icon (name, x, y, size, color, base = '#1a344a') {
