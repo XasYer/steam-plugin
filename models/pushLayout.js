@@ -1,13 +1,9 @@
 import { gridRows } from './gridColumns.js'
 
-// 头像圆点和状态标签共用前景色，群友动态使用适合深色背景的配色。
+// 上下线卡片、群友动态的头像圆点和状态标签共用前景色。
 const statusColors = {
   online: { color: '#007851', bg: '#cef8e4' },
   offline: { color: '#50627a', bg: '#e1e9f3' }
-}
-const groupStatusColors = {
-  online: { color: '#77f1b7', bg: '#144c40' },
-  offline: { color: '#cedaeb', bg: '#34455d' }
 }
 
 const scenes = ['meadow', 'forest', 'snow', 'beach']
@@ -29,7 +25,7 @@ function presenceLayout (row) {
 export function pushLayout (card, renderScale) {
   // 新增游戏较多时扩宽画布，给家庭来源和入库时间留出完整的一行。
   const width = 830 + Math.max(0, (card.columns || 0) - 3) * 260
-  const layout = { width, status: card.kind === 'group' ? groupStatusColors : statusColors }
+  const layout = { width, status: statusColors }
   switch (card.kind) {
     case 'hero':
     case 'compact':
@@ -37,7 +33,9 @@ export function pushLayout (card, renderScale) {
       layout.height = layout.presence ? 336 : 391
       break
     case 'group':
-      layout.height = 96 + card.rows.length * 148 + Math.ceil(card.states.length / 2) * 98
+      layout.gameStep = 176
+      layout.stateStep = 136
+      layout.height = 102 + card.rows.length * layout.gameStep + Math.ceil(card.states.length / 2) * layout.stateStep + 62
       break
     case 'sale':
       layout.height = card.games.length * 214

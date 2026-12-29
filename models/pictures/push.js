@@ -81,7 +81,69 @@ function activity (row, layout) {
   return footer(p, paper, height - 41, '游玩动态　·　' + label)
 }
 
+// 同时开始同一款游戏的玩家共用封面，每个头像都与自己的两个昵称对齐。
+function groupGame (p, row, y, layout) {
+  const h = layout.gameStep - 18
+  frame(p, paper, 32, y, p.width - 64, h)
+  p.image(row.image, 478, y + 10, 310, h - 20, 10)
+  const n = row.users.length
+  const step = 414 / n
+  const size = n === 3 ? 40 : 50
+  for (const [i, user] of row.users.entries()) {
+    const left = 52 + step * i
+    const tone = user.online ? layout.status.online : layout.status.offline
+    player(p, user, tone, left, y + 42 - size / 2, size)
+    const inset = size + (n === 3 ? 11 : 15)
+    const w = step - inset - (n === 1 && row.status ? 114 : 10)
+    nickname(p, { ...user, showSteam: true }, left + inset, y + 42, w, n === 1 ? 23 : n === 2 ? 20 : 17)
+    if (n === 1) status(p, row, tone, 361, y + 42, 98)
+  }
+  p.rect(52, y + 81, 406, 1, paper.line)
+  const cy = y + (row.type === 'start' ? 118 : 105)
+  action(p, row, 52, cy, 19)
+  const x = 97 + row.action.length * 19
+  p.text(row.title, x, cy, 462 - x, 26, paper.ink, true, 'left', 16)
+  if (row.type !== 'start') {
+    const detail = row.previous ? '上一款　' + row.previous : row.detail
+    p.text(detail, 52, y + 135, 410, 18, paper.sub, false, 'left', 14)
+  }
+}
+
+function groupState (p, row, x, y, w, layout) {
+  const h = layout.stateStep - 18
+  const tone = row.online ? layout.status.online : layout.status.offline
+  const user = row.users[0]
+  frame(p, paper, x, y, w, h)
+  portrait(p, { ...user, tone }, x + 18, y + 31, 56)
+  const wide = w > 400
+  const cy = y + (wide || !row.elapsed ? 59 : 42)
+  nickname(p, { ...user, showSteam: true }, x + 90, cy, wide ? 246 : w - 215, 22)
+  status(p, row, tone, x + w - 115, cy, 98)
+  if (row.elapsed) {
+    p.text(row.detail, x + (wide ? 343 : 90), y + (wide ? 59 : 89),
+      wide ? 289 : w - 103, wide ? 20 : 18, paper.sub, true, wide ? 'right' : 'left', 14)
+  }
+}
+
+function groupActivity (card, layout) {
+  const p = notice('group', '群友动态', card.count + '　·　' + card.time, layout.width)
+  let y = 102
+  for (const row of card.rows) {
+    groupGame(p, row, y, layout)
+    y += layout.gameStep
+  }
+  const half = (layout.width - 82) / 2
+  for (const [i, row] of card.states.entries()) {
+    const alone = i % 2 === 0 && i === card.states.length - 1
+    groupState(p, row, 32 + (i % 2) * (half + 18), y + Math.floor(i / 2) * layout.stateStep,
+      alone ? layout.width - 64 : half, layout)
+  }
+  const note = !card.rows.length ? '上下线' : card.states.length ? '游玩与上下线' : '游玩'
+  return footer(p, paper, layout.height - 41, '群友动态　·　' + note + '通知')
+}
+
 export function pushSheet ({ card, layout }) {
   if (layout.presence) return presence(card.row, layout)
   if (card.row) return activity(card.row, layout)
+  if (card.kind === 'group') return groupActivity(card, layout)
 }

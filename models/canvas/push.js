@@ -2,106 +2,12 @@ import { pushSheet } from '../pictures/push.js'
 import { renderManual } from './sheet.js'
 import { Config } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
-import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
+import { avatar, box, icon, photo, text } from './drawing.js'
 
 function gradient (ctx, width, ...stops) {
   const fill = ctx.createLinearGradient(0, 0, width, 0)
   for (const [position, color] of stops) fill.addColorStop(position, color)
   return fill
-}
-
-function statusBadge (ctx, label, x, centerY, tone, large = false) {
-  const size = large ? 23 : 20
-  const height = large ? 38 : 34
-  const padding = large ? 14 : 12
-  ctx.font = `${size}px Bold`
-  const width = ctx.measureText(label).width + padding * 2
-  box(ctx, x, centerY - height / 2, width, height, tone.bg, 12)
-  ctx.lineWidth = 1
-  ctx.strokeStyle = tone.color + '40'
-  ctx.stroke()
-  text(ctx, label, x + padding, centerY + size * 0.36, size, tone.color, width, 'Bold')
-}
-
-function changeTitle (ctx, row, x, y, width, ink, muted) {
-  const prev = text(ctx, row.previous, x, y, 27, muted, (width - 48) / 2, 'Bold')
-  text(ctx, '→', x + prev + 10, y, 27, muted, 32, 'Bold')
-  text(ctx, row.title, x + prev + 48, y, 29, ink, width - prev - 48, 'Bold')
-}
-
-function drawGroup (ctx, card, layout, slots) {
-  const white = '#f3f7ff'
-  const green = '#98f3c1'
-  const dim = '#b6c9dd'
-  const line = '#ffffff20'
-  box(ctx, 0, 0, 830, layout.height, gradient(ctx, 830, [0, '#14263a'], [0.55, '#101d30'], [1, '#1c243b']))
-  const glow = ctx.createLinearGradient(0, 0, 0, 252)
-  glow.addColorStop(0, '#2483b344')
-  glow.addColorStop(1, '#2483b300')
-  box(ctx, 0, 0, 830, 252, glow)
-  steamMark(ctx, 34, 26, '#daecff', '#184467', 43)
-  text(ctx, '群友动态', 93, 62, 32, white, 144, 'Bold')
-  text(ctx, card.count, 249, 60, 22, dim)
-  icon(ctx, 'clock', 704, 35, 24, dim)
-  text(ctx, card.time, 732, 56, 23, dim, 78, 'Bold')
-  let y = 96
-  for (const row of card.rows) {
-    box(ctx, 34, y - 1, 762, 1, line)
-    slots.push({ source: row.image, x: 558, y: y + 18, w: 238, h: 111, r: 13 })
-    if (row.users.length > 1) {
-      // 同玩时按玩家分列，长昵称只截断自己的列，保留头像与两个名字的对应关系。
-      const width = 500 / row.users.length
-      row.users.forEach((user, i) => {
-        const left = 38 + width * i
-        slots.push({ source: user.avatar, x: left, y: y + 21, size: 48, online: user.online })
-        text(ctx, user.name, left + 62, y + (user.steamName ? 40 : 54), 22, white, width - 74, 'Bold')
-        if (user.steamName) text(ctx, user.steamName, left + 62, y + 66, 17, dim, width - 74)
-      })
-      bars(ctx, 38, y + 107, green)
-      text(ctx, row.action, 74, y + 115, 22, green)
-      text(ctx, row.title, 155, y + 118, 32, white, 385, 'Bold')
-      y += 148
-      continue
-    }
-    const { avatar, online, steamName } = row.users[0]
-    slots.push({ source: avatar, x: 38, y: y + 39, size: 70, online })
-    const x = 134
-    const labelY = y + (steamName ? 44 : 62)
-    const gameY = y + (steamName ? 121 : 111)
-    const color = row.type === 'start' ? green : row.type === 'switch' ? '#a0d3ff' : dim
-    let end = x + text(ctx, row.names, x, labelY, 25, white, 405 - x, 'Bold') + 16
-    if (row.type === 'start') {
-      bars(ctx, end, labelY - 10, green)
-      end += 36
-    }
-    text(ctx, row.action, end, labelY - 1, 22, color)
-    if (steamName) text(ctx, 'Steam · ' + steamName, x, y + 75, 19, dim, 390)
-    if (row.type === 'switch') {
-      changeTitle(ctx, row, x, gameY, 540 - x, white, dim)
-    } else {
-      const space = row.elapsed ? 174 : 0
-      const tx = x + text(ctx, row.title, x, gameY, 32, white, 540 - space - x, 'Bold')
-      if (row.elapsed) {
-        icon(ctx, 'clock', tx + 16, gameY - 20, 21, dim)
-        text(ctx, row.elapsed, tx + 45, gameY - 2, 20, dim, 128)
-      }
-    }
-    y += 148
-  }
-  card.states.forEach((row, i) => {
-    const x = i % 2 ? 445 : 38
-    const top = y + Math.floor(i / 2) * 98
-    if (i % 2) box(ctx, 408, top + 29, 1, 40, line)
-    else box(ctx, 34, top - 1, 762, 1, line)
-    slots.push({ source: row.users[0].avatar, x, y: top + 25, size: 48, online: row.online })
-    const { steamName } = row.users[0]
-    const labelY = top + (row.elapsed ? 45 : 58) - (steamName ? 12 : 0)
-    const right = x + 65 + text(ctx, row.names, x + 65, labelY, 24, white, 169, 'Bold')
-    const tone = row.online ? layout.status.online : layout.status.offline
-    statusBadge(ctx, row.status, right + 16, labelY - 9, tone)
-    if (steamName) text(ctx, 'Steam · ' + steamName, x + 65, labelY + 27, 17, dim, 272)
-    if (row.elapsed) text(ctx, row.detail, x + 65, top + (steamName ? 83 : 78), 18, dim, 272)
-  })
 }
 
 function drawSale (ctx, image, { game, y }) {
@@ -183,17 +89,11 @@ export async function render (card, layout, signal = AbortSignal.timeout(12000))
     await drawImages(ctx, offers, drawSale, signal)
   } else {
     const slots = []
-    if (card.kind === 'group') drawGroup(ctx, card, layout, slots)
-    else drawCollection(ctx, card, layout, slots)
+    drawCollection(ctx, card, layout, slots)
     await drawImages(ctx, slots, (ctx, image, slot) => {
-      const { size, x, y, edge, online } = slot
-      if (!size) return photo(ctx, image, slot)
-      avatar(ctx, image, x, y, size, edge || '#1c3247')
-      if (online != null) {
-        const { color } = online ? layout.status.online : layout.status.offline
-        const offset = Math.round(size * 0.85)
-        statusDot(ctx, x + offset, y + offset, color, '#1c3247')
-      }
+      const { size, x, y, edge } = slot
+      if (size) avatar(ctx, image, x, y, size, edge)
+      else photo(ctx, image, slot)
     }, signal)
   }
   return toImage(canvas)
