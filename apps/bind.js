@@ -1,6 +1,7 @@
 import { utils, db, bind } from '#models'
 import { App, Config } from '#components'
 import { logger } from '#lib'
+import { groupName } from '../models/groupMembers.js'
 
 const appInfo = {
   id: 'bind',
@@ -11,7 +12,7 @@ const rule = {
   getBindImg: {
     // 这个指令必须# 不然可能会误触发
     reg: /^#steam$/i,
-    fnc: async e => await bind.getBindSteamIdsImg(e.self_id, utils.bot.getAtUid(e.at, e.user_id), e.group_id)
+    fnc: async e => await bind.getBindSteamIdsImg(e.self_id, utils.bot.getAtUid(e.at, e.user_id), e.group_id, undefined, groupName(e))
   },
   bind: {
     reg: App.getReg('(?:[切更]换)?(?:绑定|bind)\\s*(\\d+)?'),
@@ -21,7 +22,7 @@ const rule = {
       const textId = rule.bind.reg.exec(e.msg)[1]
       const userBindAll = await db.user.getAllByUserId(uid)
       if (!textId) {
-        return await bind.getBindSteamIdsImg(e.self_id, uid, e.group_id, userBindAll)
+        return await bind.getBindSteamIdsImg(e.self_id, uid, e.group_id, userBindAll, groupName(e))
       }
       const index = Number(textId) <= userBindAll.length ? Number(textId) - 1 : -1
       const steamId = index >= 0 ? userBindAll[index].steamId : utils.steam.getSteamId(textId)
@@ -47,7 +48,7 @@ const rule = {
           })
         }
       }
-      return await bind.getBindSteamIdsImg(e.self_id, uid, e.group_id)
+      return await bind.getBindSteamIdsImg(e.self_id, uid, e.group_id, undefined, groupName(e))
     }
   },
   unbind: {

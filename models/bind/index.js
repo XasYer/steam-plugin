@@ -1,84 +1,44 @@
 import { db, utils, api } from '#models'
 import { Config, Render } from '#components'
+import { mergeSubscriptions, types } from '../subscriptions.js'
+import { bindingsSheet } from '../pictures/accounts.js'
 
-/**
- * 获得已绑定的steamId的图片
- * @param {string} bid
- * @param {string} uid
- * @param {string} gid
- * @param {import('models/db').UserColumns[]?} userBindSteamIdList
- * @returns {Promise<Object>}
- */
-export async function getBindSteamIdsImg (bid, uid, gid, userBindSteamIdList = []) {
-  if (!userBindSteamIdList?.length) {
-    userBindSteamIdList = await db.user.getAllByUserId(uid)
-  }
-  if (!userBindSteamIdList.length) {
-    return Config.tips.noSteamIdTips
-  }
-  const accessTokenList = await db.token.getAllByUserId(uid)
-  const groupPermission = (() => {
-    if (!Config.push.enable) {
-      return false
+function visibleTypes (bid, gid) {
+  const { enable, whiteBotList, blackBotList, stateChange, userInventoryChange, userWishlistChange } = Config.push
+  if (!gid || !enable || !utils.bot.checkGroup(gid).success) return []
+  if (whiteBotList.length && !whiteBotList.some(i => i == bid)) return []
+  if (blackBotList.some(i => i == bid)) return []
+  const enabled = { play: enable, state: stateChange, inventory: userInventoryChange, wishlist: userWishlistChange }
+  return types.filter(({ key }) => enabled[key])
+}
+
+// 仅提取绑定方式，令牌和数据库记录不传入图片模板。
+export async function getBindSteamIdsImg (bid, uid, gid, list, group = '本群') {
+  if (!list) list = await db.user.getAllByUserId(uid)
+  if (!list.length) return Config.tips.noSteamIdTips
+  const keys = visibleTypes(bid, gid)
+  const [tokens, pushes, accounts, name, avatar] = await Promise.all([
+    db.token.getAllByUserId(uid),
+    keys.length ? db.push.getAllByUserIdAndGroupId(uid, gid) : [],
+    api.IPlayerService.GetPlayerLinkDetails(list.map(row => row.steamId)).catch(() => []),
+    utils.bot.getUserName(bid, uid, gid),
+    utils.bot.getUserAvatar(bid, uid, gid)
+  ])
+  const qr = new Set(tokens.map(row => String(row.steamId)))
+  const subs = mergeSubscriptions(pushes)
+  const profiles = new Map(accounts.map(row => [String(row?.public_data?.steamid), row?.public_data]))
+  const rows = list.map(({ steamId, isBind }, index) => {
+    const profile = profiles.get(String(steamId))
+    const digest = Config.other.steamAvatar && profile?.sha_digest_avatar
+    const hash = digest && Buffer.from(digest, 'base64').toString('hex')
+    return {
+      ...subs.get(String(steamId)), steamId, isBind, index: index + 1,
+      code: /^\d{17}$/.test(steamId) ? utils.steam.getFriendCode(steamId) : '—',
+      name: profile?.persona_name?.trim() || name || String(uid),
+      qr: qr.has(String(steamId)),
+      avatar: hash ? `https://avatars.steamstatic.com/${hash}_full.jpg` : avatar
     }
-    if (Config.push.whiteBotList.length && !Config.push.whiteBotList.some(i => i == bid)) {
-      return false
-    }
-    if (Config.push.blackBotList.length && Config.push.blackBotList.some(i => i == bid)) {
-      return false
-    }
-    if (Config.push.whiteGroupList.length && !Config.push.whiteGroupList.some(i => i == gid)) {
-      return false
-    }
-    if (Config.push.blackGroupList.length && Config.push.blackGroupList.some(i => i == gid)) {
-      return false
-    }
-    return true
-  })()
-  const data = []
-  const enablePushSteamIdList = groupPermission ? await db.push.getAllByUserIdAndGroupId(uid, gid) : []
-  const userInfo = {}
-  try {
-    (await api.IPlayerService.GetPlayerLinkDetails(userBindSteamIdList.map(i => i.steamId)))
-      .forEach(i => {
-        if (!i?.public_data?.steamid) return
-        const avatarhash = i.public_data.sha_digest_avatar
-          ? Buffer.from(i.public_data.sha_digest_avatar, 'base64').toString('hex')
-          : ''
-        userInfo[i.public_data.steamid] = {
-          name: i.public_data.persona_name,
-          avatar: Config.other.steamAvatar && avatarhash ? `https://avatars.steamstatic.com/${avatarhash}_full.jpg` : ''
-        }
-      })
-  } catch { }
-  let index = 1
-  for (const item of userBindSteamIdList) {
-    const accessToken = accessTokenList.find(i => i.steamId == item.steamId)
-    const i = userInfo[item.steamId] || {}
-    const avatar = Config.other.steamAvatar ? i.avatar : await utils.bot.getUserAvatar(bid, uid, gid)
-    const pushInfo = enablePushSteamIdList.find(i => i.steamId == item.steamId)
-    const info = {
-      ...pushInfo,
-      steamId: item.steamId,
-      isBind: item.isBind,
-      name: i.name || await utils.bot.getUserName(bid, uid, gid) || uid,
-      avatar: avatar || await utils.bot.getUserAvatar(bid, uid, gid),
-      index,
-      type: accessToken ? 'ck' : 'reg'
-    }
-    data.push(info)
-    index++
-  }
-  return await Render.render('user/index', {
-    data: [{
-      title: '已绑定的steamid',
-      list: data
-    }],
-    groupPermission,
-    play: Config.push.enable,
-    state: Config.push.stateChange,
-    inventory: Config.push.userInventoryChange,
-    wishlist: Config.push.userWishlistChange,
-    random: Math.floor(Math.random() * 5) + 1
   })
+  const sheet = bindingsSheet({ owner: String(name || uid), group, rows, keys })
+  return Render.render('common/sheet', { sheet })
 }
