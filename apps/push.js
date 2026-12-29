@@ -1,6 +1,10 @@
 import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
-import _ from 'lodash'
+import moment from 'moment'
+import { groupName } from '../models/groupMembers.js'
+import { displayLimit } from '../models/gridColumns.js'
+import { asset } from '../models/store.js'
+import { price } from '../models/storePrice.js'
 import { groupSnapshot } from '../models/group.js'
 import { subscriptionList } from '../models/subscriptions.js'
 import { subscriptionsSheet } from '../models/pictures/accounts.js'
@@ -139,24 +143,27 @@ const rule = {
       if (!list.length) {
         return '本群还没有开启降价推送的游戏哦'
       }
-      const infoList = await api.IStoreBrowseService.GetItems(_.uniq(list.map(i => i.appid)), {
-        include_assets: true
-      })
-      const games = []
-      for (const appid in infoList) {
-        const info = infoList[appid]
-        if (!info) {
-          continue
+      // 跨机器人去重，先限制展示数量，避免为隐藏的订阅请求商店信息。
+      const ids = [...new Set(list.map(i => String(i.appid)))]
+      const visible = ids.slice(0, displayLimit(Config.other.hiddenLength))
+      const info = await api.IStoreBrowseService.GetItems(visible, { include_assets: true, include_release: true })
+      const games = visible.map(appid => {
+        const item = info[appid] || {}
+        const option = item.best_purchase_option
+        const end = option?.active_discounts?.find(d => d.discount_end_date)?.discount_end_date
+        const game = {
+          appid, name: item.name || '未知游戏',
+          image: asset(item, 'header') || utils.steam.getHeaderImgUrlByAppid(appid),
+          free: item.is_free, upcoming: item.is_coming_soon || item.release?.is_coming_soon, option
         }
-        games.push(utils.steam.getPriceItem(appid, info))
-      }
-      return await Render.render('inventory/index', {
-        data: [
-          {
-            title: '降价推送列表',
-            games
-          }
-        ]
+        const { discount } = price(game)
+        const date = discount && end ? moment.unix(end).format('MM.DD HH:mm') + ' 结束' : '已订阅'
+        return { ...game, date, discount: discount || 0 }
+      })
+      return Render.render('inventory/wishlist', {
+        watch: true, username: groupName(e), country: Config.other.countryCode,
+        time: moment().format('YYYY-MM-DD HH:mm'), count: ids.length,
+        games: games.sort((a, b) => b.discount - a.discount)
       })
     }
   },

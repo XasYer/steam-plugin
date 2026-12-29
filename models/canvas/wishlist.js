@@ -15,7 +15,7 @@ function header (ctx, data, layout) {
   background.addColorStop(1, '#182a30')
   box(ctx, 0, 0, width, height, background)
   steamMark(ctx, 24, 30, white, '#172f35', 40)
-  text(ctx, '愿望单', 76, 50, 32, white, 200, 'Bold')
+  text(ctx, layout.title, 76, 50, 32, white, 224, 'Bold')
   ctx.textAlign = 'right'
   text(ctx, data.username, width - 90, 38, 20, white, width / 2, 'Bold')
   text(ctx, layout.subtitle, width - 90, 64, 15, dim, width / 2)
@@ -40,11 +40,11 @@ function header (ctx, data, layout) {
   }
   if (sectionTop) {
     const y = sectionTop + 27
-    icon(ctx, 'heart', 24, y - 9, 18, mint)
-    text(ctx, '其他心愿', 49, y, 18, white, 80, 'Bold')
+    icon(ctx, data.watch ? 'tag' : 'heart', 24, y - 9, 18, mint)
+    text(ctx, layout.section, 49, y, 18, white, 80, 'Bold')
     text(ctx, layout.remaining + ' 款', 129, y, 14, dim)
     icon(ctx, 'sort', width - 133, y - 9, 18, dim)
-    text(ctx, '最近加入优先', width - 108, y, 14, dim)
+    text(ctx, layout.order, width - 108, y, 14, dim)
   }
   text(ctx, layout.note, 24, height - 24, 14, dim, width - 320)
 }
@@ -135,7 +135,10 @@ export async function render (data, layout, signal = AbortSignal.timeout(12000))
   const slots = [{ source: data.avatar }, ...cards.map(card => ({ source: card.image, card }))]
   await drawImages(ctx, slots, (ctx, image, { card }) => {
     if (card) drawCard(ctx, image, card, layout.coverHeight)
-    else avatar(ctx, image, width - 76, 25, 50, '#52897c')
+    else if (data.watch) {
+      box(ctx, width - 76, 25, 50, 50, '#204b49', 25)
+      icon(ctx, 'reduction', width - 64, 37, 26, mint)
+    } else avatar(ctx, image, width - 76, 25, 50, '#52897c')
   }, signal)
   return toImage(canvas)
 }

@@ -18,12 +18,16 @@
   </svg>
   <main id="container" style="height:{{layout.height}}px;--cover:{{layout.coverHeight}}px">
     <header>
-      <h1><svg><use href="#steam"/></svg>愿望单</h1>
+      <h1><svg><use href="#steam"/></svg>{{layout.title}}</h1>
       <div class="names"><b>{{username}}</b><span>{{layout.subtitle}}</span></div>
+      {{if watch}}
+      <div class="face watch"><svg viewBox="0 0 24 24"><path d="M2 5l8 8 4-4 8 9m-7 0h7v-7"/></svg></div>
+      {{else}}
       <div class="face">
         <svg><use href="#steam"/></svg>
         {{if avatar}}<img src="{{avatar}}" alt="">{{/if}}
       </div>
+      {{/if}}
     </header>
     <div class="summary">
       {{layout.subtotal}}<b data-fit>{{layout.amount}}</b>
@@ -34,9 +38,9 @@
     </div>
     {{if layout.sectionTop}}
     <section style="top:{{layout.sectionTop}}px">
-      <svg viewBox="0 0 24 24"><path d="M12 21C7 16.6 2 13 2 7.9A5.3 5.3 0 0 1 12 5.5a5.3 5.3 0 0 1 10 2.4C22 13 17 16.6 12 21Z"/></svg>
-      <b>其他心愿</b>{{layout.remaining}} 款
-      <svg viewBox="0 0 24 24"><path d="M3 5h11M3 11h7M3 17h4M18 5v15m-4-4 4 4 4-4"/></svg>最近加入优先
+      <svg viewBox="0 0 24 24">{{if watch}}<path d="M3 4a1 1 0 0 1 1-1h8l9 9a1.5 1.5 0 0 1 0 2l-7 7a1.5 1.5 0 0 1-2 0l-9-9zM8 8h.1"/>{{else}}<path d="M12 21C7 16.6 2 13 2 7.9A5.3 5.3 0 0 1 12 5.5a5.3 5.3 0 0 1 10 2.4C22 13 17 16.6 12 21Z"/>{{/if}}</svg>
+      <b>{{layout.section}}</b>{{layout.remaining}} 款
+      <svg viewBox="0 0 24 24"><path d="M3 5h11M3 11h7M3 17h4M18 5v15m-4-4 4 4 4-4"/></svg>{{layout.order}}
     </section>
     {{/if}}
     {{each layout.cards card}}

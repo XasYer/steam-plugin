@@ -33,14 +33,14 @@ function title (name, width, hero) {
   return { size, lines }
 }
 
-export function wishlistLayout ({ games, count, country, steamName }, renderScale) {
+export function wishlistLayout ({ games, count, country, steamName, watch }, renderScale) {
   const prices = games.map(price)
   const money = currency(prices, country)
   const priced = prices.filter(p => p.current != null)
   const total = priced.reduce((sum, p) => sum + p.current, 0)
   const saved = priced.reduce((sum, p) => sum + p.saved, 0)
   const sales = priced.filter(p => p.discount > 0).length
-  // 同额时保留更晚加入的一款。主图只出现一次，不计入封面墙的选列数量。
+  // 同额时保留排序靠前的一款。主图只出现一次，不计入封面墙的选列数量。
   const best = prices.reduce((max, p) => p.saved > (max?.saved || 0) ? p : max, null)
   const cards = games.map(({ name, date, appid, image }, i) => {
     const p = prices[i]
@@ -94,11 +94,14 @@ export function wishlistLayout ({ games, count, country, steamName }, renderScal
     if (n) excluded.push(`${n} 款${status}`)
   }
   const note = excluded.length ? excluded.join('，') + (priced.length ? '，未计入小计' : '')
-    : limited ? '仅统计已展示的游戏' : saved ? '原价合计 ' + money(total + saved) : '按加入时间倒序'
+    : limited ? '仅统计已展示的游戏' : saved ? '原价合计 ' + money(total + saved) : watch ? '当前展示的订阅暂无优惠' : '按加入时间倒序'
   const subtotal = priced.length && (excluded.length || limited) ? `${priced.length} 款小计` : '现价合计'
   const amount = priced.length ? money(total) : games.every(game => game.free) ? '免费' : '暂无报价'
   return {
     width, height, scale, cards, columns, coverHeight, sectionTop, remaining: tiles.length,
+    title: watch ? '降价推送列表' : '愿望单',
+    section: watch ? '其他订阅' : '其他心愿',
+    order: watch ? '折扣力度优先' : '最近加入优先',
     subtitle: steamName ? 'Steam · ' + steamName : country === 'CN' ? 'Steam · 国区' : 'Steam · ' + country,
     countLabel: limited ? `共 ${count} 款，展示 ${games.length} 款` : `${count} 款游戏`,
     subtotal, amount,
