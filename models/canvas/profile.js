@@ -1,254 +1,148 @@
+import { fileURLToPath } from 'node:url'
 import QRCode from 'qrcode'
-import { Version } from '#components'
+import palette from '../../resources/push/palette.cjs'
+import { banner, dark, footer, frame, page, paper, tabs } from '../pictures/manual.js'
 import { canvasPKG } from './canvas.js'
-import { icon, steamMark, text } from './drawing.js'
+import { box, photo } from './drawing.js'
+import { paintSheet } from './sheet.js'
 
-// 背景、文字层、头像、头像框在静态图与动图中共用同一套坐标。
-function layout (playing, color) {
+const meadow = fileURLToPath(new URL('../../resources/push/scenes/meadow-online.png', import.meta.url))
+
+// 头像框尺寸为 Steam 头像的约 1.23 倍。静态图与动图共用同一组坐标。
+function layout (playing, bg) {
   return {
     width: 800,
-    height: playing ? 676 : 560,
-    background: { x: 160, y: -8, width: 640, height: 570, color },
-    avatar: { x: 52, y: 106, size: 156 },
-    frame: { x: 34, y: 88, size: 192 }
+    height: playing ? 766 : 630,
+    background: { x: 390, y: 122, width: 376, height: 212, color: bg.slice(1) },
+    avatar: { x: 56, y: 159, size: 138 },
+    frame: { x: 40, y: 143, size: 170 }
   }
 }
 
-function roundRect (ctx, x, y, w, h, radius, fill) {
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, radius)
-  ctx.fillStyle = fill
-  ctx.fill()
+function heading (p, data) {
+  banner(p, 96)
+  p.icon('steam', 32, 26, 44, dark, '#ffda72')
+  p.text('玩家名片', 91, 48, 155, 36, dark, true)
+  const label = data.gameId ? '游戏中' : data.status || '其他'
+  const [icon, color, bg] = {
+    游戏中: ['playing', paper.keys[0], tabs[0]],
+    在线: ['online', paper.keys[1], '#dfedff'],
+    离线: ['offline', '#50627a', '#edf1fb'],
+    离开: ['away', paper.keys[2], paper.bg]
+  }[label] || ['other', paper.keys[4], '#f6ecff']
+  const width = label.length > 2 ? 122 : 103
+  p.rect(263, 27, width, 42, bg, 14)
+  p.icon(icon, 275, 36, 24, color)
+  p.text(label, 304, 48, width - 51, 22, color, true, 'center', 15)
 }
 
-const defaultColor = [30, 55, 89]
-
-// 只采样一次静态预览图，同一张名片的所有帧共用配色。
-function sampleColor (background) {
-  if (!background) return defaultColor
-  const size = 24
-  const ctx = canvasPKG.createCanvas(size, size).getContext('2d')
-  ctx.drawImage(background, 0, 0, size, size)
-  const { data } = ctx.getImageData(0, 0, size, size)
-  const rgb = [0, 0, 0]
-  let total = 0
-  for (let i = 0; i < data.length; i += 4) {
-    // 略微提高彩色区域的权重，避免黑边和白色高光冲淡背景色。
-    const r = data[i]
-    const g = data[i + 1]
-    const b = data[i + 2]
-    const weight = data[i + 3] * (40 + Math.max(r, g, b) - Math.min(r, g, b))
-    for (let c = 0; c < 3; c++) rgb[c] += data[i + c] * weight
-    total += weight
-  }
-  return total ? rgb.map(v => v / total) : defaultColor
-}
-
-function cardTheme (background) {
-  const rgb = sampleColor(background)
-  const brightness = rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114
-  const bright = brightness >= 145
-  const mix = (target, amount) => rgb.map(v => Math.round(v + (target - v) * amount))
-  const dark = mix(0, 1 - 36 / Math.max(46, brightness))
-  const light = mix(255, 0.71)
-  const base = bright ? light : dark
-  const ink = bright ? mix(0, 0.86) : mix(255, 0.98)
-  const foreground = alpha => `rgba(${ink},${alpha})`
-  return {
-    color: Buffer.from(base).toString('hex'),
-    surface: alpha => `rgba(${base},${alpha})`,
-    primary: foreground(1),
-    secondary: foreground(0.82),
-    muted: foreground(0.64),
-    line: foreground(0.26),
-    panel: `rgba(${base.map((v, i) => Math.round(v * 0.91 + ink[i] * 0.09))},0.89)`,
-    accent: `rgb(${bright ? mix(0, 0.68) : mix(255, 0.78)})`,
-    online: bright ? '#006785' : '#73dfff',
-    playing: bright ? '#236321' : '#aff48e',
-    qrInk: `rgb(${dark})`,
-    qrPaper: `rgb(${mix(255, 0.87)})`
-  }
-}
-
-function drawBackdrop (ctx, positions, hasBackground, theme) {
-  const { width, height, background } = positions
-  if (!hasBackground) {
-    const glow = ctx.createRadialGradient(604, 64, 0, 604, 64, 380)
-    glow.addColorStop(0, '#4279af')
-    glow.addColorStop(1, theme.surface(1))
-    ctx.fillStyle = glow
-    ctx.fillRect(0, 0, width, height)
-    ctx.save()
-    ctx.globalAlpha = 0.13
-    ctx.translate(522, -34)
-    ctx.scale(8, 8)
-    steamMark(ctx, 0, 0, theme.primary, theme.surface(1))
-    ctx.restore()
-  }
-
-  // 从边缘向插画过渡，保留右上方原图和动画。
-  const side = ctx.createLinearGradient(background.x, 0, width, 0)
-  side.addColorStop(0, theme.surface(1))
-  side.addColorStop(0.22, theme.surface(0.94))
-  side.addColorStop(0.43, theme.surface(0.75))
-  side.addColorStop(0.68, theme.surface(0))
-  ctx.fillStyle = side
-  ctx.fillRect(0, 0, width, height)
-
-  const fade = ctx.createLinearGradient(0, 180, 0, Math.min(height, background.y + background.height))
-  fade.addColorStop(0, theme.surface(0))
-  fade.addColorStop(0.38, theme.surface(0.3))
-  fade.addColorStop(0.8, theme.surface(0.93))
-  fade.addColorStop(1, theme.surface(1))
-  ctx.fillStyle = fade
-  ctx.fillRect(0, 0, width, height)
-}
-
-function drawIdentity (ctx, data, theme) {
-  steamMark(ctx, 46, 32, theme.primary, theme.surface(1))
-  text(ctx, 'STEAM', 94, 61, 27, theme.primary, 125, 'Bold')
-  ctx.fillStyle = theme.line
-  ctx.fillRect(209, 41, 1, 22)
-  text(ctx, '玩家名片', 227, 59, 19, theme.secondary)
-
-  ctx.save()
-  if (!data.lastTime) ctx.translate(0, 22)
-  if (data.qqName) ctx.translate(0, -19)
-  const x = 244
+function identity (p, data, positions, bg, custom) {
+  frame(p, paper, 32, 120, 736, 216, bg)
+  if (!custom) p.image(meadow, 342, 122, 424, 212, 13, { pixel: true })
+  const { avatar: a } = positions
+  const name = data.name || 'Steam 玩家'
+  p.rect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, paper.ink, 4)
+  p.rect(a.x, a.y, a.size, a.size, paper.panel)
+  p.text(Array.from(name)[0], a.x, 228, a.size, 62, paper.ink, true, 'center')
   const level = Number.isInteger(data.level) ? 'Lv.' + data.level : ''
-  const title = data.name || 'Steam 玩家'
-  const limit = level ? 318 : 408
-  ctx.font = '42px Bold'
-  const titleWidth = Math.min(limit, ctx.measureText(title).width)
-  ctx.font = '21px MiSans'
-  const qqLabel = data.qqName ? 'QQ  ·  ' + data.qqName : ''
-  const end = x + Math.max(titleWidth, Math.min(400, ctx.measureText(qqLabel).width))
-  // 长昵称会延伸到原图上，只在文字下方加强遮罩。
-  if (end > 410) {
-    ctx.save()
-    ctx.translate((end + 410) / 2, 140)
-    ctx.scale((end - 410) / 2 + 110, 96)
-    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    shade.addColorStop(0.48, theme.surface(0.77))
-    shade.addColorStop(1, theme.surface(0))
-    ctx.fillStyle = shade
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
+  const location = level || data.country
+  const x = 220
+  let y = 228 - (data.qqName ? 18 : 0) - (location ? 22 : 0) - (data.lastTime ? 19 : 0)
+  p.text(name, x, y, 252, 36, paper.ink, true, 'left', 20)
+  if (data.qqName) {
+    y += 39
+    p.text('QQ　' + data.qqName, x, y, 252, 21, paper.sub, false, 'left', 15)
   }
-  ctx.shadowBlur = 6
-  ctx.shadowColor = theme.surface(1)
-  const nameWidth = text(ctx, title, x, 156, 42, theme.primary, limit, 'Bold')
-  ctx.shadowBlur = 0
-  if (level) {
-    const left = x + Math.ceil(nameWidth) + 18
-    ctx.font = '17px Bold'
-    const w = Math.ceil(ctx.measureText(level).width) + 24
-    roundRect(ctx, left, 126, w, 32, 9, theme.accent)
-    text(ctx, level, left + 12, 148, 17, theme.surface(1), w - 22, 'Bold')
-  }
-
-  if (qqLabel) {
-    text(ctx, qqLabel, x, 194, 21, theme.secondary, 400)
-    ctx.translate(0, 38)
-  }
-  const status = data.gameId ? '游戏中' : data.status
-  const color = data.gameId ? theme.playing : data.status === '离线' ? theme.secondary : theme.online
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.arc(x + 7, 193, 6, 0, 2 * Math.PI)
-  ctx.fill()
-  const w = text(ctx, status, x + 24, 201, 22, color, 156, 'Bold')
-  if (data.country) {
-    const divider = x + w + 44
-    ctx.fillStyle = theme.line
-    ctx.fillRect(divider, 184, 1, 19)
-    icon(ctx, 'pin', divider + 18, 182, 22, theme.secondary)
-    text(ctx, data.country, divider + 45, 201, 21, theme.primary, 220)
+  if (location) {
+    y += 43
+    if (level) {
+      p.rect(x, y - 16, 85, 32, paper.ink, 8)
+      p.text(level, x, y, 85, 18, paper.panel, true, 'center', 13)
+    }
+    if (data.country) {
+      const pin = x + (level ? 99 : 0)
+      p.icon('pin', pin, y - 11, 22, paper.ink)
+      p.text(data.country, pin + 29, y, 444 - pin, 20, paper.ink, true, 'left', 14)
+    }
   }
   if (data.lastTime) {
-    ctx.shadowBlur = 3
-    icon(ctx, 'clock', x, 226, 20, theme.secondary)
-    text(ctx, '最后在线  ' + data.lastTime.slice(0, 16), x + 30, 243, 18, theme.primary)
+    p.icon('clock', x, y + 30, 20, paper.sub)
+    p.text('最后在线 ' + data.lastTime.slice(0, 16), x + 27, y + 40, 236, 18, paper.sub, false, 'left', 15)
   }
-  ctx.restore()
 }
 
-function drawDetails (ctx, data, y, width, theme) {
-  ctx.save()
-  ctx.translate(48, y)
-  if (!data.gameId) {
-    const line = ctx.createLinearGradient(0, 0, 480, 0)
-    line.addColorStop(0, theme.line)
-    line.addColorStop(1, 'transparent')
-    ctx.fillStyle = line
-    ctx.fillRect(0, 0, 480, 1)
-  }
+function playing (p, data, cover) {
+  const bg = palette(cover, true, canvasPKG.createCanvas, 'paper')?.bg || paper.tint
+  frame(p, paper, 32, 356, 736, 116, bg)
+  p.icon('playing', 270, 379, 25, paper.keys[0])
+  p.text('正在游玩', 306, 392, 400, 20, paper.keys[0], true)
+  p.text(data.gameName || 'AppID ' + data.gameId, 270, 435, 477, 29, paper.ink, true, 'left', 16)
+}
 
-  const offset = data.createTime ? 0 : 24
-  icon(ctx, 'friend', 0, 34 + offset, 24, theme.accent)
-  text(ctx, '好友代码', 36, 55 + offset, 21, theme.accent, 130, 'Bold')
-  const code = String(data.friendCode)
-  ctx.textAlign = 'center'
-  Array.from(code).forEach((digit, i) => text(ctx, digit, 18 + 39 * i, 124 + offset, 56, theme.primary, 39, 'Bold'))
-  ctx.textAlign = 'left'
+function details (p, data, y) {
+  frame(p, paper, 32, y, 736, 190)
+  const offset = data.createTime ? 0 : 20
+  p.icon('friend', 58, y + 26 + offset, 26, paper.keys[1])
+  p.text('好友代码', 96, y + 39 + offset, 260, 23, paper.keys[1], true)
+  for (const [i, digit] of Array.from(String(data.friendCode ?? '—')).entries()) {
+    p.text(digit, 55 + i * 40, y + 95 + offset, 40, 53, paper.ink, true, 'center')
+  }
   if (data.createTime) {
-    icon(ctx, 'calendar', 0, 154, 22, theme.secondary)
-    const age = data.years > 0 ? '   ·   已加入 ' + data.years + ' 年' : ''
-    text(ctx, '注册于  ' + data.createTime.slice(0, 10) + age, 34, 173, 20, theme.secondary)
+    const years = data.years > 0 ? '　·　已加入 ' + data.years + ' 年' : ''
+    p.icon('calendar', 58, y + 139, 22, paper.sub)
+    p.text('注册于 ' + data.createTime.slice(0, 10) + years, 91, y + 151, 448, 20, paper.sub, false, 'left', 15)
   }
+  p.rect(561, y + 23, 2, 144, paper.line)
+  p.text('扫码查看主页', 565, y + 162, 200, 17, paper.sub, true, 'center')
+}
 
-  // 二维码单独保留四模块静区，底色和码点使用同一张背景的浅色和深色。
-  const qr = QRCode.create(`https://steamcommunity.com/profiles/${data.steamId}`).modules
+// 保留至少四个模块的静区，在浅色底上绘制整数像素，避免缩放模糊码点。
+function drawQR (ctx, steamId, cy) {
+  const qr = QRCode.create('https://steamcommunity.com/profiles/' + steamId).modules
   const scale = Math.floor(128 / (qr.size + 8))
   const size = qr.size * scale
-  const padding = 4 * scale + 5 // 额外留出圆角切掉的部分
-  const left = width - 96 - size - padding
-  const top = 36
-  const box = size + padding * 2
-  roundRect(ctx, left - padding, top - padding, box, box, 13, theme.qrPaper)
-  ctx.fillStyle = theme.qrInk
+  const pad = 4 * scale + 5
+  const x = 665 - Math.floor(size / 2)
+  const y = cy - Math.floor(size / 2)
+  box(ctx, x - pad, y - pad, size + 2 * pad, size + 2 * pad, '#ffffff', 12)
+  ctx.fillStyle = paper.ink
   for (let row = 0; row < qr.size; row++) {
     for (let col = 0; col < qr.size; col++) {
-      if (qr.get(row, col)) ctx.fillRect(left + col * scale, top + row * scale, scale, scale)
+      if (qr.get(row, col)) ctx.fillRect(x + col * scale, y + row * scale, scale, scale)
     }
   }
-  ctx.textAlign = 'center'
-  text(ctx, '扫码查看主页', left + size / 2, 177, 17, theme.secondary)
+}
+
+// 留出背景窗口。静态图用 destination-over 补入，视频在 FFmpeg 中垫在同一层下方。
+function cutBackground (ctx, { x, y, width, height }) {
+  ctx.save()
+  ctx.globalCompositeOperation = 'destination-out'
+  const fade = ctx.createLinearGradient(x, y, x + width, y)
+  fade.addColorStop(0, '#00000000')
+  fade.addColorStop(0.2, '#00000016')
+  fade.addColorStop(0.54, '#000000ff')
+  box(ctx, x, y, width, height, fade, 13)
   ctx.restore()
 }
 
-export function drawCard (data, gameCover, background, hasVideo) {
-  const theme = cardTheme(background)
-  const positions = layout(data.gameId, theme.color)
-  const { width, height, avatar } = positions
+export async function drawCard (data, gameCover, background, hasVideo) {
+  const bg = palette(background, true, canvasPKG.createCanvas, 'paper')?.bg || '#e5f5ef'
+  const positions = layout(data.gameId, bg)
+  const { width, height } = positions
+  const { p } = page('profile', width)
+  const custom = background || hasVideo
+  heading(p, data)
+  identity(p, data, positions, bg, custom)
+  if (data.gameId) playing(p, data, gameCover)
+  const top = height - 274
+  details(p, data, top)
+  footer(p, paper, height - 41, '玩家名片　·　好友代码与个人主页')
+
   const layer = canvasPKG.createCanvas(width, height)
   const ctx = layer.getContext('2d')
-  drawBackdrop(ctx, positions, background || hasVideo, theme)
-  // 头像缺失时显示昵称首字，正常头像会完全覆盖这个占位区域。
-  ctx.save()
-  roundRect(ctx, avatar.x, avatar.y, avatar.size, avatar.size, 12, theme.line)
-  ctx.textAlign = 'center'
-  text(ctx, Array.from(data.name || 'S')[0], avatar.x + avatar.size / 2, avatar.y + 104, 74, theme.primary, 134, 'Bold')
-  ctx.restore()
-  drawIdentity(ctx, data, theme)
-  if (data.gameId) {
-    roundRect(ctx, 36, 294, width - 72, 102, 17, theme.panel)
-    if (gameCover) {
-      ctx.save()
-      ctx.beginPath()
-      ctx.roundRect(46, 304, 176, 82, 10)
-      ctx.clip()
-      ctx.drawImage(gameCover, 46, 304, 176, 82)
-      ctx.restore()
-    }
-    const x = gameCover ? 246 : 64
-    icon(ctx, 'play', x, 315, 19, theme.playing)
-    text(ctx, '正在游玩', x + 26, 331, 17, theme.playing)
-    text(ctx, data.gameName || 'App ' + data.gameId, x, 371, 27, theme.primary, width - x - 56, 'Bold')
-  }
-  drawDetails(ctx, data, height - 262, width, theme)
-  text(ctx, Version.pluginName + '  /  v' + Version.pluginVersion, 48, height - 22, 15, theme.muted)
-  ctx.textAlign = 'right'
-  text(ctx, Version.BotName + '  v' + Version.BotVersion, width - 48, height - 22, 15, theme.muted)
+  await paintSheet(ctx, p)
+  if (custom) cutBackground(ctx, positions.background)
+  if (data.gameId) photo(ctx, gameCover, { x: 44, y: 366, w: 205, h: 96, r: 10 })
+  drawQR(ctx, data.steamId, top + 80)
   return { layer, positions }
 }

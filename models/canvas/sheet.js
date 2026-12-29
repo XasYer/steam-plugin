@@ -89,9 +89,16 @@ export async function renderManual (page, scale, signal) {
 }
 
 export async function render (layout, signal) {
-  const { width, height, background, scale, panels, images, items } = layout
+  const { width, height, scale } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
   ctx.scale(scale, scale)
+  await paintSheet(ctx, layout, signal)
+  return toImage(canvas)
+}
+
+// 名片还需叠加头像、动态背景和二维码，先绘制手册底图，避免中途编码。
+export async function paintSheet (ctx, layout, signal) {
+  const { width, height, background, panels, images, items } = layout
   ctx.textBaseline = 'middle'
   ctx.imageSmoothingQuality = 'high'
   box(ctx, 0, 0, width, height, background)
@@ -134,5 +141,4 @@ export async function render (layout, signal) {
     else if (kind === 'steam') steamMark(ctx, x, y, color, item.base, size)
     else icon(ctx, name, x, y, size, color)
   }
-  return toImage(canvas)
 }

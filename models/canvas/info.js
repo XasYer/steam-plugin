@@ -45,7 +45,7 @@ export async function render (data) {
     download(data.frame)
   ])
   const bg = background && await loadImage(background)
-  const { layer, positions } = drawCard(data, cover, bg, !!video)
+  const { layer, positions } = await drawCard(data, cover, bg, !!video)
   // 动态背景由 FFmpeg 叠加，静态背景直接绘入名片。
   if (bg && !video) drawBackground(layer, bg, positions.background)
 
@@ -59,7 +59,7 @@ export async function render (data) {
   }
 
   // 只有视频且没有静态预览时，需要补绘默认背景。所有素材复用本次下载结果。
-  const still = video && !bg ? drawCard(data, cover).layer : layer
+  const still = video && !bg ? (await drawCard(data, cover)).layer : layer
   if (video && bg) drawBackground(still, bg, positions.background)
   const [photo, border] = await Promise.all([avatar && loadImage(avatar), frame && loadImage(frame)])
   const head = photo || (data.staticAvatar !== data.avatar && data.staticAvatar && await loadImage(data.staticAvatar))

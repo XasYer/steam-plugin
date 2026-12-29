@@ -54,8 +54,11 @@ export async function compose (positions, { layer, video, avatar, frame }) {
       await writeFile(join(dir, t.name), t.buffer)
       if (t.buffer === video || animated(t.buffer)) inputs.push('-stream_loop', '-1')
       inputs.push('-t', String(duration + 1 / fps), '-i', t.name)
+      // 动态背景与 Canvas 静态预览使用同一套等比居中裁剪，避免拉伸。
+      const size = t.width + ':' + t.height
+      const fit = t.buffer === video ? ':force_original_aspect_ratio=increase,crop=' + size : ''
       filters.push(
-        `[${i}:v]setpts=PTS-STARTPTS,scale=${t.width}:${t.height},format=rgba[src${i}]`,
+        `[${i}:v]setpts=PTS-STARTPTS,scale=${size}${fit},format=rgba[src${i}]`,
         `[v${i}][src${i}]overlay=${t.x}:${t.y}:format=rgb[v${i + 1}]`
       )
     }

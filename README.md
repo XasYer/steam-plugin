@@ -105,11 +105,11 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 ### 玩家名片
 
-发送 `#steam状态` 或 `#steam信息` 查看名片。配色随个人资料背景变化。游戏中会附上游戏名和封面，离线时会显示最后在线时间。
+发送 `#steam状态` 或 `#steam信息` 查看名片。右侧展示 Steam 个人资料背景，左侧昵称区域取自背景主色，保持浅色底。游戏中会附上游戏名和封面，离线时会显示最后在线时间。
 
 | 在线 | 游戏中 |
 | --- | --- |
-| ![阿橘的在线名片，背景为湖泊和森林](./docs/previews/profile-online.jpg) | ![阿橘正在玩星露谷物语，名片下方显示游戏封面](./docs/previews/profile-playing.jpg) |
+| ![阿橘的在线名片，背景为湖泊和森林](./docs/previews/profile-online.jpg) | ![阿橘正在玩星露谷物语，名片中间显示游戏封面](./docs/previews/profile-playing.jpg) |
 
 <details>
 <summary>查看离线名片和动态头像效果</summary>
