@@ -1,20 +1,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
+import { pages } from '../../models/pictures/pages.js'
 
 // 只接受内置界面。共用 common/sheet 的页面按各自的名称匹配，避免影响其他 DLC 的自定义图片。
-const pages = new Map([
-  ['help/index', 'help'], ['setting/index', 'settings'], ['help/version-info', 'version'],
-  ['info/index', 'status'], ['inventory/gallery', 'inventory'], ['inventory/image', 'poster'],
-  ['inventory/index', 'list'], ['inventory/recent', 'recent'], ['inventory/wishlist', 'wishlist'],
-  ['push/index', 'push'], ['group/index', 'group'], ['store/index', 'store'],
-  ['charts/index', 'charts'], ['discounts/index', 'discounts'], ['achievement/index', 'achievement']
-])
 const sheets = new Set([
   'subscriptions', 'bindings', 'roll', 'discovery', 'cart', 'client', 'api-stats',
   'reviews', 'online', 'store-pack', 'split-fiction'
 ])
-const targets = new Set([...pages.values(), ...sheets, 'search', 'detail', 'group-stats', 'group-playing', 'group-status', 'price-watch'])
+const targets = new Set([...sheets, 'search', 'detail', 'group-stats', 'group-playing', 'group-status', 'price-watch'])
+for (const { target } of pages.values()) targets.add(target)
 const themes = new Map()
 const rendering = new AsyncLocalStorage()
 
@@ -35,7 +30,7 @@ export function readTemplates (templates = {}, root) {
   if (!templates || typeof templates !== 'object' || Array.isArray(templates)) throw new Error('templates 必须为对象')
   const result = new Map()
   for (const [key, name] of Object.entries(templates)) {
-    const target = pages.get(key) || key
+    const target = pages.get(key)?.target || key
     if (!targets.has(target)) throw new Error('未知的内置界面 ' + key)
     if (result.has(target)) throw new Error('重复的内置界面 ' + target)
     templateFiles(root, name)
@@ -71,7 +66,7 @@ function owner (target) {
 // 指定单页的模板优先于整类模板。已在主题中调用内置渲染器时，直接使用原版，避免递归。
 export function findTemplate (path, params) {
   if (!themes.size || rendering.getStore() || params.tplFile) return
-  const fallback = path === 'common/sheet' && sheets.has(params.sheet?.name) ? params.sheet.name : pages.get(path)
+  const fallback = path === 'common/sheet' && sheets.has(params.sheet?.name) ? params.sheet.name : pages.get(path)?.target
   if (!fallback) return
   let target = fallback
   if (fallback === 'store') target = params.games ? 'search' : 'detail'

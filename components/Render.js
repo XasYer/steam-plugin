@@ -1,87 +1,14 @@
 import { findTemplate, isThemeImage, renderOverride } from './dlc/templates.js'
-import { pushLayout } from '../models/layout/push.js'
-import { pushSheet } from '../models/pictures/push.js'
+import { pages } from '../models/pictures/pages.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
-import { helpSheet } from '../models/pictures/help.js'
-import { settingsSheet } from '../models/pictures/settings.js'
-import { versionSheet } from '../models/pictures/version.js'
-import { posterSheet } from '../models/pictures/posters.js'
-import { listSheet } from '../models/pictures/list.js'
-import { groupSheet } from '../models/pictures/group.js'
-import { groupLayout } from '../models/layout/group.js'
-import { recentLayout } from '../models/layout/recent.js'
-import { wishlistLayout } from '../models/layout/wishlist.js'
-import { storeSheet } from '../models/pictures/store.js'
-import { storeLayout } from '../models/layout/store.js'
-import { chartsLayout } from '../models/layout/charts.js'
-import { discountsLayout } from '../models/layout/discounts.js'
-import { achievementLayout } from '../models/layout/achievement.js'
-import { recentSheet } from '../models/pictures/recent.js'
-import { wishlistSheet } from '../models/pictures/wishlist.js'
-import { discountsSheet } from '../models/pictures/discounts.js'
-import { chartsSheet } from '../models/pictures/charts.js'
-import { achievementSheet } from '../models/pictures/achievement.js'
-import { galleryData, gallerySheet } from '../models/pictures/gallery.js'
-import { displayLimit } from '../models/layout/grid.js'
 import { join } from 'path'
 import { logger, puppeteer } from '#lib'
 import { canvas, utils } from '#models'
 import { Version, Config } from '#components'
 
-const panels = new Map([
-  ['help/index', data => helpSheet(data.helpGroup)],
-  ['setting/index', settingsSheet],
-  ['help/version-info', versionSheet],
-  ['inventory/image', posterSheet],
-  ['inventory/index', prepareList]
-])
-
-// 这些页面先给 DLC 提供原始布局。仅在需要内置模板时才排版，两个引擎共用结果。
-const manuals = new Map([
-  ['inventory/recent', recentSheet],
-  ['group/index', groupSheet],
-  ['push/index', pushSheet],
-  ['store/index', storeSheet],
-  ['inventory/wishlist', wishlistSheet],
-  ['discounts/index', discountsSheet],
-  ['charts/index', chartsSheet],
-  ['achievement/index', achievementSheet],
-  ['inventory/gallery', gallerySheet]
-])
-
 function scale (pct = 1) {
-  const scale = Math.min(2, Math.max(0.5, Config.other.renderScale / 100))
-  pct = pct * scale
-  return `style=transform:scale(${pct})`
-}
-
-async function prepareGames (games, schinese) {
-  const infos = schinese ? await utils.steam.getGameSchineseInfo(games.map(g => g.appid)) : {}
-  return games.map(game => {
-    const info = infos[game.appid]
-    const item = { ...game }
-    if (info?.name) item.name = info.name
-    if (!item.noImg && (!item.image || info?.name)) {
-      item.image = utils.steam.getHeaderImgUrlByAppid(item.appid, 'apps', info?.header)
-    }
-    return item
-  })
-}
-
-async function prepareList ({ data, schinese }) {
-  const limit = displayLimit(Config.other.hiddenLength)
-  const groups = data.map(item => {
-    const games = item.games || []
-    return { ...item, games: games.slice(0, limit), hidden: Math.max(0, games.length - limit) }
-  })
-  // 多个分区只查一次中文名，并且不请求被隐藏的游戏。
-  const visible = await prepareGames(groups.flatMap(group => group.games), schinese)
-  let start = 0
-  for (const group of groups) {
-    group.games = visible.slice(start, start + group.games.length)
-    start += group.games.length
-  }
-  return listSheet(groups)
+  const ratio = Math.min(2, Math.max(0.5, Config.other.renderScale / 100))
+  return `style=transform:scale(${pct * ratio})`
 }
 
 async function within (signal, run) {
@@ -124,69 +51,41 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     signal.throwIfAborted()
     return image || canvas.info.render(params)
   }
-  let draw = options.draw
+  const page = pages.get(path)
+  const builtin = !params.tplFile && !options.draw
+  let data
   let extra
-  // 保留旧模板调用方式。先生成纯展示数据，配置对象和敏感字段不进入截图参数。
-  if (panels.has(path) && !params.tplFile && !draw) {
-    if (theme && path === 'help/index') {
-      // 只暴露已通过权限和模块过滤的条目，去掉可能包含其他指令的合并文案。
-      extra = { helpGroup: params.helpGroup.map(group => ({
-        ...group, list: group.list.map(({ title, desc }) => ({ title, desc }))
-      })) }
-    } else if (theme && path === 'inventory/image') {
-      extra = params
-    }
-    params = { sheet: await panels.get(path)(params) }
+  if (builtin && page?.panel) {
+    if (theme) extra = page.expose?.(params)
+    const sheet = await page.panel(params, Config.other, utils.steam)
     path = 'common/sheet'
-  }
-  const data = { ...params }
-  if (path === 'common/sheet') {
-    data.layout = sheetLayout(params.sheet, Config.other.renderScale)
-    draw = images => canvas.sheet.render(data.layout, images)
-  } else if (path === 'achievement/index') {
-    data.layout = achievementLayout(params, Config.other.hiddenLength, Config.other.renderScale)
-  } else if (path === 'discounts/index') {
-    data.layout = discountsLayout(params, Config.other.renderScale)
-  } else if (path === 'charts/index') {
-    data.layout = chartsLayout(params, Config.other.renderScale, Config.other.countryCode)
-  } else if (path === 'store/index') {
-    data.layout = storeLayout(params, Config.other.renderScale)
-  } else if (path === 'group/index') {
-    data.layout = groupLayout(params.page, Config.other.renderScale)
-  } else if (path === 'push/index') {
-    data.layout = pushLayout(params.card, Config.other.renderScale)
-  } else if (path === 'inventory/wishlist') {
-    data.layout = wishlistLayout(params, Config.other.renderScale)
-  } else if (path === 'inventory/recent') {
-    const games = await prepareGames(params.games, true)
-    data.games = games
-    data.layout = recentLayout(data, Config.other.renderScale)
-  } else if (path === 'inventory/gallery') {
-    const games = await prepareGames(params.games, true)
-    for (const game of games) game.fallback = utils.steam.getHeaderImgUrlByAppid(game.appid)
-    Object.assign(data, galleryData({ ...params, games }))
+    data = sheetData(sheet)
+  } else if (path === 'common/sheet') {
+    data = sheetData(params.sheet, params)
+  } else {
+    data = page?.prepare ? await page.prepare(params, utils.steam) : { ...params }
+    if (page?.layout) {
+      const config = Config.other
+      data.layout = page.layout(data, config.renderScale, config)
+    }
   }
   if (theme) {
     const image = await renderOverride(theme, extra ? { ...extra, ...data } : data, signal, deadline)
     signal.throwIfAborted()
     if (image) return image
   }
-  const sheet = !params.tplFile && !options.draw && manuals.get(path)?.(data)
-  if (sheet) return renderTemplate('common/sheet', { sheet }, options, signal, deadline)
-  const canDraw = typeof draw === 'function' && (draw === options.draw || canvas.hasCanvas)
-  const drawImage = () => {
-    signal.throwIfAborted()
-    if (draw === options.draw) return draw(signal)
-    // 留出编码时间。只在下载阶段使用较短的截止时间。
-    const time = Math.max(1, Math.min(12000, deadline - Date.now() - 1000))
-    const images = AbortSignal.any([signal, AbortSignal.timeout(time)])
-    return draw(images)
+  if (builtin && page?.sheet) {
+    path = 'common/sheet'
+    data = sheetData(page.sheet(data))
   }
-  if (canDraw && (Config.other.renderType == 2 || options.canvasOnly)) return drawImage()
-  // 主题与原版的剩余时间可能不足 12 秒，按比例分配浏览器与 Canvas 的时间。
-  const remaining = deadline - Date.now()
-  const timeout = Math.max(1, remaining - (canDraw ? Math.min(12000, Math.ceil(remaining * 0.4)) : 0))
-  const browser = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+  return renderImage(path, data, options, signal, deadline)
+}
+
+function sheetData (sheet, params) {
+  return { ...params, sheet, layout: sheetLayout(sheet, Config.other.renderScale) }
+}
+
+function browserParams (path, data, timeout) {
   const browserData = {
     tplFile: `${Version.pluginPath}/resources/${path}.html`,
     pluResPath: `${Version.pluginPath}/resources/`,
@@ -194,13 +93,34 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     imgType: 'jpeg',
     defaultLayout: join(Version.pluginPath, 'resources', 'common', 'layout', 'default.html'),
     sys: {
-      scale: scale(params.scale || 1),
-      copyright: params.copyright || `Created By <span class="version"> ${Version.BotName} v${Version.BotVersion} </span> & <span class="version"> ${Version.pluginName} v${Version.pluginVersion} </span>`
+      scale: scale(data.scale || 1),
+      copyright: data.copyright || `Created By <span class="version"> ${Version.BotName} v${Version.BotVersion} </span> & <span class="version"> ${Version.pluginName} v${Version.pluginVersion} </span>`
     },
     ...data,
     pageGotoParams: { waitUntil: 'load', ...data.pageGotoParams, timeout }
   }
-  if (path === 'common/sheet') browserData.saveId = params.sheet.name
+  if (path === 'common/sheet') browserData.saveId = data.sheet.name
+  return browserData
+}
+
+async function renderImage (path, data, options, signal, deadline) {
+  const sheet = path === 'common/sheet'
+  const { draw } = options
+  const canDraw = sheet ? canvas.hasCanvas : typeof draw === 'function'
+  const drawImage = () => {
+    signal.throwIfAborted()
+    if (!sheet) return draw(signal)
+    // 留出编码时间。只在下载阶段使用较短的截止时间。
+    const time = Math.max(1, Math.min(12000, deadline - Date.now() - 1000))
+    const images = AbortSignal.any([signal, AbortSignal.timeout(time)])
+    return canvas.sheet.render(data.layout, images)
+  }
+  if (canDraw && (Config.other.renderType == 2 || options.canvasOnly)) return drawImage()
+  // 主题与原版的剩余时间可能不足 12 秒，按比例分配浏览器与 Canvas 的时间。
+  const remaining = deadline - Date.now()
+  const timeout = Math.max(1, remaining - (canDraw ? Math.min(12000, Math.ceil(remaining * 0.4)) : 0))
+  const browser = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+  const browserData = browserParams(path, data, timeout)
   try {
     const img = await within(browser, () => puppeteer.screenshot(`${Version.pluginName}/${path}`, browserData))
     if (options.theme ? isThemeImage(img) : img && img !== Config.tips.makeImageFailedTips) return img

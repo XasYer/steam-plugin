@@ -548,7 +548,7 @@ export function render ({ name, status, gameName, friendCode, theme }) {
 
 两端都能读取 `theme.id`（目录名）、`theme.target`（实际界面名）和 `theme.config`（本主题声明的非敏感设置）。Canvas 的 `ctx.config` 仍包含本扩展的完整配置，请勿将敏感字段写入图片、模板或日志。
 
-`sheet` 包含 `width`、`height`、`background`、`panels`、`images` 和 `items`。主题收到独立副本，可以改色、调整位置或替换内容，再用 `ctx.Render.render('common/sheet', { sheet }, { signal: ctx.signal })` 绘制。主题内部再次调用内置渲染器会直接走原版，避免循环。绘制元素的字段见 [Sheet](../models/pictures/sheet.js)，其他页面的参数见 [Render.js](../components/Render.js)。
+`sheet` 包含 `width`、`height`、`background`、`panels`、`images` 和 `items`。主题收到独立副本，可以改色、调整位置或替换内容，再用 `ctx.Render.render('common/sheet', { sheet }, { signal: ctx.signal })` 绘制。主题内部再次调用内置渲染器会直接走原版，避免循环。绘制元素的字段见 [Sheet](../models/pictures/sheet.js)，各页面的主题名、布局和绘制函数见[内置页面列表](../models/pictures/pages.js)。
 
 ### 主题切换和回退
 
@@ -630,7 +630,7 @@ export function render ({ text }) {
 }
 ```
 
-`inventory/index` 会按主插件的 `renderType` 设置选择 Puppeteer（1）或 Canvas（2），并沿用自适应列数和最大展示数量。想展示游戏封面，可以去掉 `noImg`，改为填写 `appid: 570` 或 `image` 图片地址。其他模板的数据结构见 [Render.js](../components/Render.js)。
+`inventory/index` 会按主插件的 `renderType` 设置选择 Puppeteer（1）或 Canvas（2），并沿用自适应列数和最大展示数量。想展示游戏封面，可以去掉 `noImg`，改为填写 `appid: 570` 或 `image` 图片地址。其他模板的参数可从[内置页面列表](../models/pictures/pages.js)查到对应的布局和绘制函数。
 
 ### 自定义 HTML 模板
 
