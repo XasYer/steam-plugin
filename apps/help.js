@@ -35,9 +35,7 @@ const rule = {
 // eslint-disable-next-line no-unused-vars
 async function version (e) {
   const img = await Render.render('help/version-info', {
-    currentVersion: Version.version,
-    changelogs: Version.changelogs,
-    scale: 1.2
+    currentVersion: Version.pluginVersion
   })
   return await e.reply(img)
 }

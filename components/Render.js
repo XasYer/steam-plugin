@@ -2,6 +2,7 @@ import { pushLayout } from '../models/pushLayout.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
 import { helpSheet } from '../models/pictures/help.js'
 import { settingsSheet } from '../models/pictures/settings.js'
+import { versionSheet } from '../models/pictures/version.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
@@ -17,7 +18,8 @@ import { Version, Config } from '#components'
 
 const panels = new Map([
   ['help/index', data => helpSheet(data.helpGroup)],
-  ['setting/index', settingsSheet]
+  ['setting/index', settingsSheet],
+  ['help/version-info', versionSheet]
 ])
 
 const hours = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -77,7 +79,7 @@ async function renderTemplate (path, params, options, signal, deadline) {
   let draw = options.draw
   // 保留旧模板调用方式。先生成纯展示数据，配置对象和敏感字段不进入截图参数。
   if (panels.has(path) && !params.tplFile && !draw) {
-    params = { sheet: panels.get(path)(params) }
+    params = { sheet: await panels.get(path)(params) }
     path = 'common/sheet'
   }
   const layoutPath = join(Version.pluginPath, 'resources', 'common', 'layout')
