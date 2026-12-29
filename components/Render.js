@@ -15,7 +15,7 @@ function scale (pct = 1) {
 const Render = {
   async render (path, params = {}, options = {}) {
     path = path.replace(/\.html$/, '')
-    const theme = !options.draw && findTemplate(path, params)
+    const theme = findTemplate(path, params, options)
     if (!theme && path === 'info/index') return canvas.info.render(params)
 
     // 布局、浏览器和回退绘制共享一个截止时间，不重复等待两轮超时。

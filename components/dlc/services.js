@@ -5,7 +5,7 @@ import { Render, Version } from '#components'
 import { db } from '#models'
 import { logger, redis, segment } from '#lib'
 import { importDlcFile } from './loader.js'
-import { templateFiles } from './templates.js'
+import { templateFiles } from './paths.js'
 
 function scopedRedis (id) {
   const key = name => 'steam-plugin:dlc:' + id + ':' + name
@@ -62,7 +62,7 @@ async function renderLocal (runtime, name, data = {}, options = {}) {
   } : undefined
   return Render.render('dlc/' + runtime.id + '/' + name, {
     ...data, tplFile: html, dlcResPath: root.replaceAll('\\', '/') + '/'
-  }, { draw, canvasOnly: !html, signal: ctx.signal, ...options })
+  }, { draw, canvasOnly: !html, signal: ctx.signal, themeFields: runtime.themePages.get(name), ...options })
 }
 
 export function createServices (runtime) {

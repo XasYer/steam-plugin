@@ -2,7 +2,7 @@
 
 项目默认只提供这份指南。如需试用，请将[问候助手示例](#问候助手示例)复制到本地，发送 `#steam加载DLC greeting`。
 
-[安装和移除](#安装和移除) · [管理指令](#管理指令) · [版本和依赖](#版本和依赖) · [数据库和 Redis](#数据库和-redis) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [界面主题](#界面主题) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
+[安装和移除](#安装和移除) · [管理指令](#管理指令) · [版本和依赖](#版本和依赖) · [数据库和 Redis](#数据库和-redis) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [界面主题](#界面主题) · [跨 DLC 主题](#跨-dlc-主题) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
 
 每个 DLC 安装在 `steam-plugin/dlc/` 下的独立子目录，入口为 `index.js`。目录名可以包含小写英文字母、数字、下划线和短横线，首字符须为字母或数字。入口可以通过相对路径导入同目录下的其他文件。
 
@@ -146,7 +146,8 @@ greeting: 你好
 | --- | --- |
 | `name` | 扩展名称，兼作总开关指令名。系统自动提供 `config.enabled`，默认开启 |
 | `settings` | 可选配置。字段名以英文字母开头，后续可使用字母、数字和下划线。各扩展的字段名彼此独立 |
-| `templates` | 可选的[界面主题](#界面主题)，只列出需要覆盖的页面 |
+| `templates` | 可选的[界面主题](#界面主题)，可以覆盖内置页面和其他 DLC 开放的页面 |
+| `themePages` | 可选的[跨 DLC 主题](#跨-dlc-主题)声明，列出本 DLC 允许替换的本地页面及其公开字段。默认不开放 |
 | `templatePriority` | 主题优先级的初始值，默认 100，数字越小越优先 |
 | `commands` | 可选的指令数组。每条指令需要 `name`、`run`，建议填写 `desc` 供帮助页显示 |
 | `commands[].name` | 主指令名称，显示在帮助页 |
@@ -464,7 +465,7 @@ await ctx.redis.del('count') // 只删除本扩展的这一个键。
 
 ## 界面主题
 
-通过 `templates` 替换内置图片。用户仍然发送原来的指令，主插件负责权限、账号、数据查询、展示上限和消息发送。只声明要修改的界面即可，纯主题可以省略 `commands`、任务和启动钩子。
+通过 `templates` 替换内置图片或[其他 DLC 开放的图片](#跨-dlc-主题)。用户仍然发送原来的指令，原功能继续负责权限、账号、数据查询、展示上限和消息发送。只声明要修改的界面即可，纯主题可以省略 `commands`、任务和启动钩子。
 
 ### 最小主题示例
 
@@ -550,12 +551,87 @@ export function render ({ name, status, gameName, friendCode, theme }) {
 
 `sheet` 包含 `width`、`height`、`background`、`panels`、`images` 和 `items`。主题收到独立副本，可以改色、调整位置或替换内容，再用 `ctx.Render.render('common/sheet', { sheet }, { signal: ctx.signal })` 绘制。主题内部再次调用内置渲染器会直接走原版，避免循环。绘制元素的字段见 [Sheet](../models/pictures/sheet.js)，各页面的主题名、布局和绘制函数见[内置页面列表](../models/pictures/pages.js)。
 
+### 跨 DLC 主题
+
+业务 DLC 通过 `themePages` 开放本地页面。主题 DLC 在 `templates` 中使用 `dlc/<业务 DLC 目录名>/<页面路径>` 精确匹配。页面路径与 `ctx.render()` 的第一个参数相同，可以嵌套目录，省略 `resources/` 和文件后缀。
+
+**业务 DLC**　在 `dlc/notebook/index.js` 中开放游戏便签。原指令和本地模板仍然可用。
+
+```js
+export default {
+  name: '游戏笔记',
+  themePages: { 'game/card': ['title', 'tag'] }, // 只向主题提供这两个字段。
+  commands: [{
+    name: '游戏便签',
+    args: '游戏名',
+    cfg: { apiKey: false, steamPrefix: true },
+    run (e, ctx) {
+      return ctx.render('game/card', {
+        title: ctx.args || '未命名游戏', tag: '想玩', footer: '我的游戏便签'
+      })
+    }
+  }]
+}
+```
+
+在 `dlc/notebook/resources/game/card.html` 中保留原图。没有匹配的主题或主题失败时会使用它。
+
+```html
+<main id="container" style="width:360px;padding:20px;background:#fff7e5">
+  <b>{{tag}} · {{title}}</b>
+  <div>{{footer}}</div>
+</main>
+```
+
+**主题 DLC**　在 `dlc/mint/index.js` 中声明要覆盖的页面。值 `note` 指向主题自己的 `resources/` 目录。
+
+```js
+export default {
+  name: '薄荷便签',
+  templates: { 'dlc/notebook/game/card': 'note' }
+}
+```
+
+创建 `dlc/mint/resources/note.html` 或 `dlc/mint/resources/note.canvas.js`，也可以同时提供。两端读取相同的公开字段。
+
+```html
+<main id="container" style="width:360px;padding:24px;background:#e1f6ec;color:#175447">
+  <div style="line-height:24px">{{tag}}</div>
+  <div style="font:bold 24px/40px sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{title}}</div>
+</main>
+```
+
+```js
+import { createCanvas } from '@napi-rs/canvas'
+
+export function render ({ title, tag }) {
+  const canvas = createCanvas(408, 112)
+  const pen = canvas.getContext('2d')
+  pen.fillStyle = '#e1f6ec'
+  pen.fillRect(0, 0, canvas.width, canvas.height)
+  pen.fillStyle = '#175447'
+  pen.font = '16px MiSans'
+  pen.fillText(tag, 24, 42, 360)
+  pen.font = '24px Bold'
+  pen.fillText(title, 24, 77, 360)
+  return canvas.toBuffer('image/png')
+}
+```
+
+主人依次发送 `#steam加载DLC notebook`、`#steam加载DLC mint`。发送 `#steam游戏便签 星露谷物语` 查看薄荷主题，再发送 `#steam停用DLC mint` 并重复原指令，即可看到带页脚的原图。
+
+- 发送 `#steamDLC详情 notebook` 查看可用的完整页面名。主题可以先安装，目标 DLC 未安装或没有开放对应页面时，该条声明不会生效。无需添加 `dependencies`。
+- `themePages` 只影响 `ctx.render()`。未列出的页面保持原样。`[]` 允许替换静态页面，不传业务字段。修改声明后重载对应 DLC。通过 `ctx.Render.render()` 复用内置界面时仍按内置界面名匹配。
+- 主题收到公开字段的独立副本。示例中的 `footer` 只留给原图。`theme.target` 是 `dlc/notebook/game/card`，`theme.id` 是 `mint`，`theme.config` 和 Canvas 的 `ctx` 均属于主题 DLC。
+- 公开字段按顶层名称选取。加载时会拒绝 `config`、`theme` 等保留字段、常见凭据字段及本 DLC 标为 `sensitive` 的同名配置项。公开的嵌套对象中出现 `accessToken`、`refresh_token`、`cookie` 等凭据字段时，本次回退原图。
+- 字段名检查无法识别所有敏感信息。请先整理展示数据，避免传入原始接口响应或完整配置。登录二维码等敏感页面请保持私有。DLC 共享机器人进程，只安装可信来源的代码。
+
 ### 主题切换和回退
 
 - 先匹配具体页面，例如 `search`，再匹配整类页面，例如 `store`。同一界面按 `templatePriority` 从小到大选择，同值按目录名排序。该设置独立于指令的 `cfg.priority`。
 - 声明主题后会自动生成 `templatePriority` 配置，默认 100，可用设置指令、锅巴或 YAML 调整。该字段和 `enabled` 留给主插件管理。通过 `#steamDLC详情 目录名` 查看声明的界面、优先级和渲染耗时。
-- 单引擎主题直接使用现有模板。双引擎主题遵循主插件的图片设置，浏览器失败先试同主题 Canvas。若主题仍失败、超时或被停用，本次改用内置图片，避免连续尝试多个主题。下一次请求会重新匹配已启用且依赖就绪的主题。
-- 主题使用扩展的 `timeout`（默认 10 秒），与原图共用 30 秒总时限，预留至少 12 秒给内置渲染。剩余时间不足时跳过主题。
+- 单引擎主题直接使用现有模板。双引擎主题遵循主插件的图片设置，浏览器失败先试同主题 Canvas。若主题仍失败、超时或被停用，本次改用原图（主插件内置模板或业务 DLC 自带模板），避免连续尝试多个主题。下一次请求会重新匹配已启用且依赖就绪的主题。
+- 主题使用扩展的 `timeout`（默认 10 秒），与原图共用 30 秒总时限，预留至少 12 秒给原图。剩余时间不足时跳过主题。
 
 ## 渲染图片
 
@@ -596,7 +672,7 @@ export function render ({ text }) {
   pen.fillStyle = '#17283d' // 背景颜色。
   pen.fillRect(0, 0, canvas.width, canvas.height) // 填满画布。
   pen.fillStyle = '#ffffff' // 文字颜色。
-  pen.font = 'bold 28px sans-serif' // 使用系统字体。
+  pen.font = '28px Bold' // 主插件注册了 MiSans 和 Bold 两种字体。
   pen.fillText(text, 24, 66, 360) // 限制文字宽度。
   return canvas.toBuffer('image/png') // 加载器自动转换为图片消息。
 }

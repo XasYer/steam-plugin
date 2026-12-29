@@ -6,7 +6,7 @@ import { logger } from '#lib'
 import { normalize, makeSettings, createCommands } from './definition.js'
 import { cloneDlc, installTarget, pendingUpdate, updateCheckout } from './git.js'
 import { bindHost, refreshHost } from './host.js'
-import { readTemplates, registerTemplates, unregisterTemplates } from './templates.js'
+import { readTemplates, readThemePages, registerTemplates, unregisterTemplates } from './templates.js'
 import { idPattern, metadata, checkVersion, withTimeout, importDlcFile } from './loader.js'
 import DlcRuntime from './runtime.js'
 
@@ -53,6 +53,7 @@ export function dlcStatus (id) {
     id, name: dlc.name, status, ...runtime.info, error: runtime.lastError,
     commands: dlc.commands?.length || 0, tasks: dlc.tasks?.length || 0, events: dlc.events?.length || 0,
     templates: [...templates.keys()], templatePriority: runtime.config?.templatePriority,
+    themePages: [...runtime.themePages.keys()],
     stats: runtime.stats, logs: runtime.services.logs
   }
 }
@@ -68,9 +69,12 @@ async function notifyDependents (id) {
 function prepare (id, dlc, info, token, pending) {
   const file = 'dlc_' + id
   if (!registered.has(id) && (Object.hasOwn(apps, file) || Object.hasOwn(setting.cfgSchema, file))) throw new Error('重复的 DLC ' + id)
-  const templates = readTemplates(dlc.templates, join(root, id, 'resources'))
+  const resources = join(root, id, 'resources')
+  const templates = readTemplates(dlc.templates, resources)
+  const themePages = readThemePages(dlc.themePages, resources, dlc.settings)
   const settings = makeSettings(dlc, file, templates.size)
   const runtime = new DlcRuntime(id, dlc, info, token)
+  runtime.themePages = themePages
   runtime.available = () => [...info.requires.keys()].every(dep => registered.get(dep)?.runtime.enabled())
   runtime.onStatus = () => notifyDependents(id)
   const { classes, list } = createCommands(dlc, file, apps, runtime)

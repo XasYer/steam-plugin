@@ -2,8 +2,9 @@ import * as modules from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Version } from '#components'
+import { idPattern } from './paths.js'
 
-export const idPattern = /^[a-z0-9][a-z0-9_-]*$/
+export { idPattern }
 const root = pathToFileURL(join(Version.pluginPath, 'dlc') + '/').href
 let resolver
 
