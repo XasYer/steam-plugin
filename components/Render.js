@@ -4,6 +4,7 @@ import { helpSheet } from '../models/pictures/help.js'
 import { settingsSheet } from '../models/pictures/settings.js'
 import { versionSheet } from '../models/pictures/version.js'
 import { posterSheet } from '../models/pictures/posters.js'
+import { listSheet } from '../models/pictures/list.js'
 import { groupLayout } from '../models/groupLayout.js'
 import { recentLayout } from '../models/recentLayout.js'
 import { wishlistLayout } from '../models/wishlistLayout.js'
@@ -21,7 +22,8 @@ const panels = new Map([
   ['help/index', data => helpSheet(data.helpGroup)],
   ['setting/index', settingsSheet],
   ['help/version-info', versionSheet],
-  ['inventory/image', posterSheet]
+  ['inventory/image', posterSheet],
+  ['inventory/index', prepareList]
 ])
 
 const hours = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -43,6 +45,22 @@ async function prepareGames (games, schinese) {
     }
     return item
   })
+}
+
+async function prepareList ({ data, schinese }) {
+  const limit = displayLimit(Config.other.hiddenLength)
+  const groups = data.map(item => {
+    const games = item.games || []
+    return { ...item, games: games.slice(0, limit), hidden: Math.max(0, games.length - limit) }
+  })
+  // 多个分区只查一次中文名，并且不请求被隐藏的游戏。
+  const visible = await prepareGames(groups.flatMap(group => group.games), schinese)
+  let start = 0
+  for (const group of groups) {
+    group.games = visible.slice(start, start + group.games.length)
+    start += group.games.length
+  }
+  return listSheet(groups)
 }
 
 async function within (signal, run) {
@@ -153,23 +171,6 @@ async function renderTemplate (path, params, options, signal, deadline) {
       fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
     }))
     data.rows = gridRows(data.games, columns)
-  } else if (path === 'inventory/index') {
-    const limit = displayLimit(Config.other.hiddenLength)
-    data.data = await Promise.all(params.data.map(async item => {
-      const desc = Array.isArray(item.desc) ? [...item.desc] : [item.desc].filter(Boolean)
-      const list = item.games || []
-      if (list.length > limit) desc.push(`太多辣 ! 已隐藏${list.length - limit}个项目`)
-      const games = await prepareGames(list.slice(0, limit), params.schinese)
-      return { ...item, desc, games }
-    }))
-    const columns = gridColumns(Math.max(0, ...data.data.map(item => item.games.length)))
-    draw = images => canvas.inventory.render(data.data, columns, images)
-    for (const item of data.data) {
-      item.games.forEach((game, index) => { game.rank = index + 1 })
-      item.rows = gridRows(item.games, columns)
-    }
-    const len = columns === 1 ? 1.4 : columns
-    data.style = `<style>\n#container,.games{\nwidth: ${len * 370}px;\n}\n</style>`
   }
   const canDraw = typeof draw === 'function' && (draw === options.draw || canvas.hasCanvas)
   const drawImage = () => {
