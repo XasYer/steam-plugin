@@ -14,6 +14,7 @@ import { chartsLayout } from '../models/chartsLayout.js'
 import { discountsLayout } from '../models/discountsLayout.js'
 import { achievementLayout } from '../models/achievementLayout.js'
 import { recentSheet } from '../models/pictures/recent.js'
+import { wishlistSheet } from '../models/pictures/wishlist.js'
 import { galleryData, gallerySheet } from '../models/pictures/gallery.js'
 import { displayLimit } from '../models/gridColumns.js'
 import { join } from 'path'
@@ -32,6 +33,7 @@ const panels = new Map([
 // 这些页面先给 DLC 提供原始布局。仅在需要内置模板时才排版，两个引擎共用结果。
 const manuals = new Map([
   ['inventory/recent', recentSheet],
+  ['inventory/wishlist', wishlistSheet],
   ['inventory/gallery', gallerySheet]
 ])
 
@@ -149,7 +151,6 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     draw = images => canvas.push.render(params.card, data.layout, images)
   } else if (path === 'inventory/wishlist') {
     data.layout = wishlistLayout(params, Config.other.renderScale)
-    draw = images => canvas.wishlist.render(params, data.layout, images)
   } else if (path === 'inventory/recent') {
     const games = await prepareGames(params.games, true)
     data.games = games

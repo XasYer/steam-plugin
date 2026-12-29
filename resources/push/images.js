@@ -59,7 +59,8 @@ window.addEventListener('load', () => {
   // 先统一测量，避免长列表中每次调整字号都触发重新布局。
   const updates = []
   for (const title of document.querySelectorAll('h1, .prices b, .prices del, [data-fit]')) {
-    if (title.scrollWidth > title.clientWidth) {
+    // 小数列宽四舍五入后可能看似刚好放下，浏览器实际仍会截掉最后一位金额。
+    if (title.clientWidth && title.scrollWidth >= title.clientWidth) {
       const size = parseFloat(getComputedStyle(title).fontSize)
       const fit = size * (title.clientWidth - 2) / title.scrollWidth
       // 数值尽量完整显示，名称可通过 data-fit 指定最小字号，再交给省略号处理。

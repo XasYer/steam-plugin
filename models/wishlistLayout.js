@@ -6,7 +6,7 @@ function title (name, width, hero) {
   const weight = str => Array.from(str).reduce((n, ch) =>
     n + (/\s/.test(ch) ? 0.3 : /[a-z0-9]/.test(ch) ? 0.58 : /[ -~]/.test(ch) ? 0.75 : 1), 0)
   const units = weight(name)
-  const size = hero ? 28 : units * 16 <= width ? 16 : 14
+  const size = hero ? 29 : units * 19 <= width ? 19 : 17
   const limit = width / size
   const lines = []
   let line = ''
@@ -54,37 +54,37 @@ export function wishlistLayout ({ games, count, country, steamName, watch }, ren
   })
   const tiles = cards.filter(card => !card.hero)
   const columns = gridColumns(tiles.length)
-  const width = Math.max(764, 48 + 230 * columns)
-  const gap = 14
-  const tileWidth = Math.min(420, (width - 48 + gap) / columns - gap)
+  const width = Math.max(920, 48 + 278 * columns)
+  const gap = 16
+  const tileWidth = Math.min(420, (width - 64 + gap) / columns - gap)
   const coverHeight = Math.round(tileWidth * 215 / 460)
-  let top = 148
+  let top = 250
   let sectionTop = 0
   if (best) {
     const hero = cards.find(card => card.hero)
-    const height = Math.max(218, Math.round(width * 0.22))
+    const height = Math.round((width - 64) * 0.285)
     Object.assign(hero, {
-      top, left: 24, width: width - 48, height,
-      title: title(hero.name, (width - 48) * 0.42, true),
+      top, left: 32, width: width - 64, height,
+      title: title(hero.name, (width - 64) * 0.41, true),
       saving: money(best.saved)
     })
     top += height
     if (tiles.length) {
       sectionTop = top
-      top += 54
+      top += 85
     }
   }
   for (const row of gridRows(tiles, columns)) {
-    for (const card of row) card.title = title(card.name, tileWidth - 24, false)
+    for (const card of row) card.title = title(card.name, tileWidth - 26, false)
     const lines = Math.max(...row.map(card => card.title.lines.length))
-    const height = coverHeight + 93 + (lines - 1) * 18
+    const height = coverHeight + 110 + (lines - 1) * 21
     const start = (width - row.length * (tileWidth + gap) + gap) / 2
     for (const [i, card] of row.entries()) {
       Object.assign(card, { top, left: start + i * (tileWidth + gap), width: tileWidth, height })
     }
     top += height + gap
   }
-  const height = top - (tiles.length ? gap : 0) + 48
+  const height = top - (tiles.length ? gap : 0) + 85
   const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
     15500 / height, Math.sqrt(16000000 / (width * height)))
   const limited = count > games.length
