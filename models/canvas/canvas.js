@@ -98,8 +98,10 @@ export async function toImage (canvas) {
   }
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
 /**
- * 缩短文本
+ * 只对放不下的文本做二分查找。按字素边界截取，避免拆开组合表情和带重音的字母。
  * @param {import('@napi-rs/canvas').SKRSContext2D} ctx
  * @param {string} text
  * @param {number} maxWidth
@@ -107,12 +109,18 @@ export async function toImage (canvas) {
  */
 export function shortenText (ctx, text, maxWidth, replace = '...') {
   if (!text) return ''
-  if (ctx.measureText(text).width < maxWidth) return text
-  maxWidth -= ctx.measureText(replace).width
-  while (ctx.measureText(text).width > maxWidth) {
-    text = text.slice(0, -1)
+  if (ctx.measureText(text).width <= maxWidth) return text
+  if (ctx.measureText(replace).width > maxWidth) return ''
+  const offsets = Array.from(graphemes.segment(text), part => part.index)
+  let lo = 0
+  let hi = offsets.length - 1
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    const candidate = text.slice(0, offsets[mid]) + replace
+    if (ctx.measureText(candidate).width <= maxWidth) lo = mid
+    else hi = mid - 1
   }
-  return text + replace
+  return text.slice(0, offsets[lo]) + replace
 }
 
 export function drawBackgroundColor (ctx, color, x, y, width, height, radius) {

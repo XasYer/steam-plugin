@@ -1,4 +1,4 @@
-import { canvasPKG } from './canvas.js'
+import { canvasPKG, shortenText } from './canvas.js'
 import { paths } from '../pictures/icons.js'
 
 export function box (ctx, x, y, w, h, color, radius = 0) {
@@ -54,12 +54,7 @@ export function fit (ctx, value, x, y, size, color, limit, font = 'Bold') {
 export function text (ctx, value, x, y, size, color, width, font = 'MiSans') {
   ctx.font = `${size}px ${font}`
   ctx.fillStyle = color
-  let str = String(value)
-  if (width && ctx.measureText(str).width > width) {
-    const chars = Array.from(str)
-    while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop()
-    str = chars.join('') + '…'
-  }
+  const str = width ? shortenText(ctx, String(value), width, '…') : String(value)
   ctx.fillText(str, x, y)
   return ctx.measureText(str).width
 }
