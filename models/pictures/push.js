@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { banner, dark, footer, frame, page, paper } from './manual.js'
 import { portrait, nickname } from './group.js'
-import { cover } from './covers.js'
+import { cover, coverTitle, gamePage, gameFooter } from './covers.js'
 
 // 通知只用一行标题，给头像、封面和本次动态留出空间。
 function notice (key, title, detail, width) {
@@ -142,8 +142,54 @@ function groupActivity (card, layout) {
   return footer(p, paper, layout.height - 41, '群友动态　·　' + note + '通知')
 }
 
+// 家庭库存需要同时显示来源和时间，愿望单仅显示加入时间。
+function collectionDetails (p, game, family, x, y, w, size) {
+  const color = family ? paper.keys[0] : paper.keys[3]
+  const line = (icon, value, cy) => {
+    if (!value) return
+    p.icon(icon, x, cy - size / 2, size, color)
+    p.text(value, x + size + 8, cy, w - size - 8, size, paper.sub, true, 'left', 14)
+  }
+  if (family) line('user', game.desc, y)
+  line('clock', family ? game.detail : game.desc, family ? y + 29 : y)
+}
+
+function collection (card, layout) {
+  const { kind, title, count, columns } = card
+  const { rows, width, coverWidth: w, coverHeight: h, rowHeight } = layout
+  const p = gamePage('push-' + kind, title, count, width, card)
+  const family = kind === 'family'
+  const [icon, label, color] = {
+    inventory: ['box', '新增游戏', paper.keys[1]],
+    family: ['home', '新增共享游戏', paper.keys[0]],
+    wishlist: ['heart', '加入愿望单', paper.keys[3]]
+  }[kind]
+  for (const [i, games] of rows.entries()) {
+    const y = 151 + i * rowHeight
+    if (columns === 1) {
+      const [game] = games
+      cover(p, game, 32, y, width - 64, h, w)
+      const top = y + (family ? 32 : kind === 'inventory' ? 68 : 45)
+      p.icon(icon, 56, top - 13, 26, color)
+      p.text(label, 94, top, 280, 23, color, true)
+      p.text(game.name, 56, top + 52, 336, 35, paper.ink, true, 'left', 17)
+      collectionDetails(p, game, family, 56, top + 101, 335, 20)
+      continue
+    }
+    let x = (width - games.length * (w + 18) + 18) / 2
+    for (const game of games) {
+      cover(p, game, x, y, w, rowHeight - 18, h, 'top')
+      coverTitle(p, game.name, x, y + h, w)
+      collectionDetails(p, game, family, x + 15, y + h + 68, w - 30, 18)
+      x += w + 18
+    }
+  }
+  return gameFooter(p, layout.height - 85, title + '　·　新增提醒')
+}
+
 export function pushSheet ({ card, layout }) {
   if (layout.presence) return presence(card.row, layout)
   if (card.row) return activity(card.row, layout)
   if (card.kind === 'group') return groupActivity(card, layout)
+  if (layout.rows) return collection(card, layout)
 }

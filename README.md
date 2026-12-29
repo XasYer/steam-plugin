@@ -347,7 +347,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | `#steam开启库存推送` | `#steam开启愿望单推送` |
 | --- | --- |
-| ![个人库存新增的 3 款游戏](./docs/previews/push-inventory.jpg) | ![白夜把蔚蓝加入愿望单的时间](./docs/previews/push-wishlist.jpg) |
+| ![个人库存新增的 3 款游戏](./docs/previews/push-inventory.jpg) | ![白夜把空洞骑士加入愿望单的时间](./docs/previews/push-wishlist.jpg) |
 
 <details>
 <summary>查看家庭库存来源和游戏降价详情</summary>

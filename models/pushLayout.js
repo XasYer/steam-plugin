@@ -43,11 +43,11 @@ export function pushLayout (card, renderScale) {
     default: {
       const { columns, games, kind } = card
       const lines = { inventory: 0, wishlist: 1, family: 2 }[kind]
-      layout.coverWidth = columns === 1 ? 328 : (width - 64 - (columns - 1) * 18) / columns
+      layout.coverWidth = columns === 1 ? 414 : (width - 64 - (columns - 1) * 18) / columns
       layout.coverHeight = Math.round(layout.coverWidth * 215 / 460)
-      layout.rowHeight = layout.coverHeight + (columns === 1 ? 24 : 84 + lines * 28)
+      layout.rowHeight = layout.coverHeight + 18 + (columns === 1 ? 0 : 64 + lines * 29)
       layout.rows = gridRows(games, columns)
-      layout.height = 104 + layout.rows.length * layout.rowHeight
+      layout.height = 151 + layout.rows.length * layout.rowHeight - 18 + 85
     }
   }
   const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1))
