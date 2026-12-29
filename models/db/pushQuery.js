@@ -1,6 +1,7 @@
 import { Config } from '#components'
 import { createPool } from '../utils/pool.js'
 import { Op, sequelize } from './base.js'
+import { findRows } from './rows.js'
 
 // SQLite 同时只允许一个写事务，避免并发 BEGIN 占满工作线程，阻塞持锁事务提交。
 const queueWrite = createPool(() => 1)
@@ -11,7 +12,7 @@ function idFilter (allow, deny) {
 }
 
 // 只有发送任务应用黑白名单。管理界面按指定群或用户查询，保留已屏蔽的订阅。
-export async function findPushes (table, { filter, scope, columns = {} }) {
+export function findPushes (table, { filter, scope, columns = {} }) {
   const where = { ...scope }
   if (Object.keys(columns).length) where[Op.or] = columns
   if (filter) {
@@ -21,10 +22,7 @@ export async function findPushes (table, { filter, scope, columns = {} }) {
     if (group) where.groupId = group
     if (bot) where.botId = bot
   }
-
-  // SQLite 的 raw 查询会把布尔列返回为数字，保留 Sequelize 的类型转换。
-  const rows = await table.findAll({ where })
-  return rows.map(row => row.dataValues)
+  return findRows(table, { where })
 }
 
 // 订阅表只有普通索引，查重与写入必须在同一写事务内，避免并发请求各新增一条。

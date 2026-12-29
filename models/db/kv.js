@@ -1,4 +1,5 @@
 import { sequelize, DataTypes } from './base.js'
+import { findRow } from './rows.js'
 
 /**
  * @typedef {Object} KVColumns
@@ -23,14 +24,10 @@ export const table = sequelize.define('kv', {
 /**
  * 查找
  * @param {string} key
- * @returns {Promise<string|null>} value
+ * @returns {Promise<KVColumns|undefined>}
  */
-export async function get (key) {
-  return await table.findOne({
-    where: {
-      key
-    }
-  }).then(res => res?.dataValues)
+export function get (key) {
+  return findRow(table, { where: { key } })
 }
 
 /**

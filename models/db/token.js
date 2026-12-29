@@ -1,5 +1,6 @@
 import { utils } from '#models'
 import { sequelize, DataTypes } from './base.js'
+import { findRow, findRows } from './rows.js'
 
 /**
  * @typedef {Object} TokenColumns
@@ -107,31 +108,19 @@ export async function hasLogin (userId, steamId) {
  * 查询accessToken
  * @param {string} userId
  * @param {string} steamId
- * @returns {Promise<TokenColumns|null>}
+ * @returns {Promise<TokenColumns|undefined>}
  */
-export async function getByUserIdAndSteamId (userId, steamId) {
-  userId = String(userId)
-  steamId = String(steamId)
-  return await table.findOne({
-    where: {
-      userId,
-      steamId
-    }
-  }).then(res => res?.dataValues)
+export function getByUserIdAndSteamId (userId, steamId) {
+  return findRow(table, { where: { userId: String(userId), steamId: String(steamId) } })
 }
 
 /**
  * 根据userId查询所有信息
  * @param {string} userId
- * @returns {Promise<TokenColumns[]|null>}
+ * @returns {Promise<TokenColumns[]>}
  */
-export async function getAllByUserId (userId) {
-  userId = String(userId)
-  return await table.findAll({
-    where: {
-      userId
-    }
-  }).then(res => res.map(item => item.dataValues))
+export function getAllByUserId (userId) {
+  return findRows(table, { where: { userId: String(userId) } })
 }
 
 /**
@@ -157,14 +146,14 @@ export async function del (userId, steamId, transaction) {
  * 查询所有accessToken
  * @returns {Promise<TokenColumns[]>}
  */
-export async function getAll () {
-  return await table.findAll().then(res => res.map(item => item.dataValues))
+export function getAll () {
+  return findRows(table)
 }
 
 /**
  * 获得绑定的accessToken数量
  * @returns {Promise<number>}
  */
-export async function count () {
-  return await table.count()
+export function count () {
+  return table.count()
 }

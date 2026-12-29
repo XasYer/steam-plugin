@@ -3,6 +3,7 @@ import { sequelize, DataTypes } from './base.js'
 import { del as statsDel } from './stats.js'
 import { del as tokenDel } from './token.js'
 import { del as familyInventoryDel } from './familyInventoryPush.js'
+import { findRow, findRows } from './rows.js'
 
 /**
  * @typedef {Object} UserColumns
@@ -116,14 +117,10 @@ export async function getBind (userId) {
 /**
  * 根据steamId获取数据
  * @param {string} steamId
- * @returns {Promise<UserColumns|null>}
+ * @returns {Promise<UserColumns|undefined>}
  */
-export async function getBySteamId (steamId) {
-  return await table.findOne({
-    where: {
-      steamId
-    }
-  }).then(result => result?.dataValues)
+export function getBySteamId (steamId) {
+  return findRow(table, { where: { steamId } })
 }
 
 /**
@@ -131,27 +128,22 @@ export async function getBySteamId (steamId) {
  * @param {string} userId
  * @returns {Promise<UserColumns[]>}
  */
-export async function getAllByUserId (userId) {
-  userId = String(userId)
-  return await table.findAll({
-    where: {
-      userId
-    }
-  }).then(result => result?.map(i => i.dataValues))
+export function getAllByUserId (userId) {
+  return findRows(table, { where: { userId: String(userId) } })
 }
 
 /**
  * 获取所有steamId以及对应的userId
  * @returns {Promise<UserColumns[]>}
  */
-export async function getAll () {
-  return await table.findAll().then(result => result?.map(i => i.dataValues))
+export function getAll () {
+  return findRows(table)
 }
 
 /**
  * 获得绑定的steamId数量
  * @returns {Promise<number>}
  */
-export async function count () {
-  return await table.count()
+export function count () {
+  return table.count()
 }

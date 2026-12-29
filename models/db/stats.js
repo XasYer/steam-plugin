@@ -1,4 +1,5 @@
 import { sequelize, DataTypes, fn, col } from './base.js'
+import { findRows } from './rows.js'
 
 /**
  * @typedef {Object} GameStatsColumns
@@ -241,7 +242,7 @@ export async function getAllByGroupId (groupId, limit = 10) {
         [i.key, 'DESC']
       ]
     }
-    result[i.ret] = await i.table.findAll(options).then(rows => rows.map(row => row?.dataValues))
+    result[i.ret] = await findRows(i.table, options)
   }
   return result
 }
