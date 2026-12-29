@@ -1,72 +1,5 @@
 import * as cards from './covers.js'
-import { Sheet, mix } from './sheet.js'
-import { gridColumns, gridRows } from '../gridColumns.js'
 import { wrap } from '../storeLayout.js'
-
-export const white = '#f4f8ff'
-export const muted = '#bdcdde'
-export const mint = '#87edd0'
-export const base = '#101d2c'
-
-export function gamePage (name, title, subtitle, width, owner, accent = mint) {
-  const p = new Sheet(name, width, base)
-  p.rect(0, 0, width, 236, { from: mix(base, accent, 0.14), to: base, vertical: true })
-  p.icon('steam', 32, 32, 49, white, '#183044')
-  p.text(title, 98, 56, width * 0.56 - 100, 38, white, true)
-  p.text(subtitle, 33, 114, width - 66, 20, muted)
-  if (owner) {
-    const end = width - (owner.avatar ? 106 : 32)
-    const w = width * 0.36
-    p.text(owner.name, end - w, owner.steamName ? 42 : 55, w, 23, white, true, 'right')
-    p.text(owner.steamName, end - w, 72, w, 18, muted, false, 'right')
-    if (owner.avatar) {
-      p.rect(width - 91, 25, 60, 60, mix(base, accent, 0.53), 30)
-      p.image(owner.avatar, width - 89, 27, 56, 56, 28)
-    }
-  }
-  return p
-}
-
-export function gameFooter (p, y, note) {
-  p.text('steam-plugin', 33, y + 34, 154, 16, muted, true)
-  p.text(note, 200, y + 34, p.width - 232, 16, muted, false, 'right')
-  return p.finish(y + 70)
-}
-
-export function section (p, y, title, detail, icon = 'playing', accent = mint) {
-  p.icon(icon, 33, y + 25, 26, accent)
-  p.text(title, 70, y + 38, p.width / 2 - 76, 24, white, true)
-  p.text(detail, p.width / 2, y + 38, p.width / 2 - 32, 18, muted, false, 'right')
-  return y + 74
-}
-
-export function gameWidth (count) {
-  return Math.max(920, 48 + gridColumns(count) * 278)
-}
-
-// 为长名称留出两行，避免标题挤占下方的价格、标签和 AppID。
-export function coverTitle (p, name, x, top, width) {
-  const title = wrap(name, (width - 30) / 17, 2)
-  title.forEach((line, i) => p.text(line, x + 15, top + 26 + (i - (title.length - 1) / 2) * 23,
-    width - 30, title.length === 1 ? 22 : 18, white, true, 'left', 15))
-}
-
-// 以实际展示的游戏数计算列数，最后一行居中，避免一个封面占满整行。
-export function coverGrid (p, games, y, infoHeight, draw, columns = gridColumns(games.length)) {
-  const w = Math.min(430, (p.width - 48) / columns - 16)
-  const art = Math.round(w * 215 / 460)
-  let i = 0
-  for (const row of gridRows(games, columns)) {
-    let x = (p.width - (w + 16) * row.length + 16) / 2
-    for (const game of row) {
-      p.image(game.image, x, y, w, art + infoHeight, 17, { cover: 'top', art, fallback: game.fallback })
-      draw(game, x, y + art, w, i++)
-      x += w + 16
-    }
-    y += art + infoHeight + 16
-  }
-  return y - (games.length ? 16 : 0)
-}
 
 function duration (minutes) {
   if (!minutes) return '未游玩'
@@ -84,7 +17,7 @@ function rollTime (p, game, x, y, w) {
 
 export function rollSheet ({ games, total, owner }) {
   const [first, ...rest] = games
-  const p = cards.gamePage('roll', '今天玩什么', '从 ' + total + ' 款库存游戏中随机抽取 ' + games.length + ' 款', gameWidth(rest.length), owner)
+  const p = cards.gamePage('roll', '今天玩什么', '从 ' + total + ' 款库存游戏中随机抽取 ' + games.length + ' 款', cards.gameWidth(rest.length), owner)
   const w = p.width - 64
   const h = Math.round(w * 0.285)
   const left = w * 0.41

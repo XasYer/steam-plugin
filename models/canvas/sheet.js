@@ -52,11 +52,11 @@ function drawPoster (ctx, image, place) {
   if (image && image.height > image.width) return photo(ctx, image, place)
   const { x, y, w, h, r, title, font } = place
   ctx.save()
-  box(ctx, x, y, w, h, '#203449', r)
+  box(ctx, x, y, w, h, '#f4dbab', r)
   ctx.clip()
   const height = image ? w * image.height / image.width : h * 0.39
   photo(ctx, image, { x, y: y + (h - height) / 2, w, h: height })
-  drawLabel(ctx, { label: title, x: x + w * 0.06, y: y + h * 0.77, w: w * 0.88, size: font, color: '#f4f8ff', bold: true, align: 'center', min: 14 })
+  drawLabel(ctx, { label: title, x: x + w * 0.06, y: y + h * 0.77, w: w * 0.88, size: font, color: '#302e30', bold: true, align: 'center', min: 14 })
   ctx.restore()
 }
 

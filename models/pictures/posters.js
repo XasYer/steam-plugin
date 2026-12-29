@@ -1,4 +1,4 @@
-import { gamePage, gameFooter } from './games.js'
+import { gamePage, gameFooter, ink } from './covers.js'
 import { gridColumns, gridRows } from '../gridColumns.js'
 
 // 先给长时游戏分配大海报。总面积额外增加不超过一半，长库存最多多占 24 个单元格。
@@ -52,10 +52,15 @@ export function posterSheet ({ data, username, steamName, avatar, count, playtim
   const width = Math.max(800, 54 + 239 * columns)
   const step = (width - 54) / columns
   const summary = `共 ${count} 款　·　累计 ${time(playtimeForever)}　·　近两周 ${time(playtime2weeks)}`
-  const p = gamePage('posters', '库存海报', summary, width, { name: username, steamName, avatar }, '#96b4ff')
+  const p = gamePage('posters', '库存海报', summary, width, { name: username, steamName, avatar })
   for (const { game, col, row, span } of slots) {
     const w = span * step - 10
-    p.image(game.image, 32 + col * step, 150 + row * step * 1.5, w, span * step * 1.5 - 10, 12, {
+    const x = 32 + col * step
+    const y = 150 + row * step * 1.5
+    const h = span * step * 1.5 - 10
+    p.rect(x, y, w + 4, h + 4, ink, 14)
+    p.rect(x - 2, y - 2, w + 4, h + 4, ink, 14)
+    p.image(game.image, x, y, w, h, 12, {
       poster: true, title: game.title || '', fallback: game.fallback, font: Math.min(32, w * 0.075)
     })
   }

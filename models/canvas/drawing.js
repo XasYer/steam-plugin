@@ -20,9 +20,9 @@ export function photo (ctx, image, { x, y, w, h, r = 0, alignX = 0.5, alignY = 0
     const sh = h / k
     ctx.drawImage(image, (image.width - sw) * alignX, (image.height - sh) * alignY, sw, sh, x, y, w, h)
   } else {
-    box(ctx, x, y, w, h, '#254159')
+    box(ctx, x, y, w, h, '#f4dbab')
     const size = Math.min(w, h) * 0.56
-    steamMark(ctx, x + (w - size) / 2, y + (h - size) / 2, '#89abc5', '#254159', size)
+    steamMark(ctx, x + (w - size) / 2, y + (h - size) / 2, '#a87c4d', '#f4dbab', size)
   }
   ctx.restore()
 }

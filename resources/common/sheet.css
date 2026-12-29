@@ -5,8 +5,8 @@ body { font-family: MiSans,sans-serif; transform-origin: 0 0; }
 main { position: relative; overflow: hidden; }
 figure, img, i, svg, span { position: absolute; }
 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.22; transform: translateY(-50%); }
-figure { background: #254159; overflow: hidden; }
-figure svg { width: 56%; height: 56%; top: 22%; left: 22%; color: #89abc5; }
+figure { background: #f4dbab; overflow: hidden; }
+figure svg { width: 56%; height: 56%; top: 22%; left: 22%; color: #a87c4d; --logo: #f4dbab; }
 img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pixel { background: transparent; }
 .pixel img { image-rendering: pixelated; object-position: top; }
@@ -14,7 +14,7 @@ img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 .cover { --bg: #203849; background: var(--bg); }
 .cover.paper { --bg: #f4ebd8; }
-.cover div { position: absolute; top: 0; right: 0; background: #254159; width: 100%; height: var(--art); }
+.cover div { position: absolute; top: 0; right: 0; background: #f4dbab; width: 100%; height: var(--art); }
 .cover.right div { width: var(--art); height: 100%; }
 .cover div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 80%,var(--bg)); }
 .cover.right div::after { left: -1px; background: linear-gradient(to right,var(--bg),transparent 34%); }
@@ -23,9 +23,9 @@ img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover.paper.right div::after { background: linear-gradient(to right,var(--bg) 11.2%,transparent 40%); }
 .cover.paper svg { color: #a87c4d; --logo: #f4dbab; width: 48%; height: 48%; top: 26%; left: 26%; }
 
-.poster { background: #203449; }
+.poster { background: #f4dbab; }
 .poster img { object-fit: contain; }
 .poster svg { height: 22%; top: 39%; }
-.poster span { top: 77%; left: 6%; width: 88%; text-align: center; font-weight: 700; color: #f4f8ff; }
+.poster span { top: 77%; left: 6%; width: 88%; text-align: center; font-weight: 700; color: #302e30; }
 .poster.loaded svg, .poster.portrait span { display: none; }
 .poster.portrait img { object-fit: cover; }
