@@ -32,11 +32,9 @@ export function pushLayout (card, renderScale) {
   const layout = { width, status: card.kind === 'group' ? groupStatusColors : statusColors }
   switch (card.kind) {
     case 'hero':
-      layout.height = 226
-      break
     case 'compact':
       if (card.row.type === 'status') layout.presence = presenceLayout(card.row)
-      layout.height = layout.presence ? 336 : 152
+      layout.height = layout.presence ? 336 : 391
       break
     case 'group':
       layout.height = 96 + card.rows.length * 148 + Math.ceil(card.states.length / 2) * 98

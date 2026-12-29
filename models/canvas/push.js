@@ -1,6 +1,5 @@
 import { pushSheet } from '../pictures/push.js'
 import { renderManual } from './sheet.js'
-import pushPalette from '../../resources/push/palette.cjs'
 import { Config } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
@@ -24,60 +23,10 @@ function statusBadge (ctx, label, x, centerY, tone, large = false) {
   text(ctx, label, x + padding, centerY + size * 0.36, size, tone.color, width, 'Bold')
 }
 
-function drawHero (ctx, row, cover, face, tone) {
-  const { bg, ink, muted, accent, glow: highlight } = pushPalette(cover, true, canvasPKG.createCanvas) || {
-    bg: '#19374e', ink: '#ffffff', muted: '#d3e4ee', accent: '#aef8c4', glow: '#5ed3ff41'
-  }
-  box(ctx, 0, 0, 830, 226, bg)
-  if (cover) photo(ctx, cover, { x: 345, y: 0, w: 485, h: 226 })
-  else steamMark(ctx, 579, 20, '#ffffff38', bg, 186)
-  box(ctx, 0, 0, 560, 226, gradient(ctx, 560, [0, bg], [0.65, bg], [1, bg + '00']))
-  const glow = ctx.createRadialGradient(66, -36, 0, 66, -36, 360)
-  glow.addColorStop(0, highlight)
-  glow.addColorStop(1, highlight.slice(0, 7) + '00')
-  box(ctx, 0, 0, 450, 226, glow)
-  for (let x = 246; x < 414; x += 11) {
-    for (let y = 6; y < 96; y += 11) box(ctx, x, y, 2, 2, ink + '19', 1)
-  }
-  avatar(ctx, face, 33, 26, 54, '#ffffff88')
-  if (row.status) statusDot(ctx, 79, 72, tone.color, tone.bg)
-  const { steamName } = row.users[0]
-  const y = steamName ? 48 : 63
-  const x = 104 + text(ctx, row.names, 104, y, 28, ink, 170, 'Bold')
-  if (row.type === 'start') bars(ctx, x + 19, y - 10, accent)
-  else box(ctx, x + 22, y - 17, 14, 14, accent, 3)
-  text(ctx, row.action, x + 54, y - 2, 23, accent, 90, 'Bold')
-  if (steamName) text(ctx, 'Steam · ' + steamName, 104, 77, 19, muted, 284)
-  ctx.font = '44px Bold'
-  const size = Math.max(29, Math.min(44, 44 * 367 / ctx.measureText(row.title).width))
-  text(ctx, row.title, 31, 141, size, ink, 368, 'Bold')
-  steamMark(ctx, 33, 171, muted, bg, 26)
-  const detail = text(ctx, row.detail, 71, 192, 21, muted, row.status ? 251 : 347)
-  if (row.status) statusBadge(ctx, row.status, 71 + detail + 12, 184, tone)
-}
-
 function changeTitle (ctx, row, x, y, width, ink, muted) {
   const prev = text(ctx, row.previous, x, y, 27, muted, (width - 48) / 2, 'Bold')
   text(ctx, '→', x + prev + 10, y, 27, muted, 32, 'Bold')
   text(ctx, row.title, x + prev + 48, y, 29, ink, width - prev - 48, 'Bold')
-}
-
-function drawSwitch (ctx, row, cover, face, tone) {
-  const { bg, edge, ink, muted } = pushPalette(face, false, canvasPKG.createCanvas) || {
-    bg: '#eef2f6', edge: '#dbe4ed', ink: '#232b43', muted: '#535f78'
-  }
-  box(ctx, 0, 0, 830, 152, gradient(ctx, 830, [0, bg], [1, edge]))
-  avatar(ctx, face, 24, 24, 104, '#ffffff88', 24)
-  statusDot(ctx, 121, 120, tone.color, bg, 10, 4)
-  const maxName = row.status ? 150 : 243
-  const { steamName } = row.users[0]
-  const y = steamName ? 43 : 57
-  const x = 153 + text(ctx, row.names, 153, y, 29, ink, maxName, 'Bold') + 16
-  const action = text(ctx, row.action, x, y - 2, 23, muted)
-  if (row.status) statusBadge(ctx, row.status, x + action + 12, y - 11, tone, true)
-  if (steamName) text(ctx, 'Steam · ' + steamName, 153, 75, 19, muted, 390)
-  changeTitle(ctx, row, 153, steamName ? 122 : 110, 390, ink, muted)
-  photo(ctx, cover, { x: 567, y: 19, w: 241, h: 113, r: 14 })
 }
 
 function drawGroup (ctx, card, layout, slots) {
@@ -229,16 +178,7 @@ export async function render (card, layout, signal = AbortSignal.timeout(12000))
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
   ctx.scale(scale, scale)
   ctx.imageSmoothingQuality = 'high'
-  if (card.row) {
-    const { row } = card
-    const { status } = layout
-    const cover = row.image
-    const images = {}
-    await drawImages(ctx, [{ source: cover, id: 'cover' }, { source: row.users[0].avatar, id: 'face' }],
-      (ctx, image, slot) => { images[slot.id] = image }, signal)
-    const draw = card.kind === 'hero' ? drawHero : drawSwitch
-    draw(ctx, row, images.cover, images.face, row.online === false ? status.offline : status.online)
-  } else if (card.kind === 'sale') {
+  if (card.kind === 'sale') {
     const offers = card.games.map((game, index) => ({ source: game.image, game, y: index * 214 }))
     await drawImages(ctx, offers, drawSale, signal)
   } else {
