@@ -13,7 +13,8 @@ import { storeLayout } from '../models/storeLayout.js'
 import { chartsLayout } from '../models/chartsLayout.js'
 import { discountsLayout } from '../models/discountsLayout.js'
 import { achievementLayout } from '../models/achievementLayout.js'
-import { displayLimit, gridColumns, gridRows } from '../models/gridColumns.js'
+import { galleryData, gallerySheet } from '../models/pictures/gallery.js'
+import { displayLimit } from '../models/gridColumns.js'
 import { join } from 'path'
 import { logger, puppeteer } from '#lib'
 import { canvas, utils } from '#models'
@@ -27,7 +28,10 @@ const panels = new Map([
   ['inventory/index', prepareList]
 ])
 
-const hours = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+// 这些页面先给 DLC 提供原始布局。仅在需要内置模板时才排版，两个引擎共用结果。
+const manuals = new Map([
+  ['inventory/gallery', gallerySheet]
+])
 
 function scale (pct = 1) {
   const scale = Math.min(2, Math.max(0.5, Config.other.renderScale / 100))
@@ -151,32 +155,17 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     draw = images => canvas.recent.render(params, data.layout, images)
   } else if (path === 'inventory/gallery') {
     const games = await prepareGames(params.games, true)
-    const columns = gridColumns(games.length)
-    const hidden = params.count - games.length
-    const gallery = {
-      ...params, games, columns, hidden,
-      title: params.title || '的游戏库',
-      order: (params.order || '按累计时长排列') + (hidden ? `  ·  已隐藏 ${hidden} 款` : '')
-    }
-    draw = images => canvas.gallery.render(gallery, columns, images)
-    Object.assign(data, gallery)
-    if (!data.summary) {
-      data.playtimeForever = hours.format(params.playtimeForever / 60)
-      data.playtime2weeks = hours.format(params.playtime2weeks / 60)
-    }
-    data.games = games.map((game, index) => ({
-      ...game,
-      rank: String(index + 1).padStart(2, '0'),
-      hours: hours.format((game.playtime_forever || 0) / 60),
-      recent: game.playtime_2weeks ? hours.format(game.playtime_2weeks / 60) : '',
-      fallback: utils.steam.getHeaderImgUrlByAppid(game.appid)
-    }))
-    data.rows = gridRows(data.games, columns)
+    for (const game of games) game.fallback = utils.steam.getHeaderImgUrlByAppid(game.appid)
+    Object.assign(data, galleryData({ ...params, games }))
   }
   if (theme) {
     const image = await renderOverride(theme, extra ? { ...extra, ...data } : data, signal, deadline)
     signal.throwIfAborted()
     if (image) return image
+  }
+  const manual = manuals.get(path)
+  if (manual && !params.tplFile && !options.draw) {
+    return renderTemplate('common/sheet', { sheet: manual(data) }, options, signal, deadline)
   }
   const canDraw = typeof draw === 'function' && (draw === options.draw || canvas.hasCanvas)
   const drawImage = () => {
