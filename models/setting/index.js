@@ -7,7 +7,7 @@ function proxyValue (value) {
 
 export const cfgSchema = {
   steam: {
-    title: 'API设置',
+    title: 'API 设置',
     cfg: {
       apiKey: {
         title: 'Steam Web API Key',
@@ -18,7 +18,7 @@ export const cfgSchema = {
         component: 'GTags'
       },
       proxy: {
-        title: 'proxy代理',
+        title: '网络代理',
         key: 'proxy',
         type: 'string',
         def: '',
@@ -31,10 +31,10 @@ export const cfgSchema = {
         type: 'string',
         def: '',
         input: proxyValue,
-        desc: '通用反代 比如填写: https://example.com/{{url}} 则会替换 {{url}} 为实际请求的url'
+        desc: '使用 {{url}} 代表实际请求地址，如 https://example.com/{{url}}'
       },
       apiProxy: {
-        title: 'api反代',
+        title: 'API 反代',
         key: 'api反代',
         type: 'string',
         def: '',
@@ -42,7 +42,7 @@ export const cfgSchema = {
         desc: '替换https://api.steampowered.com为自定义地址'
       },
       storeProxy: {
-        title: 'store反代',
+        title: '商店反代',
         key: 'store反代',
         type: 'string',
         def: '',
@@ -76,10 +76,10 @@ export const cfgSchema = {
     }
   },
   other: {
-    title: '其他设置',
+    title: '通用设置',
     cfg: {
       renderType: {
-        title: '渲染图片方式',
+        title: '图片渲染方式',
         key: '图片',
         type: 'number',
         def: 1,
@@ -88,10 +88,10 @@ export const cfgSchema = {
         input: (n) => Math.max(1, n * 1 || 2),
         component: 'RadioGroup',
         options: [
-          { label: 'puppeteer', value: 1 },
-          { label: 'canvas', value: 2 }
+          { label: 'Puppeteer', value: 1 },
+          { label: 'Canvas', value: 2 }
         ],
-        desc: '搜索、游戏详情、库存、愿望单、群友查询和推送图片使用的渲染器，1 为 Puppeteer，2 为 Canvas'
+        desc: '1 为 Puppeteer，2 为 Canvas。支持双引擎的图片在浏览器截图失败时会自动改用 Canvas'
       },
       renderScale: {
         title: '渲染精度',
@@ -104,20 +104,20 @@ export const cfgSchema = {
         desc: '可选值50~200，设置高精度会提高图片的精细度，但因图片较大可能会影响渲染与发送速度'
       },
       hiddenLength: {
-        title: '隐藏长度',
+        title: '最大展示数量',
         key: '隐藏',
         type: 'number',
         min: 1,
         def: 99,
         input: (n) => Math.max(1, n * 1 || 99),
-        desc: '比如库存等超过设置的长度后会隐藏剩余的游戏, 避免太多而导致截图失败'
+        desc: '库存等列表只绘制指定数量的项目，超出部分自动隐藏'
       },
       steamAvatar: {
-        title: '展示steam头像',
+        title: '展示 Steam 头像',
         key: '展示头像',
         type: 'boolean',
         def: true,
-        desc: '是否展示steam头像, 可能会有18+头像'
+        desc: '显示 Steam 头像，可能包含成人内容'
       },
       rollGameCount: {
         title: '游戏推荐数量',
@@ -126,7 +126,7 @@ export const cfgSchema = {
         min: 1,
         def: 3,
         input: (n) => Math.max(1, n * 1 || 3),
-        desc: 'roll游戏推荐的游戏数量'
+        desc: '从库存随机抽取的游戏数量'
       },
       statsCount: {
         title: '统计数据数量',
@@ -135,10 +135,10 @@ export const cfgSchema = {
         min: 1,
         def: 10,
         input: (n) => Math.max(1, n * 1 || 10),
-        desc: '群统计数据数量 (由steam-plugin统计)'
+        desc: '每张群统计榜单最多展示的条目数'
       },
       inventoryMode: {
-        title: 'steam库存发送模版',
+        title: '库存图片模板',
         key: '库存模式',
         type: 'number',
         def: 1,
@@ -361,7 +361,7 @@ export const cfgSchema = {
         key: '降价推送',
         type: 'number',
         def: 0,
-        desc: '是否开启降价推送 0关闭 1绑定acceseToken可添加 2所有人可添加',
+        desc: '0 关闭，1 仅登录用户可添加，2 所有人可添加',
         input: (n) => {
           if (n >= 0 && n <= 2) {
             return n * 1
@@ -372,7 +372,7 @@ export const cfgSchema = {
         component: 'RadioGroup',
         options: [
           { label: '关闭', value: 0 },
-          { label: '绑定acceseToken可添加', value: 1 },
+          { label: '登录后可添加', value: 1 },
           { label: '所有人可添加', value: 2 }
         ]
       },
@@ -400,14 +400,14 @@ export const cfgSchema = {
         key: '降价推送间隔',
         type: 'string',
         def: '0 5 12 * * ?',
-        desc: '库存推送时间间隔 可以是cron 也可以是数字 单位分钟'
+        desc: '降价推送间隔，可填 Cron 表达式或分钟数'
       },
       userInventoryChange: {
         title: '库存变化推送',
         key: '库存推送',
         type: 'number',
         def: 0,
-        desc: '是否开启库存推送 0关闭 1绑定acceseToken可开启 2所有人可开启 不能批量查询',
+        desc: '0 关闭，1 仅登录用户可开启，2 所有人可开启。不支持批量查询',
         input: (n) => {
           if (n >= 0 && n <= 2) {
             return n * 1
@@ -418,7 +418,7 @@ export const cfgSchema = {
         component: 'RadioGroup',
         options: [
           { label: '关闭', value: 0 },
-          { label: '绑定acceseToken可开启', value: 1 },
+          { label: '登录后可开启', value: 1 },
           { label: '所有人可开启', value: 2 }
         ]
       },
@@ -434,7 +434,7 @@ export const cfgSchema = {
         key: '愿望单推送',
         type: 'number',
         def: 0,
-        desc: '是否开启愿望单推送 0关闭 1绑定acceseToken可开启 2所有人可开启 不能批量查询',
+        desc: '0 关闭，1 仅登录用户可开启，2 所有人可开启。不支持批量查询',
         input: (n) => {
           if (n >= 0 && n <= 2) {
             return n * 1
@@ -445,7 +445,7 @@ export const cfgSchema = {
         component: 'RadioGroup',
         options: [
           { label: '关闭', value: 0 },
-          { label: '绑定acceseToken可开启', value: 1 },
+          { label: '登录后可开启', value: 1 },
           { label: '所有人可开启', value: 2 }
         ]
       },
@@ -457,7 +457,7 @@ export const cfgSchema = {
         desc: '愿望单推送时间间隔 可以是cron 也可以是数字 单位分钟'
       },
       pushApi: {
-        title: '推送请求api',
+        title: '推送接口',
         key: '推送api',
         type: 'number',
         def: 2,
@@ -477,7 +477,7 @@ export const cfgSchema = {
           { label: '需要请求两个接口', value: 3 },
           { label: '随机', value: 4 }
         ],
-        desc: '推送消息的api 请查看default_config/push.yaml的注释'
+        desc: '接口选项详见 default_config/push.yaml'
       },
       randomBot: {
         title: '随机推送Bot',

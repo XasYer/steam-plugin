@@ -78,9 +78,8 @@ const rule = {
       groups.setAll = { setAll: (await redis.get('steam-plugin:set-all')) == 1 }
 
       return await Render.render('setting/index', {
-        schema,
-        groups
-      }, { e, scale: 1.4 })
+        schema, groups, selected: key
+      })
     }
   },
   push: {
