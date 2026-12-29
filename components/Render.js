@@ -155,7 +155,6 @@ async function renderTemplate (path, params, options, signal, deadline, theme) {
     data.layout = groupLayout(params.page, Config.other.renderScale)
   } else if (path === 'push/index') {
     data.layout = pushLayout(params.card, Config.other.renderScale)
-    draw = images => canvas.push.render(params.card, data.layout, images)
   } else if (path === 'inventory/wishlist') {
     data.layout = wishlistLayout(params, Config.other.renderScale)
   } else if (path === 'inventory/recent') {

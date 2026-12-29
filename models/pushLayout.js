@@ -38,7 +38,8 @@ export function pushLayout (card, renderScale) {
       layout.height = 102 + card.rows.length * layout.gameStep + Math.ceil(card.states.length / 2) * layout.stateStep + 62
       break
     case 'sale':
-      layout.height = card.games.length * 214
+      layout.rowHeight = 202
+      layout.height = 102 + card.games.length * layout.rowHeight + 67
       break
     default: {
       const { columns, games, kind } = card

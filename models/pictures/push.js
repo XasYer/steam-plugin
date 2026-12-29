@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { banner, dark, footer, frame, page, paper } from './manual.js'
 import { portrait, nickname } from './group.js'
-import { cover, coverTitle, gamePage, gameFooter } from './covers.js'
+import { cover, coverTitle, gamePage, gameFooter, priceRow } from './covers.js'
 
 // 通知只用一行标题，给头像、封面和本次动态留出空间。
 function notice (key, title, detail, width) {
@@ -187,9 +187,27 @@ function collection (card, layout) {
   return gameFooter(p, layout.height - 85, title + '　·　新增提醒')
 }
 
+function sale (card, layout) {
+  const p = notice('sale', '降价提醒', card.games.length + ' 款游戏', layout.width)
+  for (const [i, game] of card.games.entries()) {
+    const y = 102 + i * layout.rowHeight
+    const { original, current, discount } = game.price
+    cover(p, game, 32, y, layout.width - 64, layout.rowHeight - 18, 414)
+    const top = y + (game.desc ? 43 : 61)
+    p.text(game.name || 'AppID ' + game.appid, 56, top, 337, 30, paper.ink, true, 'left', 17)
+    priceRow(p, { hero: true, original, current, discount: '−' + discount + '%' }, 56, top + 56, 335)
+    if (game.desc) {
+      p.icon('clock', 56, y + 133, 22, paper.keys[3])
+      p.text(game.desc, 87, y + 144, 303, 19, paper.keys[3], true, 'left', 14)
+    }
+  }
+  return gameFooter(p, layout.height - 85, '降价提醒　·　价格以 Steam 商店为准')
+}
+
 export function pushSheet ({ card, layout }) {
   if (layout.presence) return presence(card.row, layout)
   if (card.row) return activity(card.row, layout)
   if (card.kind === 'group') return groupActivity(card, layout)
-  if (layout.rows) return collection(card, layout)
+  if (card.kind === 'sale') return sale(card, layout)
+  return collection(card, layout)
 }

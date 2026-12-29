@@ -76,3 +76,17 @@ export function coverGrid (p, games, y, infoHeight, draw, columns = gridColumns(
   }
   return y - (games.length ? 16 : 0)
 }
+
+// 愿望单、订阅清单和降价通知共用折扣、原价与现价的排列方式。
+export function priceRow (p, card, x, y, w) {
+  const { hero, current, original, discount, regular } = card
+  const badge = hero ? 79 : 56
+  const h = hero ? 34 : 27
+  if (discount) {
+    p.rect(x, y - h / 2, badge, h, tabs[0], 7, true)
+    p.text(discount, x, y, badge, hero ? 22 : 16, mint, true, 'center', 13)
+    if (original) p.text('原价 ' + original, x + badge + 8, y, w * 0.6 - badge - 12, hero ? 17 : 15, muted, false, 'left', 12)
+  } else if (regular) p.text('原价', x, y, w * 0.42, 16, muted)
+  const room = discount ? w * 0.4 : w * 0.58
+  p.text(current, x + w - room, y, room, hero ? 33 : 23, ink, true, 'right', 13)
+}
