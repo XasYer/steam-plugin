@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="{{pluResPath}}group/index.css">
+  {{if page.boards}}
+  <link rel="stylesheet" href="{{pluResPath}}group/stats.css">
+  <script src="{{pluResPath}}push/palette.cjs"></script>
+  {{/if}}
   <script src="{{pluResPath}}push/images.js"></script>
 </head>
 <body style="transform:scale({{layout.scale}})">
@@ -27,11 +31,17 @@
     <symbol id="online" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/></symbol>
     <symbol id="offline" viewBox="0 0 24 24"><path d="M7 6V18M17 6V18" stroke-width="5"/></symbol>
     <symbol id="other" viewBox="0 0 24 24"><path d="M4 12h2M11 12h2M18 12h2"/></symbol>
+    <symbol id="crown" viewBox="0 0 24 24"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2.5 10h-13zM6 20h12"/></symbol>
   </svg>
-  <main id="container" class="{{page.playing ? 'night' : 'day'}}" style="height:{{layout.height}}px">
+  <main id="container" class="{{layout.night ? 'night' : 'day'}}" style="height:{{layout.height}}px">
     <header>
       <img class="banner" src="{{pluResPath}}group/{{layout.banner}}" alt="">
       <h1><svg><use href="#steam"/></svg>{{layout.title}}</h1>
+      {{if page.boards}}
+      <div class="summary board-summary">
+        <svg class="icon"><use href="#group"/></svg><b>{{page.group}}</b><i></i>{{page.summary}}
+      </div>
+      {{else}}
       <div class="summary">
         <svg class="icon"><use href="#clock"/></svg><b>{{page.time}}</b><i></i>
         {{if !page.playing}}
@@ -42,8 +52,43 @@
           暂无群友在玩游戏
         {{/if}}
       </div>
+      {{/if}}
     </header>
-    {{if page.playing}}
+    {{if page.boards}}
+      {{each layout.sections board}}
+      <section class="board {{if board.time}}duration{{/if}}" style="top:{{board.top}}px">
+        <h2><svg class="icon"><use href="#{{board.icon}}"/></svg>{{board.title}}</h2>
+        {{if board.panel}}<div class="panel" style="top:{{board.start}}px;height:{{board.panel}}px"></div>{{/if}}
+        {{each board.cells cell}}
+        <div class="entry {{board.isGame ? 'game-card' : 'person'}} {{if cell.rank === 1}}leader{{/if}} {{if cell.split}}divide{{/if}} {{if cell.rule}}above{{/if}}"
+          data-palette style="left:{{cell.left}}px;top:{{cell.top}}px;width:{{cell.width}}px;height:{{cell.height}}px">
+          {{if board.isGame}}
+          <div class="cover {{if cell.banner}}hero{{/if}}">
+            <svg><use href="#steam"/></svg>
+            {{if cell.image}}<img src="{{cell.image}}" data-fallback="{{cell.fallback}}" crossorigin="anonymous" data-tone="tile" alt="">{{/if}}
+          </div>
+          {{/if}}
+          {{if cell.rank === 1}}
+          <div class="first"><svg class="icon"><use href="#crown"/></svg>榜首</div>
+          {{else}}
+          <i class="rank n{{cell.rank}}">{{cell.rank}}</i>
+          {{/if}}
+          {{if board.isGame}}
+          <b class="game-title" data-fit="{{cell.rank === 1 ? 26 : 17}}">{{cell.name}}</b>
+          {{else}}
+          <div class="face">
+            <svg><use href="#steam"/></svg>
+            {{if cell.avatar}}<img src="{{cell.avatar}}" {{if cell.rank === 1}}crossorigin="anonymous" data-tone="tile"{{/if}} alt="">{{/if}}
+          </div>
+          <div class="names"><b>{{cell.name}}</b>{{if cell.steamName}}<span>{{cell.steamName}}</span>{{/if}}</div>
+          {{/if}}
+          <div class="amount"><b data-fit>{{cell.value}}</b><span>{{cell.unit}}</span></div>
+        </div>
+        {{/each}}
+      </section>
+      {{/each}}
+      <footer><b>steam-plugin</b><span>群内累计统计　·　时长单位为小时</span></footer>
+    {{else if page.playing}}
       {{each layout.cards card}}
       <article class="{{if card.wide}}wide{{else if card.compact}}compact{{/if}} {{if card.width < 150}}six{{/if}}" style="top:{{card.top}}px;left:{{card.left}}px;width:{{card.width}}px;height:{{card.height}}px;--base:{{card.bg}};--accent:{{card.accent}};{{if card.compact}}--cover:{{card.coverHeight}}px;--title:{{card.titleSize}}px{{/if}}">
         <div class="cover {{if card.roster}}fade{{/if}}">

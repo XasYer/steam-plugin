@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { Config, Version } from '#components'
 import { canvasPKG, createCanvas, drawImages, toImage } from './canvas.js'
 import { avatar, bars, box, icon, photo, statusDot, steamMark, text } from './drawing.js'
+import { drawBoards } from './groupStats.js'
 
 const ink = '#142d49'
 const muted = '#5f748c'
@@ -22,8 +23,8 @@ function center (ctx, label, x, y, size, color, width) {
 
 function header (ctx, page, layout, banner) {
   const { playing, active, gameCount, total } = page
-  const main = playing ? white : ink
-  const sub = playing ? '#c3d5f1' : '#385a76'
+  const main = layout.night ? white : ink
+  const sub = layout.night ? '#c3d5f1' : '#385a76'
   if (banner) {
     ctx.save()
     ctx.beginPath()
@@ -33,8 +34,15 @@ function header (ctx, page, layout, banner) {
     ctx.drawImage(banner, 200, 0, 720, 192)
     ctx.restore()
   }
-  steamMark(ctx, 36, 39, main, playing ? '#1e3554' : '#dcf6fe', 50)
+  steamMark(ctx, 36, 39, main, layout.night ? '#1e3554' : '#dcf6fe', 50)
   text(ctx, layout.title, 103, 81, 44, main, 400, 'Bold')
+  if (page.boards) {
+    icon(ctx, 'group', 38, 119, 24, sub)
+    const end = 73 + text(ctx, page.group, 73, 139, 23, sub, 170, 'Bold')
+    box(ctx, end + 17, 128, 6, 6, sub, 3)
+    text(ctx, page.summary, end + 40, 139, 23, sub, 220)
+    return
+  }
   icon(ctx, 'clock', 38, 119, 24, sub)
   text(ctx, page.time, 73, 139, 23, sub, 82, 'Bold')
   box(ctx, 156, 128, 6, 6, sub, 3)
@@ -232,26 +240,27 @@ function drawStatus (ctx, page, layout, add) {
 
 export async function render (page, layout, signal = AbortSignal.timeout(12000)) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
-  const { width, height, scale } = layout
+  const { width, height, scale, night } = layout
   const { canvas, ctx } = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
   ctx.scale(scale, scale)
   ctx.imageSmoothingQuality = 'high'
-  const bg = page.playing ? '#0e182b' : '#eff5fb'
+  const bg = night ? '#0e182b' : '#eff5fb'
   box(ctx, 0, 0, width, height, bg)
-  box(ctx, 0, 0, width, 320, gradient(ctx, 0, 0, 0, 320, page.playing ? '#101c33' : '#e6f5ff', bg))
+  box(ctx, 0, 0, width, 320, gradient(ctx, 0, 0, 0, 320, night ? '#101c33' : '#e6f5ff', bg))
   const glow = ctx.createRadialGradient(214, -30, 0, 214, -30, 382)
-  glow.addColorStop(0, page.playing ? '#274a7bd7' : '#cdfafdc9')
-  glow.addColorStop(1, page.playing ? '#274a7b00' : '#cdfafd00')
+  glow.addColorStop(0, night ? '#274a7bd7' : '#cdfafdc9')
+  glow.addColorStop(1, night ? '#274a7b00' : '#cdfafd00')
   box(ctx, 0, 0, width, 360, glow)
 
   // 相同的游戏封面和头像仅解码一次，完成后直接绘制到所有位置。
   const slots = new Map()
-  function add (source, draw) {
-    if (!slots.has(source)) slots.set(source, { source, draws: [] })
+  function add (source, draw, fallback) {
+    if (!slots.has(source)) slots.set(source, { source, fallback, draws: [] })
     slots.get(source).draws.push(draw)
   }
   add(join(Version.pluginPath, 'resources', 'group', layout.banner), image => header(ctx, page, layout, image))
-  if (page.playing) drawPlaying(ctx, layout, add)
+  if (page.boards) drawBoards(ctx, layout, add)
+  else if (page.playing) drawPlaying(ctx, layout, add)
   else drawStatus(ctx, page, layout, add)
   await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
     for (const draw of slot.draws) draw(image)

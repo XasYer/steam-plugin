@@ -139,14 +139,47 @@ function statusLayout ({ members, stats }) {
   }
 }
 
+// 每榜第一名单独展示。游戏封面末行居中，群友名单各行均分整行，避免留下孤立的一格。
+function statsLayout (boards) {
+  let top = 180
+  const sections = boards.map(({ rows, isGame, ...board }) => {
+    const [first, ...rest] = rows
+    const leadHeight = isGame ? 157 : 114
+    const cells = [{ ...first, left: 0, top: 69, width: 856, height: leadHeight }]
+    const columns = Math.min(3, rest.length || 1)
+    const gap = isGame ? 13 : 0
+    const start = 69 + leadHeight + (rest.length ? 13 : 0)
+    const width = (856 + gap) / Math.max(2, columns) - gap
+    const height = isGame ? (columns < 3 ? 185 : 147) : 91
+    let bottom = start
+    for (const line of gridRows(rest, columns)) {
+      const w = isGame ? width : 856 / line.length
+      const offset = (856 + gap - line.length * (w + gap)) / 2
+      for (const [i, entry] of line.entries()) {
+        cells.push({
+          ...entry, left: offset + i * (w + gap), top: bottom, width: w, height,
+          split: i > 0, rule: bottom > start
+        })
+      }
+      bottom += height + gap
+    }
+    if (rest.length) bottom -= gap
+    const section = { ...board, top, isGame, cells, start, panel: isGame ? 0 : bottom - start }
+    top += bottom
+    return section
+  })
+  return { sections, height: top + 94 }
+}
+
 // 两种引擎共用卡片位置、分组及画布尺寸。限制超长图的总像素数。
 export function groupLayout (page, renderScale) {
-  const layout = page.playing ? gameLayout(page.members) : statusLayout(page)
+  const layout = page.boards ? statsLayout(page.boards) : page.playing ? gameLayout(page.members) : statusLayout(page)
+  const night = page.boards ? page.night : page.playing
   const width = 920
   const scale = Math.min(2, Math.max(0.5, Number(renderScale) / 100 || 1),
     15500 / layout.height, Math.sqrt(16000000 / (width * layout.height)))
   return {
-    ...layout, width, scale, banner: page.playing ? 'night.png' : 'day.png',
-    title: page.playing ? '群友在玩什么' : '群友状态'
+    ...layout, width, scale, night, banner: night ? 'night.png' : 'day.png',
+    title: page.boards ? '群友统计' : page.playing ? '群友在玩什么' : '群友状态'
   }
 }

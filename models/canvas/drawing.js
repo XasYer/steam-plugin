@@ -8,7 +8,7 @@ export function box (ctx, x, y, w, h, color, radius = 0) {
   ctx.fill()
 }
 
-export function photo (ctx, image, { x, y, w, h, r = 0, alignX = 0.5 }) {
+export function photo (ctx, image, { x, y, w, h, r = 0, alignX = 0.5, alignY = 0.5 }) {
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(x, y, w, h, r)
@@ -17,7 +17,7 @@ export function photo (ctx, image, { x, y, w, h, r = 0, alignX = 0.5 }) {
     const k = Math.max(w / image.width, h / image.height)
     const sw = w / k
     const sh = h / k
-    ctx.drawImage(image, (image.width - sw) * alignX, (image.height - sh) / 2, sw, sh, x, y, w, h)
+    ctx.drawImage(image, (image.width - sw) * alignX, (image.height - sh) * alignY, sw, sh, x, y, w, h)
   } else {
     box(ctx, x, y, w, h, '#254159')
     const size = Math.min(w, h) * 0.56

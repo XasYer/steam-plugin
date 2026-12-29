@@ -58,7 +58,9 @@ window.addEventListener('load', () => {
     if (title.scrollWidth > title.clientWidth) {
       const size = parseFloat(getComputedStyle(title).fontSize)
       const fit = size * (title.clientWidth - 2) / title.scrollWidth
-      updates.push([title, title.tagName === 'H1' ? Math.max(29, fit) : fit])
+      // 数值尽量完整显示，名称可通过 data-fit 指定最小字号，再交给省略号处理。
+      const min = title.tagName === 'H1' ? 29 : Number(title.dataset.fit) || 0
+      updates.push([title, Math.max(min, fit)])
     }
   }
   for (const [title, size] of updates) title.style.fontSize = size + 'px'

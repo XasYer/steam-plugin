@@ -3,6 +3,8 @@ import moment from 'moment'
 import { redis } from '#lib'
 import { db, utils } from '#models'
 import { Render, App, Config } from '#components'
+import { displayLimit } from '../models/gridColumns.js'
+import { groupStats } from '../models/groupStats.js'
 
 const appInfo = {
   id: 'stats',
@@ -13,6 +15,7 @@ const rule = {
   stats: {
     reg: App.getReg('群统计'),
     cfg: {
+      group: true,
       tips: true
     },
     fnc: async e => {
@@ -20,96 +23,11 @@ const rule = {
       if (!g.success) {
         return g.message
       }
-      const limit = Math.max(1, Number(Config.other.statsCount) || 10)
+      const limit = Math.min(Math.max(1, Math.trunc(Config.other.statsCount) || 10), displayLimit(Config.other.hiddenLength))
       const stats = await db.stats.getAllByGroupId(e.group_id, limit)
-      const data = []
-
-      if (stats.gamePlayTotal.length) {
-        data.push({
-          title: '本群游玩次数最多的游戏',
-          games: stats.gamePlayTotal.map(i => ({ ...i, desc: `共 ${i.playTotal} 次` }))
-        })
-      }
-      if (stats.gamePlayTime.length) {
-        data.push({
-          title: '本群游玩时长最多的游戏',
-          games: stats.gamePlayTime.map(i => ({ ...i, desc: `共 ${utils.formatDuration(i.playTime) || '正在游玩中'}` }))
-        })
-      }
-
-      const userPlayTotal = []
-      for (const i of stats.userPlayTotal) {
-        userPlayTotal.push({
-          name: await utils.bot.getUserName(i.botId, i.userId, e.group_id) || i.userId,
-          detail: i.steamId,
-          desc: `共 ${i.playTotal} 次`,
-          image: await utils.bot.getUserAvatar(i.botId, i.userId, e.group_id),
-          isAvatar: true
-        })
-      }
-      if (userPlayTotal.length) {
-        data.push({
-          title: '本群游玩次数最多的用户',
-          games: userPlayTotal
-        })
-      }
-
-      const userPlayTime = []
-      for (const i of stats.userPlayTime) {
-        userPlayTime.push({
-          name: await utils.bot.getUserName(i.botId, i.userId, e.group_id) || i.userId,
-          detail: i.steamId,
-          desc: `共 ${utils.formatDuration(i.playTime) || '正在游玩中'}`,
-          image: await utils.bot.getUserAvatar(i.botId, i.userId, e.group_id),
-          isAvatar: true
-        })
-      }
-      if (userPlayTime.length) {
-        data.push({
-          title: '本群游玩时长最多的用户',
-          games: userPlayTime
-        })
-      }
-
-      const userOnlineTotal = []
-      for (const i of stats.userOnlineTotal) {
-        userOnlineTotal.push({
-          name: await utils.bot.getUserName(i.botId, i.userId, e.group_id) || i.userId,
-          detail: i.steamId,
-          desc: `共 ${i.onlineTotal} 次`,
-          image: await utils.bot.getUserAvatar(i.botId, i.userId, e.group_id),
-          isAvatar: true
-        })
-      }
-      if (userOnlineTotal.length) {
-        data.push({
-          title: '本群上线次数最多的用户',
-          games: userOnlineTotal
-        })
-      }
-
-      const userOnlineTime = []
-      for (const i of stats.userOnlineTime) {
-        userOnlineTime.push({
-          name: await utils.bot.getUserName(i.botId, i.userId, e.group_id) || i.userId,
-          detail: i.steamId,
-          desc: `共 ${utils.formatDuration(i.onlineTime) || '正在游玩中'}`,
-          image: await utils.bot.getUserAvatar(i.botId, i.userId, e.group_id),
-          isAvatar: true
-        })
-      }
-      if (userOnlineTime.length) {
-        data.push({
-          title: '本群在线时长最多的用户',
-          games: userOnlineTime
-        })
-      }
-
-      if (!data.length) {
-        return '本群还没有统计哦~'
-      }
-
-      return await Render.render('inventory/index', { data })
+      const page = await groupStats(e, stats)
+      if (!page) return '本群还没有统计哦~'
+      return await Render.render('group/index', { page })
     }
   },
   apiStats: {
