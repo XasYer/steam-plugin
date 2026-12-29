@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="459" viewBox="0 0 360 153">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#a6e5fb"/>
+      <stop offset="1" stop-color="#fff8bf"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop offset=".19" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".36" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset=".56" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="edge"><rect width="360" height="153" fill="url(#fade)"/></mask>
+    <g id="sun" fill="#fff09c">
+      <circle r="22" opacity=".46"/><circle r="15" fill="#fff9c8"/>
+      <path d="M0-28v4m-28 24h4m48 0h4M0 24v4M-20-20l3 3M17 17l3 3m0-40-3 3M-17 17l-3 3" fill="none" stroke="#fff8c1" stroke-width="2.7" stroke-linecap="round"/>
+    </g>
+    <path id="cloud" d="M1 17Q-2 8 11 9C14-4 34-7 39 7Q53 3 55 14Q66 13 67 19H4Z" fill="#fffdf2"/>
+    <g id="flower">
+      <path d="M0 2v13m0-4q-1-5-6-4 0 4 6 4m0-3q3-5 7-3-2 4-7 3" stroke="#488951" stroke-width="1.6" fill="#67b66c"/>
+      <path d="M0-3v6m-3-4L3 1m-5 2 4-5" stroke="#fffdf3" stroke-linecap="round" stroke-width="5.5"/>
+      <circle r="2.7" fill="#ffb041"/>
+    </g>
+    <path id="grass" d="m0 0-3-5m6 5L4-8m2 8 4-4" stroke="#488957" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </defs>
+  <g mask="url(#edge)">
+    <rect width="360" height="153" fill="url(#sky)"/>
+    <use xlink:href="#sun" x="148" y="34"/>
+    <use xlink:href="#cloud" x="98" y="39"/>
+    <use xlink:href="#cloud" transform="translate(275 12) scale(.75)"/>
+    <use xlink:href="#cloud" transform="translate(322 34) scale(.6)"/>
+    <path d="M0 93Q85 51 158 83T287 83Q325 61 360 64V153H0Z" fill="#8bd3b0"/>
+    <path d="M0 113Q72 95 133 79T270 97Q310 112 360 85V153H0Z" fill="#b7df84"/>
+    <path d="M0 116C90 145 115 95 201 109S294 100 360 103V153H0Z" fill="#fff4a1"/>
+    <path d="M0 130C72 128 105 103 186 115S290 100 360 107V153H0Z" fill="#bde883"/>
+    <path d="M61 153Q114 129 204 141T360 126V153Z" fill="#91d179"/>
+    <path d="M326 22q5-4 9 1 2-6 8-6m-27 40q4-3 7 1 1-4 6-4" stroke="#337a89" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+    <use xlink:href="#grass" x="127" y="123"/><use xlink:href="#grass" x="315" y="146"/>
+    <use xlink:href="#grass" x="345" y="123"/><use xlink:href="#grass" x="177" y="142"/>
+    <use xlink:href="#flower" transform="translate(146 126) rotate(-12) scale(1.3)"/>
+    <use xlink:href="#flower" x="163" y="132"/><use xlink:href="#flower" x="329" y="118"/>
+    <use xlink:href="#flower" transform="translate(343 130) rotate(12) scale(1.5)"/>
+    <path fill="#fffbd0" d="M306 134a3 2 0 1 0 1 1m-190 1a3 2 0 1 0 1 1m219 8a4 2 0 1 0 1 1m-142-7a4 2 0 1 0 1 1"/>
+  </g>
+</svg>

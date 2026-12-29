@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="459" viewBox="0 0 360 153">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#a0debf"/>
+      <stop offset="1" stop-color="#fff7b0"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop offset=".19" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".36" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset=".56" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="edge"><rect width="360" height="153" fill="url(#fade)"/></mask>
+    <g id="mushroom" stroke="#673f42" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M-4 2Q-9 13 0 13T4 2Z" fill="#fff8d4"/>
+      <path d="M-12 2q0-14 12-14T12 2q-10 6-24 0Z" fill="#ff775a"/>
+      <path d="M-6-2h1m4-5h1m5 6h1" stroke="#fff5c5" stroke-width="3.7" stroke-linecap="round"/>
+    </g>
+    <path id="fern" d="M0 0q-14-28 1-26 6 1 5 15Q15-35 22-29q8 6-8 21 19-9 20 1Q32 2 0 0Z"/>
+    <path id="bush" d="M0 0q-6-34 19-26-1-21 19-22 21 0 18 25 20-7 22 14V0Z"/>
+  </defs>
+  <g mask="url(#edge)">
+    <rect width="360" height="153" fill="url(#sky)"/>
+    <path d="M151-5h28l-63 132H68Zm43 0h9l-65 138h-14Zm84 0h23l-51 107h-19Z" fill="#fffde0" opacity=".62"/>
+    <path d="m106 0 4 113h14L120 0Zm47 0-1 64-13 48h18l9-112Zm122 0 5 104h19L290 0Z" fill="#69ac82" opacity=".56"/>
+    <g fill="#77c382">
+      <use xlink:href="#bush" x="100" y="113"/><use xlink:href="#bush" x="280" y="108"/>
+    </g>
+    <path d="M0 125Q174 91 360 104V153H0Z" fill="#c7e77d"/>
+    <path d="M90 151Q156 120 217 123T360 114V153Z" fill="#99d780"/>
+    <path d="M338-1q1 42-24 52l-1 6 19-3q6 27-9 49l-11 12 48-6V0" fill="#b07852" stroke="#754e43" stroke-width="2.8"/>
+    <path d="M347 13q-15 65-2 77m4-43 4 30m-24 24q8-2 9-10" fill="none" stroke="#e3a95c" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M120 0v39m-8-36v20M317 0v32m9-28v13" stroke="#38855a" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M115 28Q105 33 110 42q7 0 5-14m0-9q12 0 11 9-9 1-11-9m202 5q-12 1-10 9 9 0 10-9m1 10q9-3 12 6-9 0-12-6" fill="#579958"/>
+    <path d="M0 0v27q47 40 75 4 39 13 44-10 26 5 30-21M270 0q8 21 34 10 19 24 36 11 4 15 20 14V0" fill="#60ab63"/>
+    <path d="M280 0q8 10 24 3 12 19 36 8 0 11 20 13V0M72 0q9 29 36 10 11 8 20-10" fill="#36865c"/>
+    <use xlink:href="#fern" x="106" y="140" fill="#5da45f"/>
+    <use xlink:href="#fern" transform="translate(356 133) scale(-1.12 1.12)" fill="#569852"/>
+    <use xlink:href="#mushroom" x="138" y="124"/><use xlink:href="#mushroom" transform="translate(151 131) scale(.68)"/>
+    <use xlink:href="#mushroom" transform="translate(337 128) rotate(9) scale(1.22)"/>
+    <use xlink:href="#mushroom" transform="translate(320 135) scale(.74)"/>
+    <path d="M152 51h1m-17 50h1m182-36h1m-20-37h1m-97 114h3m67 1h2" stroke="#fffdd0" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

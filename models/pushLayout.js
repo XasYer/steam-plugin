@@ -15,7 +15,7 @@ function presenceLayout (row) {
   const { color, bg: chip } = row.online ? statusColors.online : statusColors.offline
   return {
     bg: row.online ? '#ecfaef' : '#eff3fb', ink: '#302e30', muted: '#675e54', color, chip,
-    image: `${scene}-online.png`,
+    image: `${scene}.svg`,
     nameSize: Array.from(row.names).length > 5 ? 31 : 37,
     durationSize: row.elapsed?.length > 8 ? 18 : 22
   }

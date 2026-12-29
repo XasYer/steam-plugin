@@ -8,7 +8,7 @@ span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-heig
 figure { background: #f4dbab; overflow: hidden; }
 figure svg { width: 56%; height: 56%; top: 22%; left: 22%; color: #a87c4d; --logo: #f4dbab; }
 img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.pixel { background: transparent; }
+.illustration, .pixel { background: transparent; }
 .pixel img { image-rendering: pixelated; object-position: top; }
 .line { stroke: currentColor; fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-width: 2; }
 

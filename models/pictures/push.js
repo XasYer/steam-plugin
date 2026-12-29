@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url'
+import { catScene } from './catScene.js'
 import { banner, dark, footer, frame, page, paper } from './manual.js'
 import { portrait, nickname } from './group.js'
 import { cover, coverTitle, gamePage, gameFooter, priceRow } from './covers.js'
@@ -30,9 +30,8 @@ function presence (row, layout) {
   const { width, height, presence: theme } = layout
   const p = notice('presence', '好友动态', row.time, width)
   const user = row.users[0]
-  const scene = fileURLToPath(new URL('../../resources/push/scenes/' + theme.image, import.meta.url)).replaceAll('\\', '/')
   frame(p, paper, 32, 102, width - 64, 154, theme.bg)
-  p.image(scene, width - 387, 104, 353, 150, 13, { pixel: true })
+  catScene(p, theme.image, row.online, width - 387, 104, 353, 150)
   portrait(p, { ...user, tone: theme }, 57, 132, 94)
   const y = 179 - (user.steamName ? 19 : 0) - (row.elapsed ? 20 : 0)
   const w = Math.min(166, Array.from(row.names).length * 32 + 4)

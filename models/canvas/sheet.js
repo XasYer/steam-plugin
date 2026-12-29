@@ -107,16 +107,23 @@ export async function paintSheet (ctx, layout, signal) {
 
   // 同一头像或封面只解码一次，加载结束后立即填充所有位置。
   const slots = new Map()
+  const stickers = []
   for (const item of images) {
     const { source, fallback } = item
     const key = JSON.stringify([source, fallback])
     if (!slots.has(key)) slots.set(key, { source, fallback, places: [] })
     slots.get(key).places.push(item)
+    if (item.sticker) stickers.push({ source: item.sticker, place: item })
   }
-  await drawImages(ctx, [...slots.values()], (ctx, image, slot) => {
+  // 猫咪和场景共享并发队列，先加载好的贴图留到背景绘制完成后再画。
+  await drawImages(ctx, [...slots.values(), ...stickers], (ctx, image, slot) => {
+    if (slot.place) {
+      slot.image = image
+      return
+    }
     const fills = {}
     for (const place of slot.places) {
-      if (place.pixel && !image) continue
+      if ((place.sticker || place.pixel) && !image) continue
       ctx.imageSmoothingEnabled = !place.pixel
       if (place.cover) {
         const style = place.paper ? 'paper' : 'tile'
@@ -134,6 +141,9 @@ export async function paintSheet (ctx, layout, signal) {
     }
   }, signal)
   ctx.imageSmoothingEnabled = true
+  for (const { image, place } of stickers) {
+    if (image) photo(ctx, image, place)
+  }
   for (const item of items) {
     const { kind, name, x, y, size, color } = item
     if (kind === 'text') drawLabel(ctx, item)
