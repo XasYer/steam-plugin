@@ -12,7 +12,7 @@
 
 **请先检查来源和代码。** 安装和更新可能立即执行仓库中的代码。DLC 在机器人进程内运行，能访问该进程的文件、网络和凭据。
 
-- **从 Git 安装**　机器人主人发送 `#steam安装DLC https://github.com/作者/仓库.git greeting`。请替换为真实的 HTTPS 克隆地址。仓库根目录需要有 `index.js`。有生产依赖时会先安装依赖，成功后自动加载。
+- **从 Git 安装**　以[网页后台](https://github.com/XasYer/steam-admin)为例，机器人主人发送 `#steam安装DLC https://github.com/XasYer/steam-admin.git`，安装到 `dlc/steam-admin/`。其他扩展可换用对应的 HTTPS 克隆地址。仓库根目录需要有 `index.js`。有生产依赖时会先安装依赖，成功后自动加载。
 - **手动安装**　将扩展放到 `dlc/greeting/`，确认入口是 `dlc/greeting/index.js`。若有额外依赖，先发送 `#steam安装DLC依赖 greeting`。状态为“未加载”时再发送 `#steam加载DLC greeting`。
 - **查看与设置**　打开 `#steam帮助` 查看对应分组。主人可使用 `#steam设置` 或锅巴面板调整选项。即使开关关闭，加载时仍会导入入口文件。
 - **彻底移除**　先发送 `#steam卸载DLC greeting`，再将目录移出 `dlc/`。保留原配置和目录名，装回时就能沿用设置。
@@ -31,7 +31,7 @@ Git 只跟踪 `dlc/README.md`，忽略此目录下的其他文件和自动生成
 | --- | --- |
 | `#steamDLC列表` | 扫描本地目录，显示已启用、已停用、等待依赖、未加载和加载失败等状态 |
 | `#steamDLC详情 greeting` | 查看版本、作者、简介、仓库、最低版本、依赖状态、指令和任务数量、耗时及失败次数 |
-| `#steam安装DLC HTTPS仓库地址 [目录名]` | 从可信 Git 仓库安装并加载，方括号内的参数可以省略 |
+| `#steam安装DLC https://github.com/XasYer/steam-admin.git` | 从可信 Git 仓库安装并加载。可在地址后加空格和自定义目录名 |
 | `#steam安装DLC依赖 greeting` | 安装或修复本地扩展的生产依赖，不拉取 Git 更新 |
 | `#steam更新DLC greeting` | 拉取新提交，按需更新生产依赖并重载 |
 | `#steam更新DLC 全部` | 按已知依赖顺序更新本地 DLC，先更新依赖再更新使用它的扩展，汇总每项结果，也可用 `#steam更新全部DLC` |
