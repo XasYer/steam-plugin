@@ -1,5 +1,5 @@
-import { findPushes, savePush } from './pushQuery.js'
-import { sequelize, DataTypes, Op } from './base.js'
+import { run } from './base.js'
+import { findPushes, removePushes, savePush } from './pushQuery.js'
 
 /**
  * @typedef {Object} priceChangePushColumns
@@ -10,96 +10,25 @@ import { sequelize, DataTypes, Op } from './base.js'
  * @property {number} lastTime 最后推送时间 unix时间戳
  */
 
-export const table = sequelize.define('priceChangePush', {
-  id: {
-    type: DataTypes.BIGINT,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  appid: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  botId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  groupId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  lastTime: {
-    type: DataTypes.BIGINT,
-    defaultValue: 0
-  }
-}, {
-  freezeTableName: true,
-  indexes: [{ fields: ['groupId', 'botId', 'appid'] }]
-})
-
-await table.sync()
-
-function priceKey (appid, botId, groupId) {
-  return { appid: String(appid), botId: String(botId), groupId: String(groupId) }
-}
-
-/**
- * 添加一个推送群
- * @param {string} appid
- * @param {string} botId
- * @param {string} groupId
- * @param {import('sequelize').Transaction?} transaction
- * @returns {Promise<priceChangePushColumns>}
- */
 export function add (appid, botId, groupId, transaction) {
-  return savePush(table, priceKey(appid, botId, groupId), { transaction })
+  return savePush('priceChangePush', { appid, botId, groupId }, { transaction })
 }
 
-/**
- * 删除推送群
- * @param {string} appid
- * @param {string} botId
- * @param {string} groupId
- * @param {import('sequelize').Transaction?} [transaction]
- * @returns {Promise<number>}
- */
 export function del (appid, botId, groupId, transaction) {
-  return table.destroy({ where: priceKey(appid, botId, groupId), transaction })
+  return removePushes('priceChangePush', { appid, botId, groupId }, transaction)
 }
 
-/**
- * 仅更新本次成功推送或已结束折扣的订阅
- * @param {number[]} ids 订阅行 ID
- * @param {number} lastTime
- * @returns {Promise<number>}
- */
 export async function updateLastTime (ids, lastTime) {
-  if (!ids.length) {
-    return 0
-  }
-  return await table.update({
-    lastTime
-  }, {
-    where: {
-      id: { [Op.in]: ids }
-    }
-  }).then(result => result?.[0])
+  if (!ids.length) return 0
+  const result = await run(`UPDATE priceChangePush SET lastTime = ?, updatedAt = ?
+    WHERE id IN (SELECT value FROM json_each(?))`, [lastTime, new Date(), JSON.stringify(ids)])
+  return result.changes
 }
 
-/**
- * 获得一个群所有的开启推送列
- * @param {string} groupId
- * @returns {Promise<priceChangePushColumns[]>}
- */
 export function getOneGroup (groupId) {
-  return findPushes(table, { scope: { groupId: String(groupId) } })
+  return findPushes('priceChangePush', { scope: { groupId } })
 }
 
-/**
- * 获取所有推送群组
- * @param {boolean} [filter=true] 是否使用黑白名单查找 默认开启
- * @returns {Promise<priceChangePushColumns[]>}
- */
 export function getAll (filter = true) {
-  return findPushes(table, { filter })
+  return findPushes('priceChangePush', { filter })
 }

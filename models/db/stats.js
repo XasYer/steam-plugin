@@ -1,5 +1,4 @@
-import { sequelize, DataTypes, fn, col } from './base.js'
-import { findRows } from './rows.js'
+import * as db from './base.js'
 
 /**
  * @typedef {Object} GameStatsColumns
@@ -13,50 +12,6 @@ import { findRows } from './rows.js'
  * @property {number} playTotal 游玩总次数
  * @property {number} playTime 游玩总时间
  */
-const gameTable = sequelize.define('gameStats', {
-  id: {
-    type: DataTypes.BIGINT,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  userId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  groupId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  botId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  steamId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  appid: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  name: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  playTotal: {
-    type: DataTypes.INTEGER,
-    allowNull: false,
-    defaultValue: 0
-  },
-  playTime: {
-    type: DataTypes.BIGINT,
-    allowNull: false,
-    defaultValue: 0
-  }
-}, {
-  freezeTableName: true,
-  indexes: [{ fields: ['groupId', 'userId', 'botId', 'steamId', 'appid'] }]
-})
 
 /**
  * @typedef {Object} UserStatsColumns
@@ -70,74 +25,34 @@ const gameTable = sequelize.define('gameStats', {
  * @property {number} onlineTotal 上线总次数
  * @property {number} onlineTime 在线总时间 单位秒
  */
-const userTable = sequelize.define('userStats', {
-  id: {
-    type: DataTypes.BIGINT,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  userId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  groupId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  botId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  steamId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  playTotal: {
-    type: DataTypes.INTEGER,
-    allowNull: false,
-    defaultValue: 0
-  },
-  playTime: {
-    type: DataTypes.BIGINT,
-    allowNull: false,
-    defaultValue: 0
-  },
-  onlineTotal: {
-    type: DataTypes.INTEGER,
-    allowNull: false,
-    defaultValue: 0
-  },
-  onlineTime: {
-    type: DataTypes.BIGINT,
-    allowNull: false,
-    defaultValue: 0
-  }
-}, {
-  freezeTableName: true,
-  indexes: [{ fields: ['groupId', 'userId', 'botId', 'steamId'] }]
-})
 
-await userTable.sync()
-await gameTable.sync()
+const userKeys = ['userId', 'groupId', 'botId', 'steamId']
+const gameKeys = [...userKeys, 'appid']
 
-async function incrementStats (table, where, increments, transaction, name) {
-  const fields = {}
-  for (const [field, value] of Object.entries(increments)) {
-    fields[field] = sequelize.literal(`${field} + ${value}`)
-  }
-  const [count] = await table.update(fields, { where, transaction })
-  if (count) return
+// 历史统计表只有普通索引。同一事务内先累加、再按需插入，不能假定存在唯一约束。
+async function increment (tx, ids, increments, game) {
+  const table = game ? 'gameStats' : 'userStats'
+  const keys = game ? gameKeys : userKeys
+  const values = game ? [...ids, game.appid] : ids
+  const fields = Object.keys(increments)
+  const now = new Date()
+  const updates = fields.map(field => `${field} = ${field} + ?`)
+  const where = keys.map(key => key + ' = ?').join(' AND ')
+  const result = await tx.run(`UPDATE ${table} SET ${updates.join(', ')}, updatedAt = ? WHERE ${where}`,
+    [...Object.values(increments), now, ...values])
+  if (result.changes) return
 
-  const row = { ...where, ...increments }
-  if (table === gameTable) row.name = name || where.appid
+  const row = { ...increments }
+  if (game) row.name = game.name || game.appid
   if (row.playTime && !row.playTotal) row.playTotal = 1
   if (row.onlineTime && !row.onlineTotal) row.onlineTotal = 1
-  await table.create(row, { transaction })
+  const columns = [...keys, ...Object.keys(row), 'createdAt', 'updatedAt']
+  await tx.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+    [...values, ...Object.values(row), now, now])
 }
 
-/** 同一用户一次轮询的上线、下线和游戏切换只更新一次用户表，游戏分别计入各自的统计。 */
 export async function record ({ userId, groupId, botId, steamId }, events) {
-  const where = { userId: String(userId), groupId: String(groupId), botId: String(botId), steamId }
+  const ids = [userId, groupId, botId, steamId].map(String)
   const user = {}
   const games = new Map()
   for (const { field, value = 1, appid, name } of events) {
@@ -153,10 +68,10 @@ export async function record ({ userId, groupId, botId, steamId }, events) {
   }
   if (!Object.keys(user).length) return false
 
-  await sequelize.transaction(async transaction => {
-    await incrementStats(userTable, where, user, transaction)
+  await db.transaction(async tx => {
+    await increment(tx, ids, user)
     for (const [appid, { name, increments }] of games) {
-      await incrementStats(gameTable, { ...where, appid }, increments, transaction, name)
+      await increment(tx, ids, increments, { appid, name })
     }
   })
   return true
@@ -166,31 +81,13 @@ export function set (userId, groupId, botId, steamId, appid, name, field, value 
   return record({ userId, groupId, botId, steamId }, [{ appid, name, field, value: Number(value) }])
 }
 
-/**
- * 删除steamId对应的统计数据
- * @param {string} steamId
- * @returns {Promise<boolean>}
- */
-export async function del (steamId, transaction) {
-  const hasTransaction = !!transaction
-  if (!hasTransaction) {
-    transaction = await sequelize.transaction()
+export function del (steamId, transaction) {
+  async function remove (tx) {
+    await tx.run('DELETE FROM userStats WHERE steamId = ?', [String(steamId)])
+    await tx.run('DELETE FROM gameStats WHERE steamId = ?', [String(steamId)])
+    return true
   }
-  try {
-    for (const Table of [userTable, gameTable]) {
-      await Table.destroy({
-        where: {
-          steamId
-        },
-        transaction
-      })
-    }
-    !hasTransaction && await transaction.commit()
-  } catch (error) {
-    !hasTransaction && await transaction.rollback()
-    throw error
-  }
-  return true
+  return transaction ? remove(transaction) : db.transaction(remove)
 }
 
 /**
@@ -207,42 +104,16 @@ export async function del (steamId, transaction) {
  * }>}
  */
 export async function getAllByGroupId (groupId, limit = 10) {
-  const where = { groupId: String(groupId) }
-  const result = {
-    gamePlayTotal: [],
-    gamePlayTime: [],
-    userOnlineTotal: [],
-    userOnlineTime: [],
-    userPlayTotal: [],
-    userPlayTime: []
-  }
-  const keys = [
-    { table: userTable, ret: 'userPlayTotal', key: 'playTotal', type: 'user' },
-    { table: userTable, ret: 'userPlayTime', key: 'playTime', type: 'user' },
-    { table: userTable, ret: 'userOnlineTotal', key: 'onlineTotal', type: 'user' },
-    { table: userTable, ret: 'userOnlineTime', key: 'onlineTime', type: 'user' },
-    { table: gameTable, ret: 'gamePlayTotal', key: 'playTotal', type: 'game' },
-    { table: gameTable, ret: 'gamePlayTime', key: 'playTime', type: 'game' }
-  ]
-  for (const i of keys) {
-    const options = {
-      where,
-      attributes: ['botId', 'steamId'],
-      limit
+  const params = [String(groupId), limit]
+  const result = {}
+  for (const metric of ['playTotal', 'playTime', 'onlineTotal', 'onlineTime']) {
+    const suffix = metric[0].toUpperCase() + metric.slice(1)
+    result['user' + suffix] = await db.all(`SELECT userId, botId, steamId, ${metric}
+      FROM userStats WHERE groupId = ? ORDER BY ${metric} DESC, id LIMIT ?`, params)
+    if (metric.startsWith('play')) {
+      result['game' + suffix] = await db.all(`SELECT botId, steamId, appid, name, SUM(${metric}) AS ${metric}
+        FROM gameStats WHERE groupId = ? GROUP BY appid ORDER BY SUM(${metric}) DESC, appid LIMIT ?`, params)
     }
-    if (i.type === 'game') {
-      options.attributes.push('appid', 'name', [fn('SUM', col(i.key)), i.key])
-      options.group = ['appid']
-      options.order = [
-        [fn('SUM', col(i.key)), 'DESC']
-      ]
-    } else {
-      options.attributes.push(i.key, 'userId')
-      options.order = [
-        [i.key, 'DESC']
-      ]
-    }
-    result[i.ret] = await findRows(i.table, options)
   }
   return result
 }

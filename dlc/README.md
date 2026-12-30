@@ -453,30 +453,53 @@ export function getGreeting () {
 
 ## 数据库和 Redis
 
-`ctx.db` 保留主插件已有的 `user`、`push` 等接口，另提供扩展专用的 `define`、`table`、`DataTypes` 和 `migrate`。下面的代码可以放入入口对象。
+`ctx.db` 使用主插件的 `node:sqlite` 工作线程。`db.user.getBind(userId)`、`db.push` 等业务方法继续可用。自建表通过 SQL 读写，旧版的 `db.define`、`db.DataTypes`、`db.base` 和模型方法已移除。请先将主插件更新到对应版本，再加载新版扩展。
+
+| 调用 | 返回值 |
+| --- | --- |
+| `db.table('notes')` | 带有当前扩展前缀的表名，沿用原目录名即可访问已有表 |
+| `await db.run(sql, params)` | 写入结果，含 `changes` 和 `lastInsertRowid` |
+| `await db.get(sql, params)` | 查询首行，未命中时为 `undefined` |
+| `await db.all(sql, params)` | 所有行组成的数组，无记录时为 `[]` |
+| `await db.transaction(async tx => …)` | 提交后返回回调的结果，抛错时回滚 |
+| `await db.migrate(version, async tx => …)` | 执行成功返回 `true`，版本已完成返回 `false` |
+
+将下面的 `init` 添加到入口对象中。`db.table` 接收以英文字母开头、只含字母、数字和下划线的短名。返回的表名可能包含连字符，SQL 中要加双引号。只把程序确定的表名插入 SQL，用户输入一律用参数绑定。
 
 ```js
 async init ({ db }) {
-  // define 只定义 Sequelize 模型，表名自动包含 DLC 标识。
-  const Note = db.define('notes', {
-    text: { type: db.DataTypes.TEXT, allowNull: false } // 一条记录的正文。
+  const notes = db.table('notes')
+  // 第一个版本创建表，保留原有记录。
+  await db.migrate(1, async tx => {
+    await tx.run(`CREATE TABLE IF NOT EXISTS "${notes}" (
+      id INTEGER PRIMARY KEY, text TEXT NOT NULL
+    )`)
   })
 
-  // 从版本 1 开始，每个版本只执行一次。
-  await db.migrate(1, async ({ transaction }) => {
-    await Note.sync({ transaction }) // 在当前事务中建表。
-  })
-
-  // 增量修改必须传入同一个 transaction，以便失败时整体回滚。
-  await db.migrate(2, async ({ query, table, DataTypes, transaction }) => {
-    await query.addColumn(table('notes'), 'pinned', {
-      type: DataTypes.BOOLEAN, defaultValue: false // 为历史记录提供默认值。
-    }, { transaction })
+  // 第二个版本为历史记录补上默认值。
+  await db.migrate(2, async tx => {
+    await tx.run(`ALTER TABLE "${notes}" ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`)
   })
 }
 ```
 
-每个 DLC 按目录名独立记录版本。迁移版本从 1 连续递增，保留历史步骤，已完成的版本会跳过。表结构升级后，请同步更新模型字段。重载旧版代码不会撤销已成功提交的迁移。
+每个扩展按目录名独立记录版本，从 1 开始连续递增。原有迁移版本和表名沿用，保留已执行的步骤，缺少中间版本会报错。每一步的表结构和版本号一起提交，失败后可重试。重载旧代码不会撤销成功的迁移。
+
+在指令中，可以把写入和查询放进同一个事务。下面的 `text` 来自指令参数。
+
+```js
+const notes = ctx.db.table('notes')
+const note = await ctx.db.transaction(async tx => {
+  const { lastInsertRowid } = await tx.run(`INSERT INTO "${notes}" (text) VALUES (?)`, [text])
+  return tx.get(`SELECT * FROM "${notes}" WHERE id = ?`, [lastInsertRowid])
+})
+```
+
+- 每次调用只执行一条 SQL。`params` 可省略，也可传入 `?` 对应的数组或命名参数对象，如 `db.get('SELECT $id AS id', { $id: steamId })`。SteamID 请始终使用字符串。原生查询返回 SQLite 的列值，布尔值为 `0` 或 `1`，JSON 列需要自行解析。
+- `tx` 提供 `run`、`get`、`all`，迁移还提供 `tx.table`。事务中的主插件业务方法自动加入当前事务，嵌套事务使用保存点。一条查询失败会中止所在事务。请等待每次操作完成，回调结束后不要复用 `tx`，不要手写 `BEGIN` 或 `COMMIT`。
+- 事务期间，其他数据库操作会排队等待。先完成网络请求，再进入短事务。回调超过扩展的 `timeout` 时会触发回滚。表名前缀是命名约定，扩展有权访问同一数据库，请只安装可信代码。
+
+### Redis 缓存
 
 ```js
 // 在指令、任务或事件中使用 ctx.redis，键会自动加上 steam-plugin:dlc:<目录名>: 前缀。

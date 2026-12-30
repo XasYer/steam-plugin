@@ -1,10 +1,12 @@
-// SQLite 的 raw 查询会把布尔列变成数字。先让 Sequelize 完成类型转换，再去掉模型实例。
-export async function findRows (table, options) {
-  const rows = await table.findAll(options)
-  return rows.map(row => row.dataValues)
-}
+// 原生查询保持 SQLite 返回值。业务方法单独转换日期和布尔列，保持调用方拿到的数据类型。
+const flags = ['isBind', 'play', 'state', 'inventory', 'wishlist']
 
-export async function findRow (table, options) {
-  const row = await table.findOne(options)
-  return row?.dataValues
+export function row (data) {
+  if (!data) return
+  for (const field of flags) {
+    if (data[field] != null) data[field] = Boolean(Number(data[field]))
+  }
+  if (data.createdAt) data.createdAt = new Date(data.createdAt)
+  if (data.updatedAt) data.updatedAt = new Date(data.updatedAt)
+  return data
 }

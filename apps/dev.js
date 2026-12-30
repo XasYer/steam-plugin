@@ -97,7 +97,7 @@ const rule = {
         return '使用方法: #dbdev + sql语句'
       }
       try {
-        const res = await db.base.sequelize.query(sql)
+        const res = await db.all(sql)
         await utils.bot.makeForwardMsg(e, [
           '执行SQL: ' + sql,
           '结果: ',

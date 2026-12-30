@@ -1,5 +1,5 @@
-import { sequelize, DataTypes } from './base.js'
-import { findRow } from './rows.js'
+import * as db from './base.js'
+import { row } from './rows.js'
 
 /**
  * @typedef {Object} KVColumns
@@ -7,54 +7,18 @@ import { findRow } from './rows.js'
  * @property {string} value 值
  */
 
-export const table = sequelize.define('kv', {
-  key: {
-    type: DataTypes.STRING,
-    primaryKey: true,
-    allowNull: false
-  },
-  value: {
-    type: DataTypes.STRING,
-    allowNull: false
-  }
-}, {
-  freezeTableName: true
-})
-
-/**
- * 查找
- * @param {string} key
- * @returns {Promise<KVColumns|undefined>}
- */
-export function get (key) {
-  return findRow(table, { where: { key } })
+export async function get (key) {
+  return row(await db.get('SELECT * FROM kv WHERE key = ?', [key]))
 }
 
-/**
- * 插入或更新
- * @param {string} key
- * @param {string} value
- * @returns {Promise<KVColumns>}
- */
 export async function set (key, value) {
-  if (!key || !value) {
-    throw new Error('更新数据时，key和value不能为空')
-  }
-  return await table.upsert({
-    key,
-    value
-  }).then(res => res[0].dataValues)
+  if (!key || !value) throw new Error('更新数据时，key和value不能为空')
+  const now = new Date()
+  return row(await db.get(`INSERT INTO kv (key, value, createdAt, updatedAt) VALUES (?, ?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt
+    RETURNING *`, [key, value, now, now]))
 }
 
-/**
- * 删除
- * @param {string} key
- * @returns {Promise<number>}
- */
 export async function del (key) {
-  return await table.destroy({
-    where: {
-      key
-    }
-  })
+  return (await db.run('DELETE FROM kv WHERE key = ?', [key])).changes
 }

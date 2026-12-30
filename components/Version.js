@@ -21,7 +21,7 @@ const pluginVersion = pluginPackage.version
  */
 const BotName = (() => {
   if (Array.isArray(global.Bot?.uin)) return 'Trss-Yunzai'
-  if (BotPackage.dependencies?.sequelize) return 'Miao-Yunzai'
+  if (/^miao-yunzai$/i.test(BotPackage.name) || typeof global.Bot?.pickGroup === 'function') return 'Miao-Yunzai'
   throw new Error('Steam 插件仅支持 Miao-Yunzai 和 TRSS-Yunzai')
 })()
 

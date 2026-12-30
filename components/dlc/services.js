@@ -3,8 +3,8 @@ import { format } from 'node:util'
 import { Render, Version } from '#components'
 import { db } from '#models'
 import { logger, redis, segment } from '#lib'
-import { importDlcFile } from './loader.js'
-import { templateFiles } from './paths.js'
+import { importDlcFile, withTimeout } from './loader.js'
+import { idPattern, templateFiles } from './paths.js'
 
 function scopedRedis (id) {
   const key = name => 'steam-plugin:dlc:' + id + ':' + name
@@ -18,31 +18,31 @@ function scopedRedis (id) {
   return client
 }
 
-function scopedDb (id) {
-  const { sequelize, DataTypes } = db.base
+function scopedDb ({ id, info }) {
   const table = name => {
-    if (!/^[a-zA-Z]\w*$/.test(name)) throw new Error('无效的 DLC 表名')
+    if (!idPattern.test(id) || typeof name !== 'string' || !/^[a-zA-Z]\w*$/.test(name)) throw new Error('无效的 DLC 表名')
     return 'dlc_' + id.length + '_' + id + '_' + name
   }
-  const define = (name, fields, options = {}) => sequelize.define(table(name), fields, {
-    timestamps: false, ...options, tableName: table(name), freezeTableName: true
-  })
-  // 版本号与表变更在同一事务提交，失败后可安全重试。
+
+  // DLC 超时后释放写锁，延迟到达的查询由已关闭的事务上下文拒绝。
+  const transaction = work => db.transaction(tx => withTimeout(() => work(tx), info.timeout, 'DLC 数据库事务'))
+
+  // 表结构和版本号在同一事务内提交，重载时复用已有版本记录。
   async function migrate (version, up) {
     if (!Number.isSafeInteger(version) || version < 1 || typeof up !== 'function') throw new Error('迁移需要正整数版本和处理函数')
     const key = 'dlc:' + id + ':schema'
-    await db.kv.table.sync()
-    return sequelize.transaction(async transaction => {
-      const row = await db.kv.table.findByPk(key, { transaction })
-      const current = Number(row?.value || 0)
+    return transaction(async tx => {
+      const current = Number((await db.kv.get(key))?.value ?? 0)
       if (current >= version) return false
       if (current !== version - 1) throw new Error('缺少数据库迁移版本 ' + (current + 1))
-      await up({ transaction, query: sequelize.getQueryInterface(), table, DataTypes })
-      await db.kv.table.upsert({ key, value: String(version) }, { transaction })
+      await up({ ...tx, table })
+      await db.kv.set(key, String(version))
       return true
     })
   }
-  return { ...db, DataTypes, define, table, migrate }
+  const api = { ...db, transaction, table, migrate }
+  delete api.close
+  return api
 }
 
 async function renderLocal (runtime, name, data = {}, options = {}) {
@@ -81,7 +81,7 @@ export function createServices (runtime) {
     }
   }
   return {
-    db: scopedDb(id), redis: scopedRedis(id), logger: scoped, logs, record, report,
+    db: scopedDb(runtime), redis: scopedRedis(id), logger: scoped, logs, record, report,
     render: (name, data) => renderLocal(runtime, name, data),
     renderTheme: (name, data, options) => renderLocal(runtime, name, data, { ...options, theme: true })
   }

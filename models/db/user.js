@@ -1,9 +1,9 @@
-import { delBySteamId } from './push.js'
-import { sequelize, DataTypes } from './base.js'
-import { del as statsDel } from './stats.js'
-import { del as familyInventoryDel } from './familyInventoryPush.js'
-import { findRow, findRows } from './rows.js'
 import { getSteamAuth } from '../../components/steamAuth.js'
+import * as db from './base.js'
+import { delBySteamId } from './push.js'
+import { del as deleteStats } from './stats.js'
+import { del as deleteFamilyPush } from './familyInventoryPush.js'
+import { row } from './rows.js'
 
 /**
  * @typedef {Object} UserColumns
@@ -13,137 +13,63 @@ import { getSteamAuth } from '../../components/steamAuth.js'
  * @property {boolean} isBind 是否绑定
  */
 
-const table = sequelize.define('user', {
-  id: {
-    type: DataTypes.BIGINT,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  userId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  steamId: {
-    type: DataTypes.STRING,
-    unique: true,
-    allowNull: false
-  },
-  isBind: {
-    type: DataTypes.BOOLEAN,
-    defaultValue: false
-  }
-}, {
-  freezeTableName: true
-})
-
-await table.sync()
-
-/**
- * 添加steamId到userId
- * @param {string} userId
- * @param {string} steamId
- * @returns {Promise<UserColumns|null>}
- */
-export async function add (userId, steamId) {
-  userId = String(userId)
-  steamId = String(steamId)
-  return sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
-    await table.update({ isBind: false }, { where: { userId, isBind: true }, transaction })
-    const user = await table.create({ userId, steamId, isBind: true }, { transaction })
-    return user.dataValues
+export function add (userId, steamId) {
+  return db.transaction(async tx => {
+    const now = new Date()
+    await tx.run('UPDATE user SET isBind = 0, updatedAt = ? WHERE userId = ? AND isBind = 1', [now, String(userId)])
+    return row(await tx.get(`INSERT INTO user (userId, steamId, isBind, createdAt, updatedAt)
+      VALUES (?, ?, 1, ?, ?) RETURNING *`, [String(userId), String(steamId), now, now]))
   })
 }
 
-/**
- * 切换userId绑定的steamId
- * @param {string} userId
- * @param {string} steamId
- * @param {boolean} isBind 是否绑定
- */
-export async function set (userId, steamId, isBind = true) {
-  userId = String(userId)
-  steamId = String(steamId)
-  return sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
-    const target = await table.findOne({ where: { userId, steamId }, transaction })
+export function set (userId, steamId, isBind = true) {
+  return db.transaction(async tx => {
+    const ids = [String(userId), String(steamId)]
+    const now = new Date()
+    const target = await tx.get('SELECT id FROM user WHERE userId = ? AND steamId = ?', ids)
     if (!target) return [0]
-    if (isBind) {
-      await table.update({ isBind: false }, { where: { userId, isBind: true }, transaction })
-    }
-    return table.update({ isBind }, { where: { userId, steamId }, transaction })
+    if (isBind) await tx.run('UPDATE user SET isBind = 0, updatedAt = ? WHERE userId = ? AND isBind = 1', [now, ids[0]])
+    const { changes } = await tx.run('UPDATE user SET isBind = ?, updatedAt = ? WHERE id = ?', [isBind, now, target.id])
+    return [changes]
   })
 }
 
-/**
- * 删除userId的steamId
- * @param {string} userId
- * @param {string} steamId
- * @returns {Promise<number>}
- */
-export async function del (userId, steamId) {
+export function del (userId, steamId) {
   userId = String(userId)
   steamId = String(steamId)
-  return sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
-    const target = await table.findOne({ where: { userId, steamId }, transaction })
+  return db.transaction(async tx => {
+    const target = await tx.get('DELETE FROM user WHERE userId = ? AND steamId = ? RETURNING isBind', [userId, steamId])
     if (!target) return 0
-    await table.destroy({ where: { userId, steamId }, transaction })
     if (target.isBind) {
-      const replacement = await table.findOne({ where: { userId }, order: [['id', 'ASC']], transaction })
-      if (replacement) await replacement.update({ isBind: true }, { transaction })
+      await tx.run(`UPDATE user SET isBind = 1, updatedAt = ?
+        WHERE id = (SELECT id FROM user WHERE userId = ? ORDER BY id LIMIT 1)`, [new Date(), userId])
     }
-    // 登录 DLC 的会话通过外键级联删除，未加载 DLC 时解绑同样生效。
-    transaction.afterCommit(() => getSteamAuth()?.forget?.(steamId))
-    await delBySteamId(steamId, transaction)
-    await statsDel(steamId, transaction)
-    await familyInventoryDel(userId, steamId, undefined, undefined, transaction)
+    // 登录会话由外键级联删除。事务回滚时不能提前使内存中的会话失效。
+    db.afterCommit(() => getSteamAuth()?.forget?.(steamId))
+    await delBySteamId(steamId, tx)
+    await deleteStats(steamId, tx)
+    await deleteFamilyPush(userId, steamId, undefined, undefined, tx)
     return 1
   })
 }
 
-/**
- * 获取userId绑定的steamId
- * @param {string} userId
- * @returns {Promise<string|null>}
- */
 export async function getBind (userId) {
-  userId = String(userId)
-  return await table.findOne({
-    where: {
-      userId,
-      isBind: true
-    }
-  }).then(result => result?.steamId)
+  const account = await db.get('SELECT steamId FROM user WHERE userId = ? AND isBind = 1 ORDER BY id LIMIT 1', [String(userId)])
+  return account?.steamId
 }
 
-/**
- * 根据steamId获取数据
- * @param {string} steamId
- * @returns {Promise<UserColumns|undefined>}
- */
-export function getBySteamId (steamId) {
-  return findRow(table, { where: { steamId } })
+export async function getBySteamId (steamId) {
+  return row(await db.get('SELECT * FROM user WHERE steamId = ?', [String(steamId)]))
 }
 
-/**
- * 根据userId获取所有对应的数据
- * @param {string} userId
- * @returns {Promise<UserColumns[]>}
- */
-export function getAllByUserId (userId) {
-  return findRows(table, { where: { userId: String(userId) } })
+export async function getAllByUserId (userId) {
+  return (await db.all('SELECT * FROM user WHERE userId = ? ORDER BY id', [String(userId)])).map(row)
 }
 
-/**
- * 获取所有steamId以及对应的userId
- * @returns {Promise<UserColumns[]>}
- */
-export function getAll () {
-  return findRows(table)
+export async function getAll () {
+  return (await db.all('SELECT * FROM user ORDER BY id')).map(row)
 }
 
-/**
- * 获得绑定的steamId数量
- * @returns {Promise<number>}
- */
-export function count () {
-  return table.count()
+export async function count () {
+  return (await db.get('SELECT COUNT(*) AS count FROM user')).count
 }

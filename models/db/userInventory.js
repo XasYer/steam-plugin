@@ -1,37 +1,15 @@
-import { sequelize, DataTypes } from './base.js'
+import * as db from './base.js'
+import { row } from './rows.js'
 
-export const table = sequelize.define('userInventory', {
-  steamId: {
-    type: DataTypes.STRING,
-    primaryKey: true,
-    allowNull: false
-  },
-  appids: {
-    type: DataTypes.JSON,
-    defaultValue: []
-  }
-}, {
-  freezeTableName: true
-})
-
-await table.sync()
-
-/**
- * 创建或更新用户库存
- * @param {string} steamId
- * @param {number[]} appids
- * @returns {Promise<{steamId: string, appids: number[]}>}
- */
 export async function set (steamId, appids) {
-  const [res] = await table.upsert({ steamId, appids })
-  return res.dataValues
+  const now = new Date()
+  const result = await db.get(`INSERT INTO userInventory (steamId, appids, createdAt, updatedAt) VALUES (?, ?, ?, ?)
+    ON CONFLICT(steamId) DO UPDATE SET appids = excluded.appids, updatedAt = excluded.updatedAt
+    RETURNING *`, [String(steamId), JSON.stringify(appids), now, now])
+  return row({ ...result, appids: JSON.parse(result.appids) })
 }
 
-/**
- * 获取用户库存
- * @param {string} steamId
- * @returns {Promise<number[]|undefined>}
- */
 export async function get (steamId) {
-  return await table.findOne({ where: { steamId } }).then(res => res?.dataValues.appids)
+  const entry = await db.get('SELECT appids FROM userInventory WHERE steamId = ?', [String(steamId)])
+  return entry && JSON.parse(entry.appids)
 }

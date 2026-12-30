@@ -39,6 +39,10 @@ Steam Plugin 是 [Miao-Yunzai](https://github.com/yoimiya-kokomi/Miao-Yunzai) �
 
 ## 安装
 
+建议使用 Node.js 24 LTS，支持范围为 `^22.13.0 || >=23.4.0`。插件使用内置的 [node:sqlite](https://nodejs.org/api/sqlite.html)，无需另装数据库驱动。
+
+升级前请停机备份 `data/data.db`，如有登录密钥请单独保管。保留原数据库路径，启动时会自动补齐缺少的表和索引。历史游戏缓存中如有重复的 AppID，将保留最近更新的一条。
+
 ### 使用 GitHub 安装
 
 ```bash
@@ -61,11 +65,13 @@ pnpm install --filter=steam-plugin
 
 项目默认不安装任何 DLC。机器人主人可以发送 `#steam安装DLC HTTPS仓库地址 [目录名]` 安装可信的 Git 仓库，发送 `#steam更新DLC 目录名` 更新并重载。安装和更新会按需[安装生产依赖](./dlc/README.md#自动安装依赖)，也可以用 `#steam安装DLC依赖 目录名` 单独修复。手动部署时将扩展放到 `steam-plugin/dlc/<目录名>/index.js`，备好依赖后发送 `#steam加载DLC 目录名`。
 
-扫码登录和依赖个人授权的功能已迁至可选的 [steam-auth](https://github.com/XasYer/steam-auth) 扩展。仅使用好友码绑定、公开查询和游玩状态推送时无需安装。升级后需要重新扫码，请先阅读[授权注意事项](https://github.com/XasYer/steam-auth#使用前注意事项)。机器人主人更新主插件并重启后，可发送以下指令安装并加载扩展。
+扫码登录和依赖个人授权的功能已迁至可选的 [steam-auth](https://github.com/XasYer/steam-auth) 扩展。仅使用好友码绑定、公开查询和游玩状态推送时无需安装。首次从主插件内置登录切换到扩展时需要重新扫码，请先阅读[授权注意事项](https://github.com/XasYer/steam-auth#使用前注意事项)。机器人主人更新主插件并重启后，可发送以下指令安装并加载扩展。
 
 ```text
 #steam安装DLC https://github.com/XasYer/steam-auth.git
 ```
+
+已安装 `steam-auth` 的用户请同步更新主插件和扩展，重启机器人。保留原数据库、扩展目录名和密钥后，有效的扩展登录会话可以继续使用。其他使用旧数据库接口的扩展需要按[数据库开发说明](./dlc/README.md#数据库和-redis)更新。
 
 使用 `#steamDLC列表` 查看状态，`#steamDLC详情 目录名` 查看依赖和耗时。支持热重载、停用、卸载，也可通过 `#steam设置` 或锅巴面板调整配置。
 

@@ -1,5 +1,4 @@
-import { findPushes, savePush } from './pushQuery.js'
-import { sequelize, DataTypes } from './base.js'
+import { findPushes, removePushes, savePush } from './pushQuery.js'
 
 /**
  * @typedef {Object} familyInventoryPushColumns
@@ -10,88 +9,20 @@ import { sequelize, DataTypes } from './base.js'
  * @property {string} groupId 群组id
  */
 
-export const table = sequelize.define('familyInventoryPush', {
-  id: {
-    type: DataTypes.BIGINT,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  userId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  steamId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  botId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  groupId: {
-    type: DataTypes.STRING,
-    allowNull: false
-  }
-}, {
-  freezeTableName: true,
-  indexes: [{ fields: ['groupId', 'userId', 'steamId', 'botId'] }]
-})
-
-await table.sync()
-
-/**
- * 添加一个推送群
- * @param {string} userId
- * @param {string} steamId
- * @param {string} botId
- * @param {string} groupId
- * @param {import('sequelize').Transaction?} transaction
- * @returns {Promise<familyInventoryPushColumns>}
- */
 export function add (userId, steamId, botId, groupId, transaction) {
-  const where = { userId: String(userId), steamId, botId: String(botId), groupId: String(groupId) }
-  return savePush(table, where, { transaction })
+  return savePush('familyInventoryPush', { userId, steamId, botId, groupId }, { transaction })
 }
 
-/**
- * 删除推送群
- * @param {string} userId
- * @param {string} steamId
- * @param {string} botId
- * @param {string} groupId
- * @param {import('sequelize').Transaction} transaction
- * @returns {Promise<number>}
- */
-export async function del (userId, steamId, botId, groupId, transaction) {
-  const where = {}
-  if (userId) {
-    where.userId = String(userId)
-  }
-  if (steamId) {
-    where.steamId = steamId
-  }
-  if (botId) {
-    where.botId = String(botId)
-  }
-  if (groupId) {
-    where.groupId = String(groupId)
-  }
-  return await table.destroy({
-    where,
-    transaction
-  })
+export function del (userId, steamId, botId, groupId, transaction) {
+  // 解绑时清理整个账号，退订时必须同时指定机器人和群。
+  const scope = botId == null && groupId == null ? { userId, steamId } : { userId, steamId, botId, groupId }
+  return removePushes('familyInventoryPush', scope, transaction)
 }
 
-// 仅查询本群的订阅，不加载其他群的账号资料。
 export function getAllByGroupId (groupId) {
-  return table.findAll({ where: { groupId: String(groupId) }, order: [['id', 'ASC']], raw: true })
+  return findPushes('familyInventoryPush', { scope: { groupId } })
 }
 
-/**
- * 获取所有推送群组
- * @param {boolean} [filter=true] 是否使用黑白名单查找 默认开启
- * @returns {Promise<familyInventoryPushColumns[]>}
- */
 export function getAll (filter = true) {
-  return findPushes(table, { filter })
+  return findPushes('familyInventoryPush', { filter })
 }
