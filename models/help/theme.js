@@ -3,9 +3,9 @@ import { style } from './config.js'
 
 const helpTheme = {
   getThemeCfg () {
-    const resPath = `{{pluResPath}}help/theme/${lodash.random(1, 5)}.png`
+    // 旧模板仍可读取主题配置，背景直接复用当前帮助页的插图。
     return {
-      bg: resPath,
+      bg: '{{pluResPath}}help/cat.svg',
       style
     }
   },
@@ -17,7 +17,7 @@ const helpTheme = {
     const theme = helpTheme.getThemeCfg()
     const themeStyle = theme.style || {}
     const ret = [`
-    .container{background-image:url(${theme.bg});width:${width}px;}
+    .container{background-image:url(${theme.bg});background-repeat:no-repeat;width:${width}px;}
     .help-table .td,.help-table .th{width:${100 / colCount}%}
     `]
     const defFnc = (...args) => {
