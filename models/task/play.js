@@ -1,3 +1,4 @@
+import { service } from '../../components/services/registry.js'
 import _ from 'lodash'
 import { db, utils } from '#models'
 import { logger } from '#lib'
@@ -9,9 +10,9 @@ import { readMany, writeMany } from './cache.js'
 import { getChanges } from './playState.js'
 import { cooldownKey, getNotices, hasDueNotice } from './playCooldown.js'
 
-const redisKey = 'steam-plugin:user-play:'
+const stateKey = 'steam-plugin:user-play:'
 const interval = cfg => (cfg.enable || cfg.stateChange) && cfg.time
-const task = createTask('游玩和状态推送', interval, check)
+const task = createTask('游玩和状态推送', interval, service('push.play', check))
 export const callback = task.callback
 let recheckTimer
 let stopped = false
@@ -67,7 +68,7 @@ async function check ({ recheck } = {}) {
   const ids = steamIds.filter(id => players[id])
   const seconds = Number(cfg.pushCooldown) * 60
   const cooldown = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0
-  const keys = new Set(ids.map(id => redisKey + id))
+  const keys = new Set(ids.map(id => stateKey + id))
   if (cooldown) {
     for (const id of ids) {
       for (const target of subscriptions[id]) keys.add(cooldownKey(target))
@@ -82,11 +83,13 @@ async function check ({ recheck } = {}) {
   const now = Math.floor(sampledAt / 1000)
   for (const id of ids) {
     const player = players[id]
-    const key = redisKey + id
+    const key = stateKey + id
     const last = parseCache(values.get(key), id)
     const change = getChanges(player, last, now, cfg)
     const next = JSON.stringify(change.state)
     if (next !== values.get(key)) updates.push([key, next])
+    // 旧订阅第一次取得有效响应时只恢复计时起点，不凭空增加游玩或上线次数。
+    if (last.initial) continue
     if (change.state.pending) {
       pending.add(id)
       continue

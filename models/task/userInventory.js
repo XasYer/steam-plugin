@@ -1,13 +1,14 @@
+import { service } from '../../components/services/registry.js'
 import _ from 'lodash'
 import { api, db, utils } from '#models'
-import { logger, redis } from '#lib'
+import { logger } from '#lib'
 import { createTask } from './scheduler.js'
 import { createGameSender } from './gameUpdates.js'
 import { readMany } from './cache.js'
 
 const retryKey = 'steam-plugin:user-inventory-retry:'
 
-export const { startTimer, stopTimer, callback } = createTask('库存推送', cfg => cfg.userInventoryChange && cfg.userInventoryTime, check)
+export const { startTimer, stopTimer, callback } = createTask('库存推送', cfg => cfg.userInventoryChange && cfg.userInventoryTime, service('push.userInventory', check))
 
 async function check () {
   const subscriptions = _.groupBy(await db.push.getAll({ inventory: true }), 'steamId')
@@ -56,7 +57,11 @@ async function checkUser (steamId, targets, pending) {
 
   const failed = Object.keys(retry).length
   if (failed === targets.length) return
-  if (failed) await redis.set(retryKey + steamId, JSON.stringify(retry))
-  else if (pending) await redis.del(retryKey + steamId)
-  if (changed) await db.userInventory.set(steamId, ids)
+  // 快照和待补发记录同时提交，避免重启后已成功的群收到重复消息。
+  if (!failed && !pending) return db.userInventory.set(steamId, ids)
+  await db.transaction(async () => {
+    if (failed) await db.pushState.set(retryKey + steamId, JSON.stringify(retry))
+    else await db.pushState.del(retryKey + steamId)
+    if (changed) await db.userInventory.set(steamId, ids)
+  })
 }

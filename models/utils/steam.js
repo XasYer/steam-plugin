@@ -1,3 +1,4 @@
+import { service } from '../../components/services/registry.js'
 import _ from 'lodash'
 import moment from 'moment'
 import { api, db } from '#models'
@@ -37,12 +38,12 @@ export function getFriendCode (steamId) {
  * @param {boolean?} isSchinese
  * @returns {string}
  */
-export function getHeaderImgUrlByAppid (appid, type = 'apps', name = 'header.jpg') {
+export const getHeaderImgUrlByAppid = service('utils.steam.getHeaderImgUrlByAppid', function getHeaderImgUrlByAppid (appid, type = 'apps', name = 'header.jpg') {
   if (!appid) return ''
   return `https://shared.akamai.steamstatic.com/store_item_assets/steam/${type}/${appid}/${name}`
   // return `https://steamcdn-a.akamaihd.net/steam/${type}/${appid}/${name}`
   // return `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/${type}/${appid}/${name}`
-}
+}, { sync: true })
 
 /**
  * 获取静态资源url
@@ -128,7 +129,7 @@ export function getStateColor (state) {
  * @param {string[]} appids
  * @returns {Promise<{[appid: string]: import('models/db/game').GameColumns}>}
  */
-export async function getGameSchineseInfo (appids) {
+export const getGameSchineseInfo = service('utils.steam.getGameSchineseInfo', async function getGameSchineseInfo (appids) {
   appids = _.uniq(appids.filter(Boolean).map(String))
   if (!appids.length) {
     return {}
@@ -161,7 +162,7 @@ export async function getGameSchineseInfo (appids) {
     logger.warn('更新游戏缓存失败，使用已有信息', error)
   }
   return appInfo
-}
+})
 
 /**
  * 生成价格信息 用于制作图片
@@ -173,7 +174,7 @@ export async function getGameSchineseInfo (appids) {
  *   current?: string
  * }}
  */
-export function generatePrice (price, isFree = false) {
+export const generatePrice = service('utils.steam.generatePrice', function generatePrice (price, isFree = false) {
   return price?.discount_pct
     ? {
         original: price.formatted_original_price,
@@ -183,7 +184,7 @@ export function generatePrice (price, isFree = false) {
     : {
         original: isFree ? '免费开玩' : price?.formatted_final_price || ''
       }
-}
+}, { sync: true })
 
 /** 降价列表和定时推送共用商品信息，不修改接口返回的折扣数组。 */
 export function getPriceItem (appid, info) {

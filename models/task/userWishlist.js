@@ -1,16 +1,17 @@
+import { service } from '../../components/services/registry.js'
 import moment from 'moment'
 import { api, db, utils } from '#models'
 import { logger } from '#lib'
 import { createTask } from './scheduler.js'
 import { pushTimedGames } from './gameUpdates.js'
 
-const redisKey = 'steam-plugin:user-wishlist-time:'
+const progressKey = 'steam-plugin:user-wishlist-time:'
 
-export const { startTimer, stopTimer, callback } = createTask('愿望单推送', cfg => cfg.userWishlistChange && cfg.userWishlistTime, check)
+export const { startTimer, stopTimer, callback } = createTask('愿望单推送', cfg => cfg.userWishlistChange && cfg.userWishlistTime, service('push.userWishlist', check))
 
 async function check () {
   const subscriptions = await db.push.getAll({ wishlist: true })
-  await pushTimedGames(subscriptions, redisKey, 'wishlist', getItems, getGames)
+  await pushTimedGames(subscriptions, progressKey, 'wishlist', getItems, getGames)
 }
 
 async function getItems ({ steamId }) {

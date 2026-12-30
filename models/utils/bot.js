@@ -1,3 +1,4 @@
+import { service } from '../../components/services/registry.js'
 import { Bot, common, logger } from '#lib'
 import { Config, Version } from '#components'
 import { db } from '#models'
@@ -8,10 +9,10 @@ import { LruCache } from './cache.js'
  * @param {string} botId
  * @returns {any}
  */
-export function getBot (botId) {
+export const getBot = service('utils.bot.getBot', function getBot (botId) {
   if (Version.BotName === 'Trss-Yunzai') return Config.push.randomBot ? Bot : Bot[botId]
   return Bot[botId] || Bot
-}
+}, { sync: true })
 
 // QQ 适配器常用数字 ID，其他平台的长 ID 不能转成不精确的数字。
 function toYunzaiId (id) {
@@ -26,7 +27,7 @@ function toYunzaiId (id) {
  * @param {string?} gid
  * @returns {Promise<string|false>} 获取失败时返回 false，由调用方决定是否使用用户 ID
  */
-export async function getUserName (botId, uid, gid) {
+export const getUserName = service('utils.bot.getUserName', async function getUserName (botId, uid, gid) {
   try {
     const bot = getBot(botId)
     uid = toYunzaiId(uid)
@@ -42,10 +43,10 @@ export async function getUserName (botId, uid, gid) {
   } catch {
     return false
   }
-}
+})
 
 /** Bot 离线和群成员查询失败需要分开处理，离线时不能清理订阅。 */
-export async function isBotOnline (botId, groupId) {
+export const isBotOnline = service('utils.bot.isBotOnline', async function isBotOnline (botId, groupId) {
   try {
     let bot = getBot(botId)
     if (Version.BotName === 'Trss-Yunzai' && Config.push.randomBot) {
@@ -60,7 +61,7 @@ export async function isBotOnline (botId, groupId) {
   } catch {
     return false
   }
-}
+})
 
 /** 仅推送任务使用。获取不到群昵称时，按退群设置决定是否继续推送或清理记录。 */
 export async function getPushUserName ({ botId, userId, groupId, steamId }, unboundName) {
@@ -157,7 +158,7 @@ export function getAtUid (at, id) {
  * @param {string} groupId
  * @returns {boolean}
  */
-export function isGroupMuted (botId, groupId) {
+export const isGroupMuted = service('utils.bot.isGroupMuted', function isGroupMuted (botId, groupId) {
   try {
     const bot = getBot(botId)
     if (typeof bot?.pickGroup !== 'function') return false
@@ -170,7 +171,7 @@ export function isGroupMuted (botId, groupId) {
   } catch {
     return false
   }
-}
+}, { sync: true })
 
 function isSendSuccess (result) {
   if (!result || result.status === 'failed' || result.status === 'error' || result.success === false) return false
@@ -222,7 +223,7 @@ export async function sendGroupMsg (botId, gid, msg) {
  * @param {any[]} msg
  * @param {string} [title]
  */
-export async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
+export const makeForwardMsg = service('utils.bot.makeForwardMsg', async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
   const list = Array.isArray(msg) ? msg.filter(Boolean) : [msg].filter(Boolean)
   if (!list.length) return ''
   try {
@@ -238,7 +239,7 @@ export async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
   }
   const fallback = list.every(item => typeof item === 'string') ? list.join('\n\n') : list
   return await e.reply(fallback)
-}
+})
 
 /**
  * 智能回复：短内容直接发文本，长内容或多段引导自动折叠为合并转发消息避免刷屏。

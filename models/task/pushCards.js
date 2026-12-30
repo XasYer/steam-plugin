@@ -1,3 +1,4 @@
+import { service } from '../../components/services/registry.js'
 import _ from 'lodash'
 import moment from 'moment'
 import { Render, Config } from '#components'
@@ -5,10 +6,12 @@ import { utils } from '#models'
 import { createPool } from '../utils/pool.js'
 import { displayLimit, gridColumns } from '../layout/grid.js'
 
+export const sendCard = service('push.sendCard', sendCardImpl, { async: true })
+
 // 并发检查库存时限制同时出图数量，避免多张长图占满内存。
 const renderPush = createPool(() => 2)
 
-export function sendCard ({ botId, groupId }, card, signal) {
+function sendCardImpl ({ botId, groupId }, card, signal) {
   return renderPush(async () => {
     if (signal?.aborted || utils.bot.isGroupMuted(botId, groupId)) return false
     const image = await Render.render('push/index', { card }, { signal })

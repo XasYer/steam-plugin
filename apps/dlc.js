@@ -1,4 +1,5 @@
 import { App } from '#components'
+import { manageServices } from '../components/services/manage.js'
 import { bindDlcManager, dlcIds, dlcStatus, dlcUpdateOrder, installDlc, installDlcPackages, reloadDlc, setDlcEnabled, unloadDlc, updateDlc } from '../components/dlc/index.js'
 
 const gitGuide = '#steam安装DLC HTTPS仓库地址 [目录名]\n#steam安装DLC依赖 目录名\n#steam更新DLC 目录名或全部'
@@ -106,6 +107,14 @@ async function manage (e) {
 }
 
 const rule = {
+  service: {
+    reg: App.getReg('服务(列表|详情|状态|恢复|启用)\\s*(\\S*)'),
+    cfg: { permission: 'master', apiKey: false },
+    fnc: e => {
+      const [, action, name] = rule.service.reg.exec(e.msg)
+      return manageServices(action, name)
+    }
+  },
   dlcGit: {
     reg: App.getReg('(安装DLC依赖|安装DLC|更新全部DLC|更新DLC)\\s*(.*)'),
     cfg: { permission: 'master', apiKey: false },
@@ -118,7 +127,7 @@ const rule = {
   }
 }
 
-export const app = new App({ id: 'dlc', name: 'DLC管理' }, rule).create()
+export const app = new App({ id: 'dlc', name: 'DLC管理', cfg: { intercept: false } }, rule).create()
 app.prototype.init = function () {
   bindDlcManager(app, this)
 }

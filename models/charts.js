@@ -1,7 +1,7 @@
 import moment from 'moment'
 import { Config } from '#components'
 import { api, utils } from '#models'
-import { redis, logger } from '#lib'
+import { cache, logger } from '#lib'
 import { singleFlight } from './utils/pool.js'
 import { displayLimit } from './layout/grid.js'
 
@@ -10,7 +10,7 @@ function cached (name, seconds, fetch) {
   const key = `steam-plugin:charts:${Config.other.countryCode}:${name}`
   return singleFlight(key, async () => {
     try {
-      const raw = await redis.get(key)
+      const raw = await cache.get(key)
       if (raw) return JSON.parse(raw)
     } catch (error) {
       logger.warn('读取排行榜缓存失败', error)
@@ -19,7 +19,7 @@ function cached (name, seconds, fetch) {
     // 尚未公布的月份或年份仅短暂缓存，网络异常直接交给指令层处理。
     const ttl = result ? seconds : 300
     try {
-      await redis.set(key, JSON.stringify(result), { EX: ttl })
+      await cache.set(key, JSON.stringify(result), { EX: ttl })
     } catch (error) {
       logger.warn('写入排行榜缓存失败', error)
     }

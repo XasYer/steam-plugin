@@ -1,3 +1,4 @@
+import { service } from '../../components/services/registry.js'
 import * as db from './base.js'
 
 /**
@@ -51,7 +52,7 @@ async function increment (tx, ids, increments, game) {
     [...values, ...Object.values(row), now, now])
 }
 
-export async function record ({ userId, groupId, botId, steamId }, events) {
+export const record = service('db.stats.record', async function record ({ userId, groupId, botId, steamId }, events) {
   const ids = [userId, groupId, botId, steamId].map(String)
   const user = {}
   const games = new Map()
@@ -75,7 +76,7 @@ export async function record ({ userId, groupId, botId, steamId }, events) {
     }
   })
   return true
-}
+})
 
 export function set (userId, groupId, botId, steamId, appid, name, field, value = 1) {
   return record({ userId, groupId, botId, steamId }, [{ appid, name, field, value: Number(value) }])

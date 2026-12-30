@@ -1,3 +1,7 @@
+import { service } from '../../components/services/registry.js'
+
+export const getChanges = service('push.getChanges', getChangesImpl, { sync: true })
+
 // 单位均为秒。只记录同一游戏与离线之间的往返，正常换游戏不计入抖动。
 const windowSeconds = 30 * 60
 const stableSeconds = 15 * 60
@@ -40,7 +44,7 @@ function detectFluctuation (last, current, now) {
 }
 
 // 每个 SteamID 只确认一次。待确认期间保持已确认的游戏、在线状态和两种起始时间。
-export function getChanges (player, last, now, cfg) {
+function getChangesImpl (player, last, now, cfg) {
   const appid = player.gameid && player.gameid !== '0' ? player.gameid : 0
   const online = Number(player.personastate) > 0 ? 1 : 0
   const current = { appid, state: online }

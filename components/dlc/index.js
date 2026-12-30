@@ -78,6 +78,7 @@ function prepare (id, dlc, info, token, pending) {
   runtime.available = () => [...info.requires.keys()].every(dep => registered.get(dep)?.runtime.enabled())
   runtime.onStatus = () => notifyDependents(id)
   const { classes, list } = createCommands(dlc, file, apps, runtime)
+  runtime.commands = Object.values(classes).flatMap(app => app.definition.apps)
 
   const title = 'DLC · ' + dlc.name
   const group = { group: title, enabled: runtime.enabled, list }

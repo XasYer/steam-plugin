@@ -18,6 +18,14 @@ const schema = `
     steamId TEXT NOT NULL PRIMARY KEY, appids JSON DEFAULT '[]',
     createdAt DATETIME NOT NULL, updatedAt DATETIME NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS pushState (
+    key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL, expiresAt INTEGER
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS push_state_expiry ON pushState(expiresAt) WHERE expiresAt IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS apiUsage (
+    day TEXT NOT NULL, endpoint TEXT NOT NULL, count INTEGER NOT NULL,
+    PRIMARY KEY (day, endpoint)
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS push (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     userId TEXT NOT NULL, steamId TEXT NOT NULL, botId TEXT NOT NULL, groupId TEXT NOT NULL,
@@ -68,7 +76,14 @@ function hasAppidIndex (db) {
 export function migrate (db) {
   db.exec('BEGIN IMMEDIATE')
   try {
+    const firstStateTable = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pushState'").get()
     db.exec(schema)
+    // 升级前的游玩状态没有落库。仅为原有订阅标记一次静默采样，避免批量误报上线。
+    if (firstStateTable) {
+      db.exec(`INSERT INTO pushState (key, value)
+        SELECT DISTINCT 'steam-plugin:user-play:' || steamId, '{"initial":true}'
+        FROM push WHERE play = 1 OR state = 1`)
+    }
     // 旧版允许重复 AppID。只在补建唯一索引时去重，更新时间相同则保留较大的 ID。
     if (!hasAppidIndex(db)) {
       db.exec(`DELETE FROM game WHERE id IN (

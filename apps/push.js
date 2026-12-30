@@ -143,14 +143,8 @@ const rule = {
   },
   clearLeftUsers: {
     reg: App.getReg('(?:清除|删除)退群(?:用户)?数据'),
-    cfg: {
-      group: true,
-      apiKey: false
-    },
+    cfg: { group: true, apiKey: false, permission: 'master' },
     fnc: async e => {
-      if (!e.isMaster) {
-        return '只有主人才能操作哦~'
-      }
       const memberIds = await utils.bot.getGroupMemberList(e.self_id, e.group_id, true)
       if (!memberIds.length) {
         return '获取群成员列表失败，未清理任何数据，请稍后再试~'
@@ -205,12 +199,8 @@ const rule = {
   },
   run: {
     reg: App.getReg('主动推送'),
-    fnc: async e => {
-      if (!e.isMaster) {
-        return '只有主人才能操作哦~'
-      }
-      return task.runNow()
-    }
+    cfg: { permission: 'master' },
+    fnc: () => task.runNow()
   }
 }
 

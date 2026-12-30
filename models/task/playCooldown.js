@@ -1,3 +1,7 @@
+import { service } from '../../components/services/registry.js'
+
+export const getNotices = service('push.getNotices', getNoticesImpl, { sync: true })
+
 // 每个 Bot、群、SteamID 使用独立的发送记录，游玩和上下线分别冷却。
 export function cooldownKey ({ botId, groupId, steamId }) {
   return 'steam-plugin:play-cooldown:' + JSON.stringify([botId, groupId, steamId])
@@ -14,7 +18,7 @@ export function hasDueNotice (progress, now, cooldown) {
 }
 
 // 通知只保存游戏、状态和发生时的时长。发送时重新检查订阅、群昵称和头像。
-export function getNotices ({ last, change, progress, play, status }, cfg, now, cooldown) {
+function getNoticesImpl ({ last, change, progress, play, status }, cfg, now, cooldown) {
   const { state, switched, changed, playTime, onlineTime } = change
   const notices = []
   const enabled = {

@@ -1,3 +1,4 @@
+import { service } from '../../components/services/registry.js'
 import _ from 'lodash'
 import { api, db, utils } from '#models'
 import { Config } from '#components'
@@ -5,7 +6,7 @@ import { sendCard } from './pushCards.js'
 import { logger } from '#lib'
 import { createTask } from './scheduler.js'
 
-export const { startTimer, stopTimer, callback } = createTask('降价推送', cfg => cfg.priceChange && cfg.priceChangeTime, check)
+export const { startTimer, stopTimer, callback } = createTask('降价推送', cfg => cfg.priceChange && cfg.priceChangeTime, service('push.priceChange', check))
 
 async function check () {
   const subscriptions = _.groupBy(await db.priceChangePush.getAll(), 'appid')

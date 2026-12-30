@@ -1,13 +1,12 @@
 import { App, Config, Render } from '#components'
 import { setting, utils } from '#models'
-import { redis } from '#lib'
 
 const appInfo = {
   id: 'setting',
+  cfg: { intercept: false },
   name: '设置'
 }
 
-const setAllKey = 'steam-plugin:set-all'
 const listFields = {
   黑: 'blackGroupList', 白: 'whiteGroupList',
   bot黑: 'blackBotList', bot白: 'whiteBotList'
@@ -36,14 +35,6 @@ async function updateSetting (item, text) {
   if (error instanceof Error) return '设置失败，' + error.message
 }
 
-async function setAll (items, enabled) {
-  for (const { fileName, cfgKey, def } of items) {
-    if (setting.cfgSchema[fileName].dlc || typeof def !== 'boolean') continue
-    if (fileName === 'setAll') await redis.set(setAllKey, enabled ? 1 : 0)
-    else Config.modify(fileName, cfgKey, enabled)
-  }
-}
-
 async function settings (e) {
   if (!e.isMaster) return '只有主人才可以设置哦~'
   const match = rule.setting.reg.exec(e.msg)
@@ -54,6 +45,9 @@ async function settings (e) {
   const lower = text.toLowerCase()
   const schema = setting.getCfgSchemaMap()
   const keys = Object.keys(schema).sort((a, b) => b.length - a.length)
+  // 批量修改和面板显示共用同一组内置开关，排除 DLC 和「全部」本身。
+  const switches = keys.map(k => schema[k]).filter(({ fileName, def }) =>
+    fileName !== 'setAll' && !setting.cfgSchema[fileName].dlc && typeof def === 'boolean')
   const key = keys.find(k => lower.startsWith(k.toLowerCase()))
   if (key) {
     const value = text.slice(key.length).replace(/^[\s+]+/, '')
@@ -69,7 +63,8 @@ async function settings (e) {
       return false
     }
     if (key === '全部') {
-      await setAll(keys.map(k => schema[k]), !/关闭/.test(value))
+      const enabled = !/关闭/.test(value)
+      for (const { fileName, cfgKey } of switches) Config.modify(fileName, cfgKey, enabled)
     } else {
       const error = await updateSetting(schema[key], value)
       if (error) return error
@@ -77,7 +72,7 @@ async function settings (e) {
   }
 
   const groups = Config.getConfigGroups()
-  groups.setAll = { setAll: (await redis.get(setAllKey)) == 1 }
+  groups.setAll = { setAll: switches.every(({ fileName, cfgKey }) => groups[fileName]?.[cfgKey] === true) }
   return Render.render('setting/index', { schema: setting.cfgSchema, groups, selected: key })
 }
 

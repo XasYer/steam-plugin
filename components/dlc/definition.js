@@ -99,6 +99,7 @@ function checkCfg (cfg) {
     throw new Error('无效的 cfg.permission ' + cfg.permission)
   }
   if (cfg.priority !== undefined && !Number.isFinite(cfg.priority)) throw new Error('cfg.priority 必须为有限数字')
+  if (cfg.intercept !== undefined && typeof cfg.intercept !== 'boolean') throw new Error('cfg.intercept 必须为布尔值')
   if (cfg.steamPrefix !== undefined && typeof cfg.steamPrefix !== 'boolean') throw new Error('cfg.steamPrefix 必须为布尔值')
 }
 
@@ -130,6 +131,7 @@ function makeRule (command, patterns, defaults, runtime) {
   const argTitle = argumentTitle(name, args)
   checkCfg(command.cfg ?? {})
   const { priority, ...cfg } = { ...defaults, ..._.omitBy(command.cfg, _.isUndefined) }
+  if (command.locked) cfg.intercept = false
   let reg, title
   if (command.reg !== undefined) {
     if (!(command.reg instanceof RegExp)) throw new Error('指令 ' + name + ' 的 reg 必须为正则表达式')
@@ -149,6 +151,10 @@ function makeRule (command, patterns, defaults, runtime) {
   return {
     priority,
     reg,
+    route: {
+      path: 'command.dlc.' + runtime.id + '.' + name.replace(/[%.*]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase()),
+      signal: () => runtime.controller?.signal
+    },
     title: command.title ?? title,
     desc: command.desc || '',
     cfg: { ...cfg, enabled: () => runtime.enabled() && (!enabled || enabled()) },
@@ -180,9 +186,12 @@ export function createCommands (dlc, file, apps, runtime) {
   const nativeHelp = dlc.nativeId && help.helpList.some(group => group.list.some(item => item.app === dlc.nativeId))
   const list = []
   const groups = new Map()
+  const names = new Set()
   // Yunzai 按应用排序，相同优先级的指令共用一个类。
   for (const [index, command] of commands.entries()) {
     const rule = makeRule(command, patterns, cfg, runtime)
+    if (names.has(command.name)) throw new Error('重复的指令名称 ' + command.name)
+    names.add(command.name)
     const key = command.fnc ? command.name : file + '_' + index
     if (['init', 'addCleanup', 'rule', 'name', 'priority', 'event', 'dsc'].includes(key)) throw new Error('保留的方法名 ' + key)
     const priority = rule.priority ?? (Number(Config.other.priority) || 5)

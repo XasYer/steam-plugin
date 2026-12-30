@@ -2,7 +2,7 @@
 
 项目默认只提供这份指南。如需试用，请将[问候助手示例](#问候助手示例)复制到本地，发送 `#steam加载DLC greeting`。
 
-[安装和移除](#安装和移除) · [管理指令](#管理指令) · [自动安装依赖](#自动安装依赖) · [版本和依赖](#版本和依赖) · [数据库和 Redis](#数据库和-redis) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [界面主题](#界面主题) · [跨 DLC 主题](#跨-dlc-主题) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
+[安装和移除](#安装和移除) · [管理指令](#管理指令) · [自动安装依赖](#自动安装依赖) · [版本和依赖](#版本和依赖) · [服务与指令拦截](#服务与指令拦截) · [绑定验证](#在写入前验证绑定) · [数据库和缓存](#数据库和缓存) · [指令参数](#指令参数) · [自定义正则](#自定义正则) · [权限和优先级](#权限和优先级) · [原生 App 写法](#原生-app-写法) · [定时任务和事件](#定时任务和事件) · [生命周期](#生命周期) · [读取配置](#在指令外读取配置) · [界面主题](#界面主题) · [跨 DLC 主题](#跨-dlc-主题) · [渲染图片](#渲染图片) · [直接调用主插件函数](#直接调用主插件函数)
 
 每个 DLC 安装在 `steam-plugin/dlc/` 下的独立子目录，入口为 `index.js`。目录名可以包含小写英文字母、数字、下划线和短横线，首字符须为字母或数字。入口可以通过相对路径导入同目录下的其他文件。
 
@@ -41,6 +41,18 @@ Git 只跟踪 `dlc/README.md`，忽略此目录下的其他文件和自动生成
 | `#steam重载DLC greeting` | 读取新版代码、更新配置和指令。启动失败时尝试恢复原来的代码和 YAML |
 | `#steam卸载DLC greeting` | 移除本次运行中的规则、帮助、设置入口、任务和监听，保留文件与数据 |
 | `#steamDLC日志 greeting` | 主人私聊查看最近 10 条独立日志 |
+
+服务管理同样限机器人主人使用，名称按服务列表原样填写。
+
+| 指令 | 作用 |
+| --- | --- |
+| `#steam服务列表`、`#steam服务列表 command.bind` | 浏览根目录或某个分组下的服务和指令 |
+| `#steam服务详情 command.bind` | 查看单个目标的来源、增强顺序、次数和平均耗时 |
+| `#steam服务状态`、`#steam服务状态 api` | 查看已增强及临时恢复的目标，可限制范围 |
+| `#steam服务恢复 command.bind` | 临时跳过该目标的全部增强和替换，其他目标及原权限检查不变 |
+| `#steam服务启用 command.bind` | 重新应用该目标当前已注册的增强 |
+
+恢复只影响一个具体目标，不会卸载 DLC。恢复状态不写入配置，目标注销或进程重启后重置。要长期停用某个扩展，请使用 `#steam停用DLC 目录名`。
 
 ### Git 安装与更新
 
@@ -451,7 +463,138 @@ export function getGreeting () {
 
 设置指令或锅巴保存后，下次调用就能读到新值。手动修改 YAML 时，热更新取决于主插件的 `watchFile` 设置。
 
-## 数据库和 Redis
+## 服务与指令拦截
+
+要统一修改已有功能，在扩展的 `enable(ctx)` 中注册一次即可。主插件和其他 DLC 仍按原来的方式调用 `api.ISteamUser.GetPlayerSummaries(...)`、`db.user.getBind(...)`、`Render.render(...)` 等方法。即使在扩展启用前已经解构了这些函数，后续调用也会经过已启用的增强。
+
+| 目标 | 常用名称 | 适用场景 |
+| --- | --- | --- |
+| Steam 接口 | `api.ISteamUser.GetPlayerSummaries`、`api.store.search` | 调整公开接口的输入或结果 |
+| 请求与工具 | `utils.request.get`、`utils.bot.getUserName`、`utils.steam.getSteamId` | 公开请求、群昵称、账号格式转换 |
+| 数据库与缓存 | `db.user.getBind`、`db.push.set`、`db.pushState.readMany`、`cache.get` | 业务数据和缓存实现 |
+| 图片 | `render`、`assets.download`、`canvas.sheet.render` | 处理渲染和下载。只改样式时建议用[界面主题](#界面主题) |
+| 推送 | `push.play`、`push.userInventory`、`push.userWishlist`、`push.priceChange`、`push.sendCard` | 手动与定时检查、卡片发送 |
+| 指令 | `command.bind`、`command.bind.unbind`、`command.dlc.greeting.问候` | 在已通过分发检查的指令上追加逻辑 |
+| 绑定流程 | `ctx.hook('binding.verify', fn)` | 获得已解析的 SteamID，在写入前验证账号归属 |
+
+名称区分大小写。可在 `ctx.services('api.ISteamUser')` 查看实际注册的名称、类型、提供者、同步要求、保护状态、增强顺序、调用次数、失败次数和累计毫秒数。返回值只包含元数据。服务覆盖主插件公开入口和表中所列的直接调用点，模块内部的私有函数、宿主全局对象及任意源码文件没有自动拦截。
+
+### 注册和使用服务
+
+在 `dlc/labels/index.js` 注册一个供其他扩展调用的服务。函数、含方法的对象和类实例均可使用。类方法保留原有的 `this`。
+
+```js
+export default {
+  name: '玩家标签',
+  enable (ctx) {
+    ctx.provide('labels', {
+      player (name) { return name.trim() || '匿名玩家' } // 集中处理空昵称。
+    })
+  }
+}
+```
+
+在另一个目录的 `index.js` 使用它。依赖关系按 DLC 目录名声明，服务名由提供者决定。
+
+```js
+export default {
+  name: '标签查询',
+  dependencies: ['labels'], // 先启动服务提供者，提供者停用时自动等待。
+  commands: [{
+    name: '玩家标签', args: '昵称', cfg: { apiKey: false },
+    run (e, ctx) {
+      return ctx.use('labels').player(ctx.args) // 也可以取出 ctx.use('labels.player')。
+    }
+  }]
+}
+```
+
+- `ctx.use(name)` 返回已启用的服务或方法，找不到时返回 `undefined`。可选依赖用 `ctx.has(name)` 判断。调用已有的 `ctx.api`、`ctx.utils`、`ctx.db`、`ctx.cache`、`ctx.Render` 或直接导入公开模块均可。
+- 同名服务不能重复注册。要改变现有方法，请使用增强或替换。依赖其他 DLC 的具体方法时请声明 `dependencies`，确保注册时目标已存在。
+- 服务在启动完成后对外可用。每次启用都会重新执行 `enable`，停用、卸载、重载和启动失败会自动注销本轮服务及拦截器。不要把长期注册放在仅首次执行的 `init` 或每次执行的指令中。
+- 需要随面板设置变化的值可在处理器中用 `Config.getDlcConfig(ctx.id)` 读取。处理耗时操作时请检查 `ctx.signal`。扩展自建的连接、定时器等资源仍由扩展自行关闭。
+
+### 增强已有方法
+
+下面的扩展给玩家资料补上缺省昵称。只处理公开资料的结果，原有分批查询和返回顺序保持不变。
+
+```js
+export default {
+  name: '玩家昵称补全',
+  enable (ctx) {
+    ctx.extend('api.ISteamUser.GetPlayerSummaries', async (next, ids) => {
+      const players = await next(ids) // 调用下一层，最终到达原实现或替换实现。
+      return players.map(p => p.personaname ? p : { ...p, personaname: '匿名玩家' })
+    }, { priority: 50 })
+  }
+}
+```
+
+| 注册方式 | 处理器与返回值 |
+| --- | --- |
+| `ctx.before(name, fn, options)` | `fn(...args)` 返回 `undefined` 继续。其余值会直接作为本次结果，包括 `false`、`0` 和空字符串 |
+| `ctx.after(name, fn, options)` | 下游成功后执行 `fn(result, ...args)`，返回 `undefined` 保留原结果 |
+| `ctx.extend(name, fn, options)` | `fn(next, ...args)` 可调整参数、加工结果或提前返回。用 `next()` 沿用本次参数，或用 `next(...newArgs)` 传入完整的新参数 |
+| `ctx.replace(name, implementation)` | 提供新的最终实现。按方法精确替换，不支持通配符。同一方法已有替换时注册失败，已有增强仍然有效 |
+| `ctx.hook(name, fn, options)` | 订阅已声明的流程事件，见下方[绑定验证](#在写入前验证绑定) |
+
+- 上述方法都返回撤销函数，可提前调用。普通函数可通过 `this.name` 读取命中的完整名称，通过 `this.signal` 读取本次启用信号。
+- `options.priority` 默认 `100`，数字越小越先进入，同值按 DLC 目录名排序，同一扩展再按注册顺序执行。进入时先执行外层的前置处理，返回时后置处理逆序执行。替换始终处在最内层。
+- `next` 只能在当前调用中执行一次。请返回或等待它的结果。增强内直接调用同一个服务会触发递归保护。出现异常时不会自动重放写入、推送等操作。
+- 保持原方法的参数和返回类型。标有 `sync: true` 的方法必须使用同步处理器，通配符命中同步方法时也适用。异步查询可以等待 `next()`，同步方法直接返回 `next()` 的结果。
+
+### 拦截现有指令
+
+同一模块的主指令直接使用模块名，只有其他操作才追加处理函数名。例如 `command.bind` 表示绑定和切换，`command.bind.unbind` 表示解绑，`command.bind.getBindImg` 表示查看绑定图片。使用 `command.bind.*` 同时匹配主指令和所有子指令，`command.*` 匹配全部允许拦截的指令。只支持在末尾写 `.*`。
+
+DLC 指令使用 `command.dlc.<目录名>.<声明名>`。别名和优先级分组沿用同一个名称，调整声明顺序不会改变目标。名称含点号、星号或百分号时，请直接复制服务列表显示的名称。
+
+```js
+export default {
+  name: '群内绑定提醒',
+  enable (ctx) {
+    ctx.before('command.bind', (e, options) => {
+      // 群里仍可查看账号列表，带数字的绑定操作要求改用私聊。
+      if (e.group_id && options.nums.length) return '请私聊机器人绑定 Steam 账号'
+    })
+  }
+}
+```
+
+- 拦截发生在启用状态、权限、API Key、防重复、群聊或私聊限制、指令参数及登录要求检查之后。处理器接收 `(e, options)`，其中有 `uid`、`nums` 及规则要求的参数。DLC 自己的 `ctx.args` 和 `ctx.match` 仍由其 `run` 入口解析。
+- 返回文字或图片使用原回复流程。已自行回复时返回 `true`。请用 `next()` 继续，不要更换已校验的事件。指令只能经过框架分发，`ctx.use('command.bind')` 不提供执行函数。
+- 管理、设置、接口调试、需要 `cfg.accessToken` 的指令均跳过通用拦截。DLC 还可用 `cfg: { intercept: false }` 保护自己的全部指令或单条指令。涉及凭据的接口和底层 SQL 操作也有保护。**这些限制无法隔离同进程代码，请只安装可信 DLC。**
+
+### 在写入前验证绑定
+
+下方示例演示如何消费一个已有的验证结果。它要求当前用户与目标 SteamID 同时匹配，启用后没有有效记录的用户将无法新增绑定。请在**同一个 DLC** 的可信回调中完成身份验证后再写入对应的短期记录。示例未实现 OpenID 登录或回调服务器。
+
+```js
+export default {
+  name: '绑定验证',
+  enable (ctx) {
+    ctx.hook('binding.verify', async ({ action, uid, steamId }) => {
+      if (action !== 'bind') return // 允许切换已绑定账号。
+      const key = 'verified:' + JSON.stringify([String(uid), steamId])
+      if (await ctx.cache.get(key) !== '1') return '请先完成账号验证，再重新发送绑定指令'
+    })
+  }
+}
+```
+
+- 目标解析、所有权和强制解绑权限检查先执行。事件提供只读的 `{ action, uid, userId, steamId, botId, groupId, force }`。其中 `userId` 是操作者，`uid` 是目标用户，`action` 为 `bind`、`switch` 或 `unbind`。
+- 新增和切换依次执行 `binding.before`、`binding.verify`、原写入、`binding.after`。解绑依次执行 `binding.beforeUnbind`、原删除、`binding.afterUnbind`。查看列表、无效输入、无权操作不会触发写入事件。
+- 前置事件返回 `undefined` 或 `true` 时继续验证，返回提示文字或 `false` 时终止写入。后置事件用于通知，其返回值被忽略，异常不会撤销已完成的写入。直接调用数据库方法不会触发指令中的绑定事件。
+
+### 替换缓存
+
+排行榜和 DLC 临时数据默认使用进程内缓存。通过 `ctx.extend('cache.get', fn)`、`ctx.extend('cache.set', fn)` 可以增强单个操作。`ctx.replace('cache', client)` 用于替换整组方法，需实现[内存缓存](#内存缓存)中列出的全部方法。缺少方法或发生冲突时整组替换撤销。替换实现收到带前缀的完整键，不能再次调用相同的 `ctx.cache` 方法，否则会触发递归保护。
+
+推送进度、节流和失败重试记录由 `db.pushState` 保存到 SQLite，API 调用次数由 `db.apiUsage` 按日和接口汇总。切换缓存不会覆盖这些数据。API Key 的分配和限流在进程内处理，密钥不会进入缓存服务。
+
+需要增强推送进度时，可使用 `db.pushState.get`、`set`、`del`、`readMany`、`writeMany`。批量方法接受键数组或 `[[键, 字符串值], …]`，读取结果与输入顺序一致，缺失时为 `null`。写入方法的最后一个可选参数为有效秒数。原来的 `models/task/cache.js` 批量调用入口仍可用。申请独立的持久存储时请使用下方的扩展表。
+
+## 数据库和缓存
 
 `ctx.db` 使用主插件的 `node:sqlite` 工作线程。`db.user.getBind(userId)`、`db.push` 等业务方法继续可用。自建表通过 SQL 读写，旧版的 `db.define`、`db.DataTypes`、`db.base` 和模型方法已移除。请先将主插件更新到对应版本，再加载新版扩展。
 
@@ -499,17 +642,30 @@ const note = await ctx.db.transaction(async tx => {
 - `tx` 提供 `run`、`get`、`all`，迁移还提供 `tx.table`。事务中的主插件业务方法自动加入当前事务，嵌套事务使用保存点。一条查询失败会中止所在事务。请等待每次操作完成，回调结束后不要复用 `tx`，不要手写 `BEGIN` 或 `COMMIT`。
 - 事务期间，其他数据库操作会排队等待。先完成网络请求，再进入短事务。回调超过扩展的 `timeout` 时会触发回滚。表名前缀是命名约定，扩展有权访问同一数据库，请只安装可信代码。
 
-### Redis 缓存
+### 内存缓存
+
+`ctx.cache` 与 `ctx.use('cache')` 是同一个对象。旧扩展中用 `ctx.redis` 读写临时数据的地方可改用 `ctx.cache`，按原来的方式等待返回值。每个键自动加上 `steam-plugin:dlc:<目录名>:` 前缀，`ctx.cache.key(name)` 可以查看完整键名，调用其他方法时仍传短名。
 
 ```js
-// 在指令、任务或事件中使用 ctx.redis，键会自动加上 steam-plugin:dlc:<目录名>: 前缀。
-await ctx.redis.set('count', '1') // 写入当前扩展的数据。
-await ctx.redis.expire('count', 3600) // 一小时后过期。
-const count = await ctx.redis.get('count') // 读取同一条记录。
-await ctx.redis.del('count') // 只删除本扩展的这一个键。
+const cache = ctx.use('cache') // 也可直接使用 ctx.cache。
+await cache.set('count', '1', { EX: 3600 }) // 保存一小时，有效期单位为秒。
+const count = await cache.incr('count') // 返回数字 2，保留原有效期。
+const text = await cache.get('count') // 返回字符串 '2'，未命中时返回 null。
+await cache.del('count') // 只删除当前扩展的这条记录。
 ```
 
-`ctx.redis` 还提供 `exists`、`ttl`、`setEx`、`incr`、`incrBy`、`decr`、`hGet`、`hSet`、`hDel`、`hGetAll`。其他 Redis 接口可配合 `ctx.redis.key('count')` 获取带前缀的完整键。数据隔离依靠命名约定，DLC 仍在机器人进程内运行。
+| 用途 | 方法 |
+| --- | --- |
+| 单键读写 | `get(key)`、`set(key, value, { EX: 秒数 })`、`setEx(key, 秒数, value)`、`del(key)`、`exists(key)`。有效期可省略，也可用 `PX` 指定毫秒 |
+| 有效期 | `expire(key, 秒数)`、`ttl(key)`。后者返回剩余秒数，未设有效期返回 `-1`，键不存在返回 `-2` |
+| 整数计数 | `incr(key)`、`incrBy(key, 数量)`、`decr(key)` |
+| 字段读写 | `hGet(key, field)`、`hSet(key, field, value)`、`hDel(key, field)`、`hGetAll(key)` |
+
+默认缓存由所有扩展和排行榜共用，最多 2048 条、键值内容合计 16 MiB。达到上限时优先淘汰最久未使用的条目，重启后清空。需要跨重启保留的数据请使用 `ctx.db` 和独立表。不要将令牌、Cookie 或密钥放进可拦截的缓存。
+
+### 可选的外部服务
+
+主插件不连接 Redis，也不提供 Redis 客户端。旧缓存不会自动导入。确实需要 Redis 的 DLC 可以自己管理依赖和连接，在 `enable(ctx)` 里用 `ctx.provide('redis', …)` 注册所需方法，停用时自行关闭连接。其他扩展用 `ctx.has('redis')` 检查、用 `ctx.use('redis')` 调用。必须依赖时请在 `dependencies` 声明提供者的目录名。自定义服务不会自动替换 `cache`，键的隔离由提供者负责。
 
 ## 界面主题
 

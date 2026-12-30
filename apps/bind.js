@@ -1,6 +1,7 @@
 import { utils, db, bind } from '#models'
 import { App, Config } from '#components'
 import { logger } from '#lib'
+import { hook } from '../components/services/registry.js'
 import { groupName } from '../models/groupMembers.js'
 
 const appInfo = {
@@ -24,6 +25,29 @@ async function bindingTarget (e, input) {
   return { uid, steamId, owner }
 }
 
+// 只把已校验的目标传给验证扩展，原始消息和当前登录态不进入绑定事件。
+function bindingEvent (e, action, uid, steamId, force = false) {
+  return Object.freeze({
+    action, uid, steamId, force, userId: e.user_id, botId: e.self_id, groupId: e.group_id
+  })
+}
+
+async function checkBinding (event, ...steps) {
+  for (const step of steps) {
+    const result = await hook('binding.' + step, event)
+    if (result !== undefined) return typeof result === 'string' && result ? result : '未通过账号验证'
+  }
+}
+
+async function notifyBinding (event) {
+  // 通知失败时写入已经成功，不能提示用户再次执行同一操作。
+  try {
+    await hook(event.action === 'unbind' ? 'binding.afterUnbind' : 'binding.after', event)
+  } catch (error) {
+    logger.error('绑定完成通知失败', error)
+  }
+}
+
 const rule = {
   getBindImg: {
     cfg: { apiKey: false },
@@ -41,6 +65,9 @@ const rule = {
       if (!steamId) return '请检查 SteamID 或好友码是否有效'
       if (owner && owner.userId != uid) return Config.tips.repeatBindTips
 
+      const event = bindingEvent(e, owner ? 'switch' : 'bind', uid, steamId)
+      const denied = await checkBinding(event, 'before', 'verify')
+      if (denied) return denied
       if (owner) {
         await db.user.set(uid, steamId)
       } else {
@@ -56,6 +83,7 @@ const rule = {
           })
         }
       }
+      await notifyBinding(event)
       return bindingImage(e, uid)
     }
   },
@@ -71,8 +99,12 @@ const rule = {
       const force = e.isMaster && e.msg.includes('强制')
       if (!force && owner.userId != uid) return '只能解绑自己绑定的steamId哦'
 
+      const event = bindingEvent(e, 'unbind', force ? owner.userId : uid, steamId, !!force)
+      const denied = await checkBinding(event, 'beforeUnbind')
+      if (denied) return denied
       try {
-        await db.user.del(force ? owner.userId : uid, steamId)
+        await db.user.del(event.uid, steamId)
+        await notifyBinding(event)
         return `已解除绑定${steamId}`
       } catch (error) {
         logger.error(error)

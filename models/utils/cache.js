@@ -10,6 +10,10 @@ export class LruCache {
   }
 
   get (key) {
+    return this.entry(key)?.value
+  }
+
+  entry (key) {
     const entry = this.#items.get(key)
     if (!entry) return
     if (entry.until <= Date.now()) {
@@ -18,23 +22,24 @@ export class LruCache {
     }
     this.#items.delete(key)
     this.#items.set(key, entry)
-    return entry.value
+    return entry
   }
 
   delete (key) {
     const entry = this.#items.get(key)
-    if (!entry) return
+    if (!entry) return false
     this.#items.delete(key)
     this.#bytes -= entry.size
+    return true
   }
 
-  set (key, value, size = 0) {
+  set (key, value, size = 0, ttl = this.ttl) {
     this.delete(key)
     if (size > this.maxBytes || this.limit < 1) return
     while (this.#items.size >= this.limit || this.#bytes + size > this.maxBytes) {
       this.delete(this.#items.keys().next().value)
     }
-    this.#items.set(key, { value, size, until: Date.now() + this.ttl })
+    this.#items.set(key, { value, size, until: Date.now() + ttl })
     this.#bytes += size
   }
 }

@@ -5,6 +5,7 @@ import { plugin, logger } from '#lib'
 import Config from './Config.js'
 import { commandOptions } from './commandOptions.js'
 import { withSteamSession } from './steamAuth.js'
+import { dispatchCommand } from './services/registry.js'
 
 const running = new Map()
 
@@ -74,14 +75,17 @@ export default class App {
     recall.unref?.()
   }
 
-  rule (name, reg, fnc, cfg = {}, title, desc) {
+  rule (name, reg, fnc, cfg = {}, title, desc, route) {
     if (!name) return false
     if (lodash.isPlainObject(name)) {
       lodash.forEach(name, (p, k) => {
-        this.rule(k, p.reg, p.fnc, p.cfg, p.title, p.desc)
+        this.rule(k, p.reg, p.fnc, p.cfg, p.title, p.desc, p.route)
       })
     } else {
-      this.apps.push({ name, reg, fnc, cfg, title, desc })
+      // 模块主指令直接用模块名，子指令才追加动作。DLC 路径由声明名生成。
+      const path = route?.path ?? ('command.' + this.id + (name === this.id ? '' : '.' + name))
+      const locked = this.cfg.intercept === false || cfg.intercept === false || !!cfg.accessToken
+      this.apps.push({ name, reg, fnc, cfg, title, desc, path, locked, signal: route?.signal })
     }
   }
 
@@ -106,14 +110,15 @@ export default class App {
     for (const command of this.apps) {
       const { name, reg, cfg } = command
       // 框架会在分发前处理 permission，需留到检查 DLC 开关后再判断。
-      rule.push({ ...lodash.omit(cfg, 'permission'), reg, fnc: name })
+      rule.push({ ...lodash.omit(cfg, ['permission', 'intercept']), reg, fnc: name })
       cls.prototype[name] = e => this.dispatch(e, command)
     }
     return cls
   }
 
-  async dispatch (e, { name, fnc, cfg }) {
+  async dispatch (e, { name, fnc, cfg, path, locked, signal }) {
     if (cfg.enabled && !cfg.enabled()) return false
+    const generation = signal?.()
     if (!App.hasPermission(e, cfg.permission)) {
       const role = { master: '机器人主人', owner: '群主', admin: '群管理员' }[cfg.permission]
       await App.reply(e, '暂无权限，需要' + role + '权限')
@@ -147,10 +152,16 @@ export default class App {
         return true
       }
       options = args.options
-      result = await withSteamSession(options.authSignal, () => fnc(e, options))
-      if (options.authSignal?.aborted) return true
+      if (generation?.aborted) return true
+      const run = (event, params) => {
+        if (generation?.aborted) return true
+        if (event !== e) throw new Error('不能更换已校验的指令事件')
+        return fnc(e, params)
+      }
+      result = await withSteamSession(options.authSignal, () => dispatchCommand(path, run, [e, options], locked))
+      if (generation?.aborted || options.authSignal?.aborted) return true
     } catch (error) {
-      if (options?.authSignal?.aborted) return true
+      if (generation?.aborted || options?.authSignal?.aborted || error?.code === 'DLC_STOPPED') return true
       const message = redact(error, Config.steam, [options?.accessToken, options?.cookie])
       logger.error(message)
       await App.reply(e, `出错辣! ${message}`, { quote: true })

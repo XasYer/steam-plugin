@@ -1,3 +1,19 @@
+export function personalRequest (url, { params, data, headers } = {}) {
+  const hasToken = value => value instanceof URLSearchParams
+    ? value.has('access_token') || value.has('refresh_token')
+    : value?.access_token != null || value?.refresh_token != null
+  return hasToken(params) || hasToken(data) || /[?&](?:access|refresh)_token=/i.test(url) ||
+    Object.keys(headers || {}).some(key => /^(cookie|authorization)$/i.test(key))
+}
+
+// Web API 还支持自带密钥。它们只跳过服务增强，不改变请求原有的选路和授权方式。
+export function privateRequest (url, options = {}) {
+  const { params, headers, data } = options
+  return personalRequest(url, options) || !!options.auth || !!params?.key || !!data?.key ||
+    (data instanceof URLSearchParams && data.has('key')) || /[?&]key=/i.test(url) ||
+    Object.keys(headers || {}).some(key => /^x-webapi-key$/i.test(key))
+}
+
 // 显式传入 key: undefined 表示匿名查询。自带认证的请求不占用默认 Key 池。
 export function needsWebApiKey (params, { headers, data }) {
   if (Object.hasOwn(params, 'key') || params.access_token || params.refresh_token) return false

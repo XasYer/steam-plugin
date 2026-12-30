@@ -5,6 +5,7 @@ import { redact } from '../components/redact.js'
 
 const appInfo = {
   id: 'dev',
+  cfg: { intercept: false },
   name: '接口测试'
 }
 

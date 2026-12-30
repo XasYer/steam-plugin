@@ -1,11 +1,14 @@
+import { service } from '../../components/services/registry.js'
 import axios from 'axios'
 import { createPool } from './pool.js'
 import { coolNode, getProxyAgents, proxies } from './proxy.js'
 
+export const downloadAsset = service('assets.download', downloadAssetImpl, { async: true })
+
 // 避免多张图片同时渲染时各自再发出八个下载请求。
 const schedule = createPool(() => 8)
 
-export function downloadAsset (url, { timeout = 5000, signal } = {}) {
+function downloadAssetImpl (url, { timeout = 5000, signal } = {}) {
   return schedule(async () => {
     const nodes = proxies()
     const deadline = AbortSignal.timeout(timeout)

@@ -1,3 +1,4 @@
+import { service } from './services/registry.js'
 import { findTemplate, isThemeImage, renderOverride } from './dlc/templates.js'
 import { pages } from '../models/pictures/pages.js'
 import { sheetLayout } from '../models/pictures/sheet.js'
@@ -120,4 +121,4 @@ async function renderImage (path, data, options, signal, deadline) {
   return drawImage()
 }
 
-export default Render
+export default { render: service('render', Render.render) }

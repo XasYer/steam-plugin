@@ -1,6 +1,7 @@
 import { redact } from '../redact.js'
 import { isDeepStrictEqual } from 'node:util'
 import { Bot } from '#lib'
+import { createScope } from '../services/registry.js'
 import { createServices } from './services.js'
 import { withTimeout } from './loader.js'
 import { Config, Render } from '#components'
@@ -86,9 +87,9 @@ export default class DlcRuntime {
   }
 
   context (config = Config.getDlcConfig(this.id)) {
-    const { db, redis, render, logger } = this.services
+    const { db, cache, render, logger } = this.services
     const values = config === this.config ? structuredClone(config) : config
-    return { id: this.id, config: values, signal: this.controller?.signal, api, db, redis, utils, Render, render, logger }
+    return { ...this.extensions, id: this.id, config: values, signal: this.controller?.signal, api, db, cache, utils, Render, render, logger }
   }
 
   listen () {
@@ -144,6 +145,13 @@ export default class DlcRuntime {
     try {
       if (!this.active) {
         this.controller = new AbortController()
+        const { signal } = this.controller
+        const { db, cache, logger } = this.services
+        // 注册在 enable 成功后对外生效。旧上下文只绑定本次启动的信号。
+        this.extensions = createScope(this.id, signal, {
+          active: this.enabled, commands: this.commands, local: { db, cache, logger },
+          redact: error => this.redact(error)
+        })
         if (!this.initialized) {
           await this.hook('init', this.context(config))
           this.initialized = true

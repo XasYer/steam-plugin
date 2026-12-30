@@ -2,20 +2,18 @@ import { join } from 'node:path'
 import { format } from 'node:util'
 import { Render, Version } from '#components'
 import { db } from '#models'
-import { logger, redis, segment } from '#lib'
+import { cache, logger, segment } from '#lib'
 import { importDlcFile, withTimeout } from './loader.js'
 import { idPattern, templateFiles } from './paths.js'
 
-function scopedRedis (id) {
+function scopedCache (id) {
   const key = name => 'steam-plugin:dlc:' + id + ':' + name
   const client = { key }
-  // 仅包装单键命令，避免多键命令的后续参数越过命名空间。
-  for (const method of ['get', 'set', 'setEx', 'expire', 'ttl', 'incr', 'incrBy', 'decr', 'hGet', 'hSet', 'hDel', 'hGetAll']) {
-    client[method] = (name, ...args) => redis[method](key(name), ...args)
+  // 所有缓存方法只操作一个键。替换实现也会收到带有扩展前缀的完整键。
+  for (const [name, method] of Object.entries(cache)) {
+    client[name] = (keyName, ...args) => method(key(keyName), ...args)
   }
-  client.del = name => redis.del(key(name))
-  client.exists = name => redis.exists(key(name))
-  return client
+  return Object.freeze(client)
 }
 
 function scopedDb ({ id, info }) {
@@ -81,7 +79,7 @@ export function createServices (runtime) {
     }
   }
   return {
-    db: scopedDb(runtime), redis: scopedRedis(id), logger: scoped, logs, record, report,
+    db: scopedDb(runtime), cache: scopedCache(id), logger: scoped, logs, record, report,
     render: (name, data) => renderLocal(runtime, name, data),
     renderTheme: (name, data, options) => renderLocal(runtime, name, data, { ...options, theme: true })
   }

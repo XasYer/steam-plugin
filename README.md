@@ -61,6 +61,8 @@ git clone --depth=1 https://gitee.com/xiaoye12123/steam-plugin.git ./plugins/ste
 pnpm install --filter=steam-plugin
 ```
 
+主插件使用 SQLite 保存推送进度和 API 统计，临时缓存保存在进程内，无需另行配置 Redis。宿主框架自身的依赖请按其安装说明处理。升级时不会读取旧 Redis 数据，已有游玩和上下线订阅首次成功采样时只记录状态。建议同步更新使用缓存的 DLC。
+
 ## DLC 扩展
 
 项目默认不安装任何 DLC。机器人主人可以发送 `#steam安装DLC HTTPS仓库地址 [目录名]` 安装可信的 Git 仓库，发送 `#steam更新DLC 目录名` 更新并重载。安装和更新会按需[安装生产依赖](./dlc/README.md#自动安装依赖)，也可以用 `#steam安装DLC依赖 目录名` 单独修复。手动部署时将扩展放到 `steam-plugin/dlc/<目录名>/index.js`，备好依赖后发送 `#steam加载DLC 目录名`。
@@ -71,7 +73,7 @@ pnpm install --filter=steam-plugin
 #steam安装DLC https://github.com/XasYer/steam-auth.git
 ```
 
-已安装 `steam-auth` 的用户请同步更新主插件和扩展，重启机器人。保留原数据库、扩展目录名和密钥后，有效的扩展登录会话可以继续使用。其他使用旧数据库接口的扩展需要按[数据库开发说明](./dlc/README.md#数据库和-redis)更新。
+已安装 `steam-auth` 的用户请同步更新主插件和扩展，重启机器人。保留原数据库、扩展目录名和密钥后，有效的扩展登录会话可以继续使用。其他使用旧数据库接口的扩展需要按[数据库开发说明](./dlc/README.md#数据库和缓存)更新。
 
 使用 `#steamDLC列表` 查看状态，`#steamDLC详情 目录名` 查看依赖和耗时。支持热重载、停用、卸载，也可通过 `#steam设置` 或锅巴面板调整配置。
 

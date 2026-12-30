@@ -1,11 +1,13 @@
+import { service } from '../../components/services/registry.js'
 import axios from 'axios'
 import moment from 'moment'
 import { Config } from '#components'
 import { logger } from '#lib'
-import { apiKeys, coolKey, countRequest, getApiConcurrency, releaseKey, reserveKey } from './keyPool.js'
+import { apiKeys, coolKey, getApiConcurrency, releaseKey, reserveKey } from './keyPool.js'
+import { countRequest } from '../apiStats.js'
 import { createPool, singleFlight } from './pool.js'
 import { baseURLs, coolNode, getProxyAgents, proxies } from './proxy.js'
-import { checkWebApiResult, needsWebApiKey, SteamResultError, webApiOptions } from './webApi.js'
+import { checkWebApiResult, needsWebApiKey, personalRequest, privateRequest, SteamResultError, webApiOptions } from './webApi.js'
 import { steamSessionSignal } from '../../components/steamAuth.js'
 
 export { getApiConcurrency }
@@ -19,20 +21,15 @@ const origins = {
 }
 const schedule = createPool(getApiConcurrency)
 
-function personalRequest (url, { params, data, headers }) {
-  const hasToken = value => value instanceof URLSearchParams
-    ? value.has('access_token') || value.has('refresh_token')
-    : value?.access_token != null || value?.refresh_token != null
-  return hasToken(params) || hasToken(data) || /[?&](?:access|refresh)_token=/i.test(url) ||
-    Object.keys(headers || {}).some(key => /^(cookie|authorization)$/i.test(key))
-}
-
 export function getBaseURL (target) {
   return baseURLs(origins[target], target + 'Proxy')[0]
 }
 
 // 在最底层限制实际 HTTP 请求，分片、定时任务和 DLC 可以共享额度，嵌套调用也不会互相等待。
-export default async function request (url, options = {}) {
+const request = service('utils.request.default', sendRequest, { skip: (_, args) => privateRequest(...args) })
+export default request
+
+async function sendRequest (url, options = {}) {
   const { target = 'api', method: verb = 'GET', params = {}, ...config } = options
   const method = verb.toUpperCase()
   const personal = personalRequest(url, options)
@@ -71,7 +68,7 @@ export default async function request (url, options = {}) {
         signal.throwIfAborted()
         const remaining = deadline - Date.now()
         if (remaining <= 0) throw lastError || new Error('Steam 请求排队超时')
-        countRequest(`steam-plugin:api:${day}:${url.split('?')[0]}`)
+        countRequest(day, url)
         const httpOptions = webApi
           ? webApiOptions(method, config, fields, params.key ?? key)
           : { ...config, params: fields }

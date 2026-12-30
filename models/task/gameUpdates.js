@@ -1,8 +1,11 @@
+import { service } from '../../components/services/registry.js'
 import _ from 'lodash'
-import { utils } from '#models'
-import { logger, redis } from '#lib'
+import { db, utils } from '#models'
+import { logger } from '#lib'
 import { collectionCard, sendCard } from './pushCards.js'
 import { playerNames, steamProfile } from '../playerNames.js'
+
+export const pushTimedGames = service('push.timedGames', pushTimedGamesImpl)
 
 // 确认有新增且需要发送后才查 Steam 昵称。同一账号本轮只查一次，QQ 群名片按群获取。
 export function createGameSender (steamId, kind, signal) {
@@ -27,12 +30,12 @@ export function createGameSender (steamId, kind, signal) {
 }
 
 // 正常时沿用原有时间戳。部分群发送失败时，额外保留这些订阅的上次成功时间。
-export async function pushTimedGames (subscriptions, prefix, kind, getItems, getGames, signal) {
+async function pushTimedGamesImpl (subscriptions, prefix, kind, getItems, getGames, signal) {
   const entries = Object.entries(_.groupBy(subscriptions, 'steamId'))
   await utils.request.mapConcurrent(entries, utils.request.getApiConcurrency({ min: 2, perKey: 2, max: 12 }), async ([steamId, targets]) => {
     const key = prefix + steamId
     try {
-      const raw = await redis.get(key)
+      const raw = await db.pushState.get(key)
       const progress = raw ? JSON.parse(raw) : 0
       const last = typeof progress === 'number' ? progress : progress.time
       const since = target => progress.retry?.[target.id] ?? last
@@ -40,7 +43,7 @@ export async function pushTimedGames (subscriptions, prefix, kind, getItems, get
       const items = await getItems(targets[0])
       if (!items || signal?.aborted) return
       if (!last) {
-        await redis.set(key, String(now))
+        await db.pushState.set(key, String(now))
         return
       }
       const earliest = Math.min(...targets.map(since))
@@ -58,7 +61,7 @@ export async function pushTimedGames (subscriptions, prefix, kind, getItems, get
       }
       const failed = Object.keys(retry).length
       if (signal?.aborted || failed === targets.length) return
-      await redis.set(key, failed ? JSON.stringify({ time: now, retry }) : String(now))
+      await db.pushState.set(key, failed ? JSON.stringify({ time: now, retry }) : String(now))
     } catch (error) {
       logger.error(`Steam ${steamId} ${kind}检查失败`, error.message)
     }
