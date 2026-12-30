@@ -38,9 +38,13 @@ export const table = sequelize.define('game', {
 
 await table.sync()
 
+async function hasAppidIndex () {
+  const indexes = await sequelize.getQueryInterface().showIndex('game')
+  return indexes.some(i => i.unique && !i.partial && i.fields.length === 1 && i.fields[0].attribute === 'appid')
+}
+
 // 旧数据库中同一 AppID 可能有多条记录，保留更新时间最近的一条。
-const indexes = await sequelize.getQueryInterface().showIndex('game')
-if (!indexes.some(i => i.unique && i.fields.length === 1 && i.fields[0].attribute === 'appid')) {
+if (!await hasAppidIndex()) {
   await sequelize.transaction({ type: 'IMMEDIATE' }, async transaction => {
     await sequelize.query(`DELETE FROM game WHERE id IN (
       SELECT id FROM (
@@ -49,6 +53,8 @@ if (!indexes.some(i => i.unique && i.fields.length === 1 && i.fields[0].attribut
     )`, { transaction })
     await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS game_appid_unique ON game (appid)', { transaction })
   })
+  // 事务使用独立连接，提交后让默认连接刷新表结构，确保首次 UPSERT 能识别唯一索引。
+  if (!await hasAppidIndex()) throw new Error('游戏表缺少 AppID 唯一索引')
 }
 
 const memory = new LruCache(2000, 30 * 60 * 1000)

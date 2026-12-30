@@ -14,7 +14,9 @@ class Database extends sqlite3.Database {
   constructor (file, flags, ready) {
     super(file, flags, function (error) {
       if (error) return ready(error)
-      this.exec('PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;', ready)
+      // 由驱动控制锁等待，避免覆盖 TRSS 的短等待和异步重试机制。
+      this.configure('busyTimeout', 5000)
+      this.exec('PRAGMA synchronous = NORMAL;', ready)
     })
   }
 }
