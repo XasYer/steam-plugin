@@ -1,7 +1,7 @@
 import { db } from '#models'
 import { groupMembers, groupName } from './groupMembers.js'
 import { displayLimit } from './layout/grid.js'
-import { getSteamAuth } from '../components/steamAuth.js'
+import { hook } from '../components/services/registry.js'
 
 export const types = [
   { key: 'play', label: '游玩', icon: 'playing' },
@@ -27,27 +27,36 @@ export function mergeSubscriptions (rows) {
 }
 
 export async function subscriptionList (event, hiddenLength) {
-  const [rows, families] = await Promise.all([
+  const [rows, sections] = await Promise.all([
     db.push.getAllByGroupId(event.group_id, { play: true, state: true, inventory: true, wishlist: true }),
-    getSteamAuth()?.family?.list?.(event.group_id) ?? []
+    hook('push.list', { groupId: event.group_id })
   ])
   const personal = [...mergeSubscriptions(rows).values()]
-  const family = [...mergeSubscriptions(families).values()]
-  if (!personal.length && !family.length) return
-  const members = new Set([...personal, ...family].map(i => String(i.userId)).filter(id => id !== '0'))
-  const counts = types.map(({ key }) => personal.filter(row => row[key]).length)
   const limit = displayLimit(hiddenLength)
   const shown = personal.slice(0, limit)
-  const homes = family.slice(0, limit)
-  const lookup = await groupMembers(event, [...shown, ...homes])
+  const extra = []
+  const all = [...personal]
+  // 各分区分别去重、截取，再一次性查询可见账号的昵称和头像。
+  for (const { title, icon, rows } of sections) {
+    if (!Array.isArray(rows) || typeof title !== 'string' || !title) continue
+    const current = rows.filter(row => row?.steamId && row.userId != null && String(row.groupId) === String(event.group_id))
+    const unique = [...mergeSubscriptions(current).values()]
+    if (!unique.length) continue
+    for (const row of unique) all.push(row)
+    extra.push({ title, icon, total: unique.length, rows: unique.slice(0, limit) })
+  }
+  if (!all.length) return
+  const members = new Set(all.map(i => String(i.userId)).filter(id => id !== '0'))
+  const counts = types.map(({ key }) => personal.filter(row => row[key]).length)
+  const lookup = await groupMembers(event, shown.concat(extra.flatMap(section => section.rows)))
   function account (row) {
     const { qq, steam, avatar } = lookup(row)
     const name = row.userId == '0' ? '未绑定' : qq || String(row.userId)
     return { ...row, avatar, qq: name, steam: steam || 'Steam 用户' }
   }
   return {
-    group: groupName(event), members: members.size, accounts: new Set([...personal, ...family].map(i => i.steamId)).size,
-    counts, total: personal.length, familyTotal: family.length,
-    personal: shown.map(account), family: homes.map(account)
+    group: groupName(event), members: members.size, accounts: new Set(all.map(i => i.steamId)).size,
+    counts, total: personal.length, personal: shown.map(account),
+    extra: extra.map(section => ({ ...section, rows: section.rows.map(account) }))
   }
 }

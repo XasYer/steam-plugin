@@ -1,8 +1,8 @@
-import { getSteamAuth } from '../../components/steamAuth.js'
+import { hook } from '../../components/services/registry.js'
 import * as db from './base.js'
 import { delBySteamId } from './push.js'
 import { del as deleteStats } from './stats.js'
-import { del as deleteFamilyPush } from './familyInventoryPush.js'
+import { removePushes, subscriptionTables } from './pushQuery.js'
 import { row } from './rows.js'
 
 /**
@@ -44,11 +44,11 @@ export function del (userId, steamId) {
       await tx.run(`UPDATE user SET isBind = 1, updatedAt = ?
         WHERE id = (SELECT id FROM user WHERE userId = ? ORDER BY id LIMIT 1)`, [new Date(), userId])
     }
-    // 登录会话由外键级联删除。事务回滚时不能提前使内存中的会话失效。
-    db.afterCommit(() => getSteamAuth()?.forget?.(steamId))
+    // 指令、后台和直接数据库调用共用此通知，最外层事务回滚时不触发。
+    db.afterCommit(() => hook('binding.removed', { userId, steamId }))
     await delBySteamId(steamId, tx)
     await deleteStats(steamId, tx)
-    await deleteFamilyPush(userId, steamId, undefined, undefined, tx)
+    for (const table of subscriptionTables) await removePushes(table, { userId, steamId }, tx)
     return 1
   })
 }

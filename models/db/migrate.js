@@ -1,3 +1,6 @@
+// 旧频道保留原表和记录 ID，兼容直接读取旧库的管理端和按订阅 ID 记录的推送进度。
+export const legacyChannels = Object.freeze({ familyInventory: 'familyInventoryPush' })
+
 // 保持既有的表名、时间列和索引名称。启动时仅补齐缺失对象，不重建用户表或 DLC 表。
 const schema = `
   CREATE TABLE IF NOT EXISTS kv (
@@ -41,6 +44,13 @@ const schema = `
   );
   CREATE INDEX IF NOT EXISTS family_inventory_push_group_id_user_id_steam_id_bot_id
     ON familyInventoryPush(groupId, userId, steamId, botId);
+  CREATE TABLE IF NOT EXISTS extensionPush (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL, userId TEXT NOT NULL, steamId TEXT NOT NULL, botId TEXT NOT NULL, groupId TEXT NOT NULL,
+    createdAt DATETIME NOT NULL, updatedAt DATETIME NOT NULL,
+    UNIQUE (channel, groupId, userId, steamId, botId)
+  );
+  CREATE INDEX IF NOT EXISTS extension_push_group_user ON extensionPush(groupId, userId);
   CREATE TABLE IF NOT EXISTS priceChangePush (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     appid TEXT NOT NULL, botId TEXT NOT NULL, groupId TEXT NOT NULL, lastTime INTEGER DEFAULT 0,

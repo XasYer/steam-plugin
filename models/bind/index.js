@@ -2,7 +2,7 @@ import { db, utils, api } from '#models'
 import { Config, Render } from '#components'
 import { mergeSubscriptions, types } from '../subscriptions.js'
 import { bindingsSheet } from '../pictures/accounts.js'
-import { getSteamAuth } from '../../components/steamAuth.js'
+import { hook } from '../../components/services/registry.js'
 
 function visibleTypes (bid, gid) {
   const { enable, whiteBotList, blackBotList, stateChange, userInventoryChange, userWishlistChange } = Config.push
@@ -18,14 +18,20 @@ export async function getBindSteamIdsImg (bid, uid, gid, list, group = '本群')
   if (!list) list = await db.user.getAllByUserId(uid)
   if (!list.length) return Config.tips.noSteamIdTips
   const keys = visibleTypes(bid, gid)
-  const [ids, pushes, accounts, name, avatar] = await Promise.all([
-    getSteamAuth()?.accountIds(uid) ?? [],
+  const [badges, pushes, accounts, name, avatar] = await Promise.all([
+    hook('binding.badges', { userId: uid, steamIds: Object.freeze(list.map(row => row.steamId)) }),
     keys.length ? db.push.getAllByUserIdAndGroupId(uid, gid) : [],
     Config.steam.apiKey.length ? api.IPlayerService.GetPlayerLinkDetails(list.map(row => row.steamId)).catch(() => []) : [],
     utils.bot.getUserName(bid, uid, gid),
     utils.bot.getUserAvatar(bid, uid, gid)
   ])
-  const qr = new Set(ids)
+  const marks = new Map()
+  for (const { steamIds, label, icon } of badges) {
+    if (!Array.isArray(steamIds) || typeof label !== 'string' || !label) continue
+    for (const id of steamIds) {
+      if (!marks.has(String(id))) marks.set(String(id), { label, icon })
+    }
+  }
   const subs = mergeSubscriptions(pushes)
   const profiles = new Map(accounts.map(row => [String(row?.public_data?.steamid), row?.public_data]))
   const rows = list.map(({ steamId, isBind }, index) => {
@@ -36,7 +42,7 @@ export async function getBindSteamIdsImg (bid, uid, gid, list, group = '本群')
       ...subs.get(String(steamId)), steamId, isBind, index: index + 1,
       code: /^\d{17}$/.test(steamId) ? utils.steam.getFriendCode(steamId) : '—',
       name: profile?.persona_name?.trim() || name || String(uid),
-      qr: qr.has(String(steamId)),
+      badge: marks.get(String(steamId)),
       avatar: hash ? `https://avatars.steamstatic.com/${hash}_full.jpg` : avatar
     }
   })

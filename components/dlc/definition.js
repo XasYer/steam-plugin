@@ -98,6 +98,9 @@ function checkCfg (cfg) {
   if (cfg.permission !== undefined && !['all', 'master', 'owner', 'admin'].includes(cfg.permission)) {
     throw new Error('无效的 cfg.permission ' + cfg.permission)
   }
+  if (cfg.require !== undefined && (typeof cfg.require !== 'string' || !/^[\w-]+$/.test(cfg.require))) {
+    throw new Error('无效的 cfg.require ' + cfg.require)
+  }
   if (cfg.priority !== undefined && !Number.isFinite(cfg.priority)) throw new Error('cfg.priority 必须为有限数字')
   if (cfg.intercept !== undefined && typeof cfg.intercept !== 'boolean') throw new Error('cfg.intercept 必须为布尔值')
   if (cfg.steamPrefix !== undefined && typeof cfg.steamPrefix !== 'boolean') throw new Error('cfg.steamPrefix 必须为布尔值')
@@ -202,7 +205,7 @@ export function createCommands (dlc, file, apps, runtime) {
       if (summary !== undefined && (!_.isPlainObject(summary) || !Number.isSafeInteger(summary.count) ||
         summary.count < 1 || summary.count > commands.length || typeof summary.title !== 'string' ||
         typeof summary.desc !== 'string')) throw new Error('帮助摘要无效 ' + command.name)
-      list.push({ title: rule.title, desc: rule.desc, permission: rule.cfg.permission, accessToken: rule.cfg.accessToken, summary })
+      list.push({ title: rule.title, desc: rule.desc, permission: rule.cfg.permission, require: rule.cfg.require, accessToken: rule.cfg.accessToken, summary })
     }
   }
   if (!groups.size) groups.set(cfg.priority, {})

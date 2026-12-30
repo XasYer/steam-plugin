@@ -1,8 +1,7 @@
-import { service } from '../../components/services/registry.js'
+import { lookup, service } from '../../components/services/registry.js'
 import _ from 'lodash'
 import moment from 'moment'
 import { api, db } from '#models'
-import { getSteamAuth, unavailable } from '../../components/steamAuth.js'
 import { logger } from '#lib'
 
 const steamIdOffset = 76561197960265728n
@@ -87,9 +86,19 @@ export function getPersonaState (state) {
 
 // 兼容已有 DLC 的 cfg.accessToken 和主动查询。只返回本次操作需要的会话信息。
 export async function getAccessToken (userId, steamId, mode) {
-  const auth = getSteamAuth()
-  if (!auth) return { success: false, message: unavailable }
-  return auth.session(userId, steamId, mode)
+  const session = lookup('credential.steam')
+  if (!session) return { success: false, message: '此功能需要启用 Steam 登录扩展' }
+  try {
+    const result = await session(userId, steamId, mode)
+    if (result?.success === false && typeof result.message === 'string') return { success: false, message: result.message }
+    const value = mode === 'cookie' ? result?.cookie : result?.accessToken
+    if (result?.success === true && result.steamId && typeof value === 'string' && value && !result.signal?.aborted) {
+      return result
+    }
+  } catch {
+    // 第三方提供者的原始错误可能携带凭据，不进入聊天或日志。
+  }
+  return { success: false, message: '暂时无法获取 Steam 登录凭据，请稍后重试' }
 }
 
 /**

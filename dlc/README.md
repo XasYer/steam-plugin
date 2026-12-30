@@ -6,7 +6,7 @@
 
 每个 DLC 安装在 `steam-plugin/dlc/` 下的独立子目录，入口为 `index.js`。目录名可以包含小写英文字母、数字、下划线和短横线，首字符须为字母或数字。入口可以通过相对路径导入同目录下的其他文件。
 
-主插件在 [components/dlc/](../components/dlc/) 中实现加载、运行和更新，在 [apps/dlc.js](../apps/dlc.js) 中定义管理指令。安装扩展时只需使用项目根目录下的 `dlc/`。
+主插件在 [components/dlc/](../components/dlc/) 中实现加载、运行和更新，在 [apps/dlc.js](../apps/dlc.js) 中定义管理指令。安装扩展时只需使用项目根目录下的 `dlc/`。需要给已有功能补充数据时，可直接阅读[扩展权限](#扩展权限与凭据)、[账号与推送事件](#账号与推送事件)和[请求取消](#请求取消)。
 
 ## 安装和移除
 
@@ -193,7 +193,7 @@ greeting: 你好
 | `commands[].title` | 自定义帮助标题，设为 `false` 可隐藏此条指令 |
 | `commands[].summary` | 一组相邻指令可引用同一个 `{ title, desc, count }` 对象合并帮助行。`count` 填指令条数。权限筛选后若少了其中一条，剩余指令仍按原说明展示 |
 | `tasks`、`events` | 定时任务与事件列表，支持无指令的后台扩展 |
-| `cfg`、`commands[].cfg` | 支持 `permission`、`priority`，沿用主插件的 `apiKey`、`group`、`private`、`tips`、`steamId`、`appid`、`accessToken` 检查。默认要求已配置 Steam API Key，纯本地功能可设 `apiKey: false` |
+| `cfg`、`commands[].cfg` | 支持 `permission`、`require`、`priority`，沿用主插件的 `apiKey`、`group`、`private`、`tips`、`steamId`、`appid`、`accessToken` 检查。默认要求已配置 Steam API Key，纯本地功能可设 `apiKey: false` |
 
 ### 指令和别名
 
@@ -285,6 +285,8 @@ greeting: 你好
 | `'master'` | 机器人主人 |
 
 私聊中只有机器人主人能使用 `admin` 和 `owner` 指令。要限制为群消息，另加 `group: true`。权限检查只适用于指令，事件和定时任务由开发者决定处理范围。
+
+需要再检查业务权限时，使用 `cfg.require` 指定[扩展权限](#扩展权限与凭据)。例如 `{ permission: 'admin', require: 'bound' }` 要求群管理员也已绑定账号。机器人主人也需要通过业务检查。
 
 `cfg.priority` 接受有限数字，越小越先执行，可以用 `0`。未指定时沿用原生应用的 `priority` 或主插件的指令优先级。相同优先级的指令按声明顺序匹配。处理函数返回 `false` 时，框架继续尝试其他规则。应避免同名指令和完全相同的正则。不同正则也可能匹配同一条消息，例如商店链接已由内置游戏详情处理，编写自定义匹配时请留意优先级。
 
@@ -510,6 +512,7 @@ export default {
 ```
 
 - `ctx.use(name)` 返回已启用的服务或方法，找不到时返回 `undefined`。可选依赖用 `ctx.has(name)` 判断。调用已有的 `ctx.api`、`ctx.utils`、`ctx.db`、`ctx.cache`、`ctx.Render` 或直接导入公开模块均可。
+- `ctx.provide(name, value, { intercept: false })` 注册可调用、不可拦截的服务。该选项适用于对象的所有方法。只公开调用方需要的函数，闭包中的私有操作不要放入服务对象。
 - 同名服务不能重复注册。要改变现有方法，请使用增强或替换。依赖其他 DLC 的具体方法时请声明 `dependencies`，确保注册时目标已存在。
 - 服务在启动完成后对外可用。每次启用都会重新执行 `enable`，停用、卸载、重载和启动失败会自动注销本轮服务及拦截器。不要把长期注册放在仅首次执行的 `init` 或每次执行的指令中。
 - 需要随面板设置变化的值可在处理器中用 `Config.getDlcConfig(ctx.id)` 读取。处理耗时操作时请检查 `ctx.signal`。扩展自建的连接、定时器等资源仍由扩展自行关闭。
@@ -536,7 +539,7 @@ export default {
 | `ctx.after(name, fn, options)` | 下游成功后执行 `fn(result, ...args)`，返回 `undefined` 保留原结果 |
 | `ctx.extend(name, fn, options)` | `fn(next, ...args)` 可调整参数、加工结果或提前返回。用 `next()` 沿用本次参数，或用 `next(...newArgs)` 传入完整的新参数 |
 | `ctx.replace(name, implementation)` | 提供新的最终实现。按方法精确替换，不支持通配符。同一方法已有替换时注册失败，已有增强仍然有效 |
-| `ctx.hook(name, fn, options)` | 订阅已声明的流程事件，见下方[绑定验证](#在写入前验证绑定) |
+| `ctx.hook(name, fn, options)` | 订阅已声明的流程事件，见[绑定验证](#在写入前验证绑定)和[账号与推送事件](#账号与推送事件) |
 
 - 上述方法都返回撤销函数，可提前调用。普通函数可通过 `this.name` 读取命中的完整名称，通过 `this.signal` 读取本次启用信号。
 - `options.priority` 默认 `100`，数字越小越先进入，同值按 DLC 目录名排序，同一扩展再按注册顺序执行。进入时先执行外层的前置处理，返回时后置处理逆序执行。替换始终处在最内层。
@@ -584,7 +587,100 @@ export default {
 
 - 目标解析、所有权和强制解绑权限检查先执行。事件提供只读的 `{ action, uid, userId, steamId, botId, groupId, force }`。其中 `userId` 是操作者，`uid` 是目标用户，`action` 为 `bind`、`switch` 或 `unbind`。
 - 新增和切换依次执行 `binding.before`、`binding.verify`、原写入、`binding.after`。解绑依次执行 `binding.beforeUnbind`、原删除、`binding.afterUnbind`。查看列表、无效输入、无权操作不会触发写入事件。
-- 前置事件返回 `undefined` 或 `true` 时继续验证，返回提示文字或 `false` 时终止写入。后置事件用于通知，其返回值被忽略，异常不会撤销已完成的写入。直接调用数据库方法不会触发指令中的绑定事件。
+- 前置事件返回 `undefined` 或 `true` 时继续验证，返回提示文字或 `false` 时终止写入。后置事件用于通知，其返回值被忽略，异常不会撤销已完成的写入。直接调用数据库方法不会触发上述指令事件。需要同时覆盖后台和直接调用 `db.user.del` 的场景时，请用下方的 `binding.removed`。
+
+### 扩展权限与凭据
+
+`cfg.permission` 检查机器人角色，`cfg.require` 检查发指令的人是否满足扩展定义的条件。下面的示例可保存到 `dlc/reading/index.js`。未绑定的用户在帮助中看不到这条指令，直接发送时会收到绑定提示。
+
+```js
+export default {
+  name: '玩家读书会',
+  enable (ctx) {
+    // 只查本地绑定，帮助页也会使用这项检查。
+    ctx.provide('permission.bound', async ({ userId }) =>
+      !!await ctx.db.user.getBind(userId) || '请先绑定 Steam 账号')
+  },
+  commands: [{
+    name: '本周书单',
+    cfg: { apiKey: false, require: 'bound' },
+    desc: '查看读书会推荐',
+    run () { return '本周推荐《游戏设计艺术》' }
+  }]
+}
+```
+
+- `permission.<名称>` 只接受函数。名称可用英文字母、数字、下划线和短横线。同一名称只能有一个提供者。函数收到 `{ userId, steamId }`，只有返回 `true` 才允许执行。非空字符串作为拒绝提示，其他返回值、异常和服务缺失均拒绝。
+- 指令和帮助页只传发起人的 `userId`。帮助页每次生成时，同一项权限只查一次。检查应当只读，避免在这里刷新凭据或发送消息。
+- 要单独核验指定账号，调用 `await ctx.checkPermission('bound', userId, steamId)`。先判断结果的 `allowed`，拒绝时可回复 `message`。调用方仍须验证目标账号归属。不要只判断返回对象是否存在。
+- 主插件的库存、愿望单和降价订阅设置为 `1` 时，会在开启前检查 `permission.login`，退订跳过检查。`2` 允许所有用户订阅，`0` 关闭该功能。
+- 授权扩展用 `ctx.provide('credential.steam', session)` 注册会话函数。`session(userId, steamId, mode)` 成功时返回 `{ success: true, steamId, cookie, accessToken, signal }`，失败时返回 `{ success: false, message }`。`steamId` 未指定时应查本人的当前绑定，返回的 `signal` 应在退出、解绑、停用时中止。只需要 Cookie 的请求可省略 `accessToken`。
+- 使用方沿用 `cfg.accessToken: true` 或 `cfg.accessToken: 'cookie'`。帮助页仅在已注册凭据服务且通过 `permission.login` 检查时展示这类指令，实际执行时才以发起人身份获取会话，@ 他人不会切换授权。指令可用 `ctx.steamId`、`ctx.cookie`、`ctx.authSignal`，需要令牌时还可用 `ctx.accessToken`。保留了 `utils.steam.getAccessToken(userId, steamId, mode)` 调用方式。
+- `permission.*` 和 `credential.*` 都禁止拦截和替换。`ctx.use`、`ctx.has` 不提供凭据服务。请勿将凭据传给图片、帮助、事件、其他服务或日志。以上约束不提供进程隔离。
+
+### 请求取消
+
+DLC 指令内的 `ctx.api` 和 `ctx.utils.request` 请求会跟随本轮启用信号和指令授权信号取消。定时任务和自定义的多步流程可用 `ctx.withRequestSignal(signal, run)` 追加一项取消条件。内层保留外层信号，互不相关的并发任务各自独立。
+
+例如在 `run` 中调用 `await ctx.withRequestSignal(AbortSignal.timeout(5000), () => ctx.api.ISteamUser.GetPlayerSummaries([ctx.steamId]))`。直接用 `fetch` 或第三方客户端时，将回调收到的合并信号传给客户端。取消无法撤回已经提交到服务器的操作。
+
+### 账号与推送事件
+
+在 `enable(ctx)` 中通过 `ctx.hook(name, fn, { priority: 100 })` 注册。以下事件会收集多个扩展的结果，某个处理器返回或报错不会阻止其他处理器。结果按优先级从小到大排列，同值按目录名排序。处理器返回 `undefined` 跳过本次展示。停用、热重载及启动失败都会自动移除注册，也可以调用注册时返回的撤销函数。扩展停用后，主插件会停止等待它的权限检查和事件结果。处理器需要自行监听 `ctx.signal` 来中止正在进行的外部操作。
+
+| 事件 | 接收的数据 | 处理方式 |
+| --- | --- | --- |
+| `binding.badges` | `{ userId, steamIds }` | 返回 `{ steamIds, label, icon }`，只标注对应账号。多个标记命中同一账号时取第一项，建议标签不超过四个汉字 |
+| `binding.removed` | `{ userId, steamId }` | `db.user.del` 真正删除账号且最外层事务提交后通知。回滚或没有删除记录时不触发。同步清理内存、取消请求，数据库不会等待异步操作 |
+| `stats.user` | `{}` | 返回 `{ label, value }` 为用户统计追加一行，`value` 是安全整数 |
+| `push.list` | `{ groupId }` | 返回 `{ title, icon, rows }` 添加订阅分区。每条记录需要 `groupId`、`userId`、`steamId`、`botId`。只展示本群数据，按 SteamID 去重，每区单独使用 `hiddenLength` |
+| `push.run` | `{}` | 主动推送时返回 `{ name, success }`。关闭的任务不返回结果。与定时任务共用同一执行函数和防重入检查 |
+
+下方示例可放到 `dlc/game-notes/index.js`，用两条群指令维护一份订阅名单，发送 `#steam推送列表` 即可看到分区。示例只管理订阅，不会自动发送群消息。
+
+```js
+export default {
+  name: '游戏笔记',
+  cfg: { apiKey: false, group: true },
+  enable (ctx) {
+    // 分区只需要当前群的订阅。昵称、头像和展示上限由主插件处理。
+    ctx.hook('push.list', async ({ groupId }) => ({
+      title: '游戏笔记', icon: 'box',
+      rows: await ctx.db.subscription.getAllByGroupId(ctx.id, groupId)
+    }))
+  },
+  commands: [{
+    name: '订阅笔记', aliases: ['取消笔记'], desc: '订阅或取消本群的游戏笔记',
+    async run (e, ctx) {
+      // 只允许操作本人的当前绑定。频道使用目录名，避免与其他扩展重名。
+      const id = await ctx.db.user.getBind(e.user_id)
+      if (!id) return '请先绑定 Steam 账号'
+      const args = [ctx.id, e.user_id, id, e.self_id, e.group_id]
+      if (e.msg.includes('取消笔记')) {
+        await ctx.db.subscription.del(...args)
+        return '已取消笔记订阅'
+      }
+      const group = ctx.utils.bot.checkGroup(e.group_id)
+      if (!group.success) return group.message
+      await ctx.db.subscription.add(...args)
+      return '已订阅游戏笔记'
+    }
+  }]
+}
+```
+
+`ctx.db.subscription` 按频道保存订阅。频道全局共享，建议用 `ctx.id` 或 `ctx.id + '.notes'`。可用 1～100 个英文字母、数字、点、下划线和短横线。更改频道名会切换到另一份名单。
+
+| 方法 | 用途 |
+| --- | --- |
+| `add(channel, userId, steamId, botId, groupId, tx?)` | 添加一条订阅，重复调用返回原记录 |
+| `del(channel, userId, steamId, botId, groupId, tx?)` | 精确退订，返回删除条数 |
+| `getAllByGroupId(channel, groupId)` | 查询本群的订阅管理列表 |
+| `getAll(channel, filter = true)` | 定时发送前取名单，默认应用群和机器人黑白名单 |
+
+停用扩展后名单仍保留，列表分区和手动任务会消失。主插件在解绑时清理对应账号的各频道订阅，在退群清理时只删除该用户在当前群的订阅。若扩展另建业务表，请用外键和事务维护数据一致性。
+
+对于按时间推送新增游戏的频道，可调用 `ctx.use('push.timedGames')(rows, prefix, card, getItems, getGames, ctx.signal)`。`prefix` 需包含扩展名和频道并保持不变。`card` 可传 `{ kind: 'notes', title: '游戏笔记', icon: 'box', label: '新增笔记' }`。`getItems(row)` 按账号返回带有 `time`（Unix 秒）的完整列表，`getGames(items)` 为增量项补上 `name`、`image` 并保留 `time`。只传 `desc` 时显示一行，另传 `detail` 时显示两行。首次成功读取只记录时间，后续按订阅分别记录失败重试进度。
 
 ### 替换缓存
 

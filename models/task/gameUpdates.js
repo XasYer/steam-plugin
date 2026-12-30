@@ -23,7 +23,7 @@ export function createGameSender (steamId, kind, signal) {
       const { name, steamName } = playerNames(nickname, player.personaname, steamId, userId)
       return await sendCard(target, collectionCard(kind, name, avatar, games, steamName), signal)
     } catch (error) {
-      logger.error(`群 ${groupId} ${kind} 推送失败`, error.message)
+      logger.error(`群 ${groupId} ${kind.title || kind} 推送失败`, error.message)
       return false
     }
   }
@@ -63,7 +63,7 @@ async function pushTimedGamesImpl (subscriptions, prefix, kind, getItems, getGam
       if (signal?.aborted || failed === targets.length) return
       await db.pushState.set(key, failed ? JSON.stringify({ time: now, retry }) : String(now))
     } catch (error) {
-      logger.error(`Steam ${steamId} ${kind}检查失败`, error.message)
+      logger.error(`Steam ${steamId} ${kind.title || kind}检查失败`, error.message)
     }
   })
 }

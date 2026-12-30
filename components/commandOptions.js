@@ -1,5 +1,6 @@
 import { db, utils } from '#models'
 import Config from './Config.js'
+import { checkPermission } from './services/registry.js'
 
 // 参数中的首个数字可用作 AppID，最后一个剩余数字可用作序号、好友码或 SteamID。
 // 保留 nums 原始顺序，年度回顾等指令还要自行解析。
@@ -9,6 +10,10 @@ export async function commandOptions (e, cfg) {
   if (cfg.appid) {
     if (!nums.length) return { message: Config.tips.noAppidTips }
     options.appid = nums[0]
+  }
+  if (cfg.require) {
+    const result = await checkPermission(cfg.require, e.user_id)
+    if (!result.allowed) return { message: result.message }
   }
   if (cfg.steamId) {
     const input = nums.length > (cfg.appid ? 1 : 0) ? nums.at(-1) : undefined

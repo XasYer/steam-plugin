@@ -24,7 +24,7 @@ function presenceLayout (row) {
 
 // 两种渲染器使用相同的卡片尺寸、展示顺序和缩放限制。
 export function pushLayout (card, renderScale) {
-  // 新增游戏较多时扩宽画布，给家庭来源和入库时间留出完整的一行。
+  // 新增游戏较多时扩宽画布，给来源和时间留出完整的一行。
   const width = 830 + Math.max(0, (card.columns || 0) - 3) * 260
   const layout = { width, status: statusColors }
   switch (card.kind) {
@@ -43,8 +43,9 @@ export function pushLayout (card, renderScale) {
       layout.height = 102 + card.games.length * layout.rowHeight + 67
       break
     default: {
-      const { columns, games, kind } = card
-      const lines = { inventory: 0, wishlist: 1, family: 2 }[kind]
+      const { columns, games } = card
+      const lines = games.some(game => game.detail) ? 2 : games.some(game => game.desc) ? 1 : 0
+      layout.lines = lines
       layout.coverWidth = columns === 1 ? 414 : (width - 64 - (columns - 1) * 18) / columns
       layout.coverHeight = Math.round(layout.coverWidth * 215 / 460)
       layout.rowHeight = layout.coverHeight + 18 + (columns === 1 ? 0 : 64 + lines * 29)

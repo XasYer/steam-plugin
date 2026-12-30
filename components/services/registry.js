@@ -1,5 +1,8 @@
 import { isAsyncFunction, isModuleNamespaceObject } from 'node:util/types'
 import { attach, describeLayers, execute, forgetPlan, stopped } from './pipeline.js'
+import { collect, eventNames, listen } from './events.js'
+import { withRequestSignal } from './requestContext.js'
+import { withAbort } from '../../models/utils/pool.js'
 
 const catalog = new Map()
 const builtin = { id: 'core', active: () => true }
@@ -169,20 +172,27 @@ export function lookup (name) {
   if (Object.keys(view).length) return Object.freeze(view)
 }
 
-function provide (scope, name, source) {
+function provide (scope, name, source, { intercept = true } = {}) {
   check(name)
-  if (protectedRoots.has(name.split('.')[0]) || name.startsWith('steam-auth.')) throw new Error('保留的服务名 ' + name)
+  const [root, key, ...rest] = name.split('.')
+  if (protectedRoots.has(root)) throw new Error('保留的服务名 ' + name)
+  const protectedService = root === 'permission' || root === 'credential'
+  if (protectedService && (!key || !/^[\w-]+$/.test(key) || rest.length || typeof source !== 'function')) {
+    throw new Error('权限和凭据服务需要使用单个名称注册函数 ' + name)
+  }
+  if (typeof intercept !== 'boolean') throw new Error('intercept 必须为布尔值')
   if (!source || !['function', 'object'].includes(typeof source) || Array.isArray(source)) throw new Error('服务需要函数或对象')
   for (const path of catalog.keys()) {
     if (path === name || name.startsWith(path + '.') || path.startsWith(name + '.')) throw new Error('服务已注册 ' + name)
   }
-  // 登录会话包含凭据，不能进入通用拦截链。
-  const policy = { locked: name === 'steam-auth' }
+  const policy = { locked: protectedService || !intercept }
+  // 凭据申请可能等待远端会话。提供方停用时释放调用指令，不再接收它的返回值。
+  const handler = root === 'credential' ? (...args) => withAbort(scope.signal, () => source(...args)) : source
   // 整体提交。即使开发者捕获了注册错误，也不会残留半个服务。
   const pending = { ...scope, cleanups: new Set() }
   try {
     const result = typeof source === 'function'
-      ? method(name, source, undefined, pending, policy)
+      ? method(name, handler, undefined, pending, policy)
       : group(name, source, pending, policy)
     for (const cleanup of pending.cleanups) scope.cleanups.add(cleanup)
     return result
@@ -237,9 +247,9 @@ function intercept (scope, type, pattern, handler, { priority = 100 } = {}) {
 }
 
 // 生命周期与本轮启用信号绑定。旧版异步回调无权向重新加载的同名 DLC 注册服务。
-export function createScope (id, signal, { active = builtin.active, local = {}, redact, commands } = {}) {
+export function createScope (id, signal, { active = builtin.active, local = {}, redact, report, commands } = {}) {
   const cleanups = new Set()
-  const scope = { id, signal, active: () => !signal.aborted && active(), cleanups, redact }
+  const scope = { id, signal, active: () => !signal.aborted && active(), cleanups, redact, report }
   signal.throwIfAborted()
   signal.addEventListener('abort', () => {
     for (const cleanup of cleanups) cleanup()
@@ -253,15 +263,8 @@ export function createScope (id, signal, { active = builtin.active, local = {}, 
   const use = name => {
     check(name)
     const [root, ...parts] = name.split('.')
-    if (root === 'steam-auth') {
-      const auth = lookup(root)
-      if (!auth) return
-      const { accountIds, count, hasLogin } = auth
-      const view = { accountIds, count, hasLogin }
-      if (!parts.length) return view
-      if (parts.length === 1 && Object.hasOwn(view, parts[0])) return view[parts[0]]
-      return
-    }
+    // 凭据提供者只供宿主参数解析使用，命名空间和单个方法均不暴露。
+    if (root === 'credential') return
     if (!Object.hasOwn(local, root)) return lookup(name)
     let value = local[root]
     for (const key of parts) {
@@ -271,13 +274,15 @@ export function createScope (id, signal, { active = builtin.active, local = {}, 
     return value
   }
   const api = {
-    use, services: describe,
+    use, services: describe, checkPermission,
+    withRequestSignal: (abort, run) => withRequestSignal(AbortSignal.any([signal, abort]), run),
     has: name => use(name) !== undefined || (name.startsWith('command.') && !!catalog.get(name)?.scope.active()),
-    provide: register((name, value) => provide(scope, name, value)),
+    provide: register((name, value, options) => provide(scope, name, value, options)),
     hook: register((name, fn, options) => {
       const path = 'hook.' + name
       if (catalog.get(path)?.kind !== 'hook') throw new Error('未知流程事件 ' + name)
       if (typeof fn !== 'function') throw new Error('流程处理器必须是函数')
+      if (eventNames.includes(name)) return listen(name, scope, protect(scope, fn), options)
       return intercept(scope, 'before', path, async function (event) {
         const value = await fn.call(this, event)
         if (!name.startsWith('binding.after') && value !== true) return value
@@ -309,10 +314,27 @@ for (const name of ['before', 'verify', 'after', 'beforeUnbind', 'afterUnbind'])
   put('hook.binding.' + name, 'hook', builtin)
 }
 
+for (const name of eventNames) put('hook.' + name, 'hook', builtin, true)
+
 export function hook (name, data) {
   const entry = catalog.get('hook.' + name)
   if (!entry) throw new Error('未知流程事件 ' + name)
+  if (eventNames.includes(name)) return measure(entry, () => collect(name, data))
   return call(entry, () => undefined, [data])
+}
+
+// 权限检查只接受明确的 true。缺少提供者、提供者停用或检查异常时均不放行。
+export async function checkPermission (name, userId, steamId) {
+  const entry = catalog.get('permission.' + name)
+  if (!entry?.scope.active()) return { allowed: false, message: '未启用对应的权限扩展（' + name + '）' }
+  try {
+    // 等待期间停用扩展时立即拒绝，不能让旧检查的迟到结果给新一轮授权。
+    const result = await withAbort(entry.scope.signal, () => entry.value({ userId, steamId }))
+    if (result === true && entry.scope.active()) return { allowed: true }
+    return { allowed: false, message: typeof result === 'string' && result ? result : '未通过权限验证' }
+  } catch {
+    return { allowed: false, message: '暂时无法验证权限，请稍后重试' }
+  }
 }
 
 // 主人可临时绕开单个目标的全部增强，不删除提供者，也不影响同一通配规则的其他目标。

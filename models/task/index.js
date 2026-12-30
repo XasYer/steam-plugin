@@ -1,6 +1,6 @@
 import * as play from './play.js'
 import * as priceChange from './priceChange.js'
-import { getSteamAuth } from '../../components/steamAuth.js'
+import { hook } from '../../components/services/registry.js'
 import * as userInventory from './userInventory.js'
 import * as userWishlist from './userWishlist.js'
 import { Config } from '#components'
@@ -31,12 +31,13 @@ export async function runNow () {
     [userWishlist, cfg.userWishlistChange, '愿望单推送'],
     [priceChange, cfg.priceChange, '降价推送']
   ]
-  const family = getSteamAuth()?.family
-  if (family?.enabled()) tasks.push([family, true, '家庭库存推送'])
   const result = []
   for (const [task, enabled, name] of tasks) {
     if (!enabled) continue
     result.push(await task.callback() ? name : `${name}（正在执行或执行失败）`)
+  }
+  for (const { name, success } of await hook('push.run')) {
+    if (typeof name === 'string' && name) result.push(success === true ? name : name + '（正在执行或执行失败）')
   }
   return result.length ? '已主动触发' + result.join('、') + '~' : '当前没有开启的推送任务~'
 }

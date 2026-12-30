@@ -1,5 +1,5 @@
 import * as db from './base.js'
-import { findPushes, removePushes, savePush } from './pushQuery.js'
+import { findPushes, removePushes, savePush, subscriptionTables } from './pushQuery.js'
 
 /**
  * @typedef {Object} PushColumns
@@ -29,14 +29,16 @@ export function delBySteamId (steamId, transaction) {
   return removePushes('push', { steamId }, transaction)
 }
 
-// 只清理当前群的个人和家庭库存推送，不删除绑定或统计记录。
+// 停用或卸载后仍能按群清理订阅。表名只来自数据库模块，条件与参数由下方两个入口提供。
 function delGroupPushes (groupId, condition, value) {
   return db.transaction(async tx => {
     const params = [String(groupId), value]
     const where = 'WHERE groupId = ? AND ' + condition
-    const personal = await tx.run('DELETE FROM push ' + where, params)
-    const family = await tx.run('DELETE FROM familyInventoryPush ' + where, params)
-    return personal.changes + family.changes
+    let changes = 0
+    for (const table of ['push', ...subscriptionTables]) {
+      changes += (await tx.run('DELETE FROM ' + table + ' ' + where, params)).changes
+    }
+    return changes
   })
 }
 

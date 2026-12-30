@@ -1,6 +1,7 @@
 import { page, masthead, chapter, frame, footer, dark, tabs } from './manual.js'
 import { types } from '../subscriptions.js'
 import { mix } from './sheet.js'
+import { paths } from './icons.js'
 
 function avatar (p, t, source, x, y, size) {
   p.rect(x - 2, y - 2, size + 4, size + 4, mix(t.panel, t.muted, 0.28), size / 2 + 2)
@@ -44,8 +45,8 @@ function inlineAccount (p, t, row, x, y, w) {
   p.text(row.steamId, left, y + 46, w - 73, 18, t.muted)
 }
 
-function cards (p, t, rows, y, family) {
-  const step = family ? 96 : 140
+function cards (p, t, rows, y, compact) {
+  const step = compact ? 96 : 140
   rows.forEach((row, i) => {
     const single = i === rows.length - 1 && i % 2 === 0
     const x = 32 + i % 2 * 435
@@ -53,7 +54,7 @@ function cards (p, t, rows, y, family) {
     const width = single ? 856 : 421
     if (i % 2) p.rect(x - 7, top + 16, 1.5, step - 32, t.line)
     if (i >= 2) p.rect(x + 18, top, width - 36, 1.5, t.line)
-    if (!family) badges(p, t, row, x + 18, top + 88, width - 36)
+    if (!compact) badges(p, t, row, x + 18, top + 88, width - 36)
     inlineAccount(p, t, row, x + 19, top + 19, width - 38)
   })
 }
@@ -95,7 +96,7 @@ function memberTable (p, t, rows, y) {
 }
 
 export function subscriptionsSheet (data) {
-  const { group, members, accounts, counts, personal, family, total, familyTotal } = data
+  const { group, members, accounts, counts, personal, total, extra = [] } = data
   const { p, t } = accountHeader('subscriptions', '本群推送列表', group, members + ' 名群友 · ' + accounts + ' 个账号', 'group')
   let y = 185
   if (personal.length) {
@@ -111,24 +112,26 @@ export function subscriptionsSheet (data) {
     else cards(p, t, personal, y + 60, false)
     y += h + 20
   }
-  if (family.length) {
-    const h = 64 + Math.ceil(family.length / 2) * 96
+  let hidden = total - personal.length
+  for (const [index, { title, icon, rows, total }] of extra.entries()) {
+    const h = 64 + Math.ceil(rows.length / 2) * 96
     chapter(p, t, {
-      x: 32, y, w: 856, h, title: '家庭库存推送', icon: 'home', number: personal.length ? 2 : 1,
-      color: tabs[2], detail: familyTotal + ' 个账号'
+      x: 32, y, w: 856, h, title, icon: Object.hasOwn(paths, icon) ? icon : 'group',
+      number: index + (personal.length ? 2 : 1), color: tabs[(index + 2) % tabs.length], detail: total + ' 个账号'
     })
-    cards(p, t, family, y + 60, true)
+    cards(p, t, rows, y + 60, true)
+    hidden += total - rows.length
     y += h + 20
   }
-  const hidden = total + familyTotal - personal.length - family.length
-  const summary = familyTotal ? '按 Steam 账号统计 · 家庭库存单独列出' : '按 Steam 账号统计'
+  const summary = extra.length ? '按 Steam 账号统计 · 各类订阅单独列出' : '按 Steam 账号统计'
   return footer(p, t, y + 24, hidden ? '按展示上限隐藏 ' + hidden + ' 条订阅' : summary)
 }
 
 function bindingMethod (p, t, row, x, cy) {
-  const color = row.qr ? t.keys[1] : t.sub
-  p.icon(row.qr ? 'qr' : 'link', x, cy - 10, 20, color)
-  p.text(row.qr ? '扫码绑定' : '普通绑定', x + 26, cy, 80, 18, color)
+  const color = row.badge ? t.keys[1] : t.sub
+  const icon = row.badge?.icon
+  p.icon(Object.hasOwn(paths, icon) ? icon : 'link', x, cy - 10, 20, color)
+  p.text(row.badge?.label || '普通绑定', x + 26, cy, 80, 18, color, false, 'left', 14)
 }
 
 function accountHeader (name, title, owner, summary, symbol) {

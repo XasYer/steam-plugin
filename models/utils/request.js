@@ -8,7 +8,7 @@ import { countRequest } from '../apiStats.js'
 import { createPool, singleFlight } from './pool.js'
 import { baseURLs, coolNode, getProxyAgents, proxies } from './proxy.js'
 import { checkWebApiResult, needsWebApiKey, personalRequest, privateRequest, SteamResultError, webApiOptions } from './webApi.js'
-import { steamSessionSignal } from '../../components/steamAuth.js'
+import { requestSignal } from '../../components/services/requestContext.js'
 
 export { getApiConcurrency }
 export { mapConcurrent, singleFlight } from './pool.js'
@@ -51,8 +51,8 @@ async function sendRequest (url, options = {}) {
   const budget = Math.min(2147483647, Math.ceil(timeout * 3))
   const deadline = start + budget
   const timer = AbortSignal.timeout(budget)
-  const session = personal && steamSessionSignal()
-  const signal = options.signal || session ? AbortSignal.any([options.signal, session, timer].filter(Boolean)) : timer
+  const context = requestSignal()
+  const signal = options.signal || context ? AbortSignal.any([options.signal, context, timer].filter(Boolean)) : timer
   let base = 0
   let node = 0
   let lastError
@@ -115,7 +115,7 @@ export function get (url, options = {}) {
   const { dedupe, ...config } = options
   const run = () => request(url, { ...config, method: 'GET' })
   // 仅共享明确指定的公开查询，带认证或取消信号的请求保持独立。
-  if (!dedupe || config.signal || config.headers || personalRequest(url, config)) return run()
+  if (!dedupe || config.signal || requestSignal() || config.headers || personalRequest(url, config)) return run()
   return singleFlight(JSON.stringify(['get', url, Config.other.countryCode, config]), run)
 }
 

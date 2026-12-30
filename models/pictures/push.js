@@ -141,45 +141,40 @@ function groupActivity (card, layout) {
   return footer(p, paper, layout.height - 41, '群友动态　·　' + note + '通知')
 }
 
-// 家庭库存需要同时显示来源和时间，愿望单仅显示加入时间。
-function collectionDetails (p, game, family, x, y, w, size) {
-  const color = family ? paper.keys[0] : paper.keys[3]
+// 同一批次按最长的说明对齐。两行时第一行显示来源，最后一行显示时间。
+function collectionDetails (p, game, lines, x, y, w, size) {
+  const color = lines === 2 ? paper.keys[0] : paper.keys[3]
   const line = (icon, value, cy) => {
     if (!value) return
     p.icon(icon, x, cy - size / 2, size, color)
     p.text(value, x + size + 8, cy, w - size - 8, size, paper.sub, true, 'left', 14)
   }
-  if (family) line('user', game.desc, y)
-  line('clock', family ? game.detail : game.desc, family ? y + 29 : y)
+  if (lines === 2) line('user', game.desc, y)
+  line('clock', lines === 2 ? game.detail : game.desc, lines === 2 ? y + 29 : y)
 }
 
 function collection (card, layout) {
-  const { kind, title, count, columns } = card
-  const { rows, width, coverWidth: w, coverHeight: h, rowHeight } = layout
+  const { kind, title, count, columns, icon, label } = card
+  const { rows, width, coverWidth: w, coverHeight: h, rowHeight, lines } = layout
   const p = gamePage('push-' + kind, title, count, width, card)
-  const family = kind === 'family'
-  const [icon, label, color] = {
-    inventory: ['box', '新增游戏', paper.keys[1]],
-    family: ['home', '新增共享游戏', paper.keys[0]],
-    wishlist: ['heart', '加入愿望单', paper.keys[3]]
-  }[kind]
+  const color = paper.keys[[1, 3, 0][lines]]
   for (const [i, games] of rows.entries()) {
     const y = 151 + i * rowHeight
     if (columns === 1) {
       const [game] = games
       cover(p, game, 32, y, width - 64, h, w)
-      const top = y + (family ? 32 : kind === 'inventory' ? 68 : 45)
+      const top = y + [68, 45, 32][lines]
       p.icon(icon, 56, top - 13, 26, color)
       p.text(label, 94, top, 280, 23, color, true)
       p.text(game.name, 56, top + 52, 336, 35, paper.ink, true, 'left', 17)
-      collectionDetails(p, game, family, 56, top + 101, 335, 20)
+      collectionDetails(p, game, lines, 56, top + 101, 335, 20)
       continue
     }
     let x = (width - games.length * (w + 18) + 18) / 2
     for (const game of games) {
       cover(p, game, x, y, w, rowHeight - 18, h, 'top')
       coverTitle(p, game.name, x, y + h, w)
-      collectionDetails(p, game, family, x + 15, y + h + 68, w - 30, 18)
+      collectionDetails(p, game, lines, x + 15, y + h + 68, w - 30, 18)
       x += w + 18
     }
   }

@@ -1,4 +1,4 @@
-import { loginRequired } from '../components/steamAuth.js'
+import { checkPermission } from '../components/services/registry.js'
 import { App, Config, Render } from '#components'
 import { db, utils, task, api } from '#models'
 import moment from 'moment'
@@ -55,8 +55,8 @@ const rule = {
         (key === 'inventory' && Config.push.userInventoryChange == 1) ||
         (key === 'wishlist' && Config.push.userWishlistChange == 1)
       )) {
-        const message = await loginRequired(uid, steamId)
-        if (message) return message
+        const access = await checkPermission('login', uid, steamId)
+        if (!access.allowed) return access.message
       }
       await db.push.set(uid, steamId, e.self_id, e.group_id, { [key]: open })
       return Config.tips.pushChangeTips
@@ -83,8 +83,8 @@ const rule = {
       }
       const isOpen = e.msg.includes('开启') || e.msg.includes('添加')
       if (isOpen && Config.push.priceChange == 1) {
-        const message = await loginRequired(e.user_id)
-        if (message) return message
+        const access = await checkPermission('login', e.user_id)
+        if (!access.allowed) return access.message
       }
       // 看看是不是免费游戏以及未发行的游戏
       const info = (await api.IStoreBrowseService.GetItems(appid))[appid]

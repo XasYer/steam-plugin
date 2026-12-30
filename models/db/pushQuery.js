@@ -1,12 +1,15 @@
 import { Config } from '#components'
 import * as db from './base.js'
 import { row } from './rows.js'
+import { legacyChannels } from './migrate.js'
 
 const switches = ['play', 'state', 'inventory', 'wishlist']
 const personal = ['userId', 'steamId', 'botId', 'groupId']
+export const subscriptionTables = Object.freeze(['extensionPush', ...Object.values(legacyChannels)])
 const tables = {
   push: personal,
-  familyInventoryPush: personal,
+  ...Object.fromEntries(Object.values(legacyChannels).map(table => [table, personal])),
+  extensionPush: ['channel', ...personal],
   priceChangePush: ['appid', 'botId', 'groupId']
 }
 

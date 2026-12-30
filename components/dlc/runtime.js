@@ -150,7 +150,7 @@ export default class DlcRuntime {
         // 注册在 enable 成功后对外生效。旧上下文只绑定本次启动的信号。
         this.extensions = createScope(this.id, signal, {
           active: this.enabled, commands: this.commands, local: { db, cache, logger },
-          redact: error => this.redact(error)
+          redact: error => this.redact(error), report: this.services.report
         })
         if (!this.initialized) {
           await this.hook('init', this.context(config))

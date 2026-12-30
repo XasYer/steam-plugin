@@ -1,4 +1,4 @@
-import { getSteamAuth } from '../components/steamAuth.js'
+import { hook } from '../components/services/registry.js'
 import { apiStats } from '../models/apiStats.js'
 import { apiSheet } from '../models/pictures/api.js'
 import { db, utils } from '#models'
@@ -41,9 +41,12 @@ const rule = {
   userStats: {
     reg: App.getReg('用户统计'),
     fnc: async e => {
-      const steamIdCount = await db.user.count()
-      const auth = getSteamAuth()
-      return `绑定: ${steamIdCount}` + (auth ? `\n扫码: ${await auth.count()}` : '')
+      const [count, extra] = await Promise.all([db.user.count(), hook('stats.user')])
+      const lines = ['绑定: ' + count]
+      for (const { label, value } of extra) {
+        if (typeof label === 'string' && label && Number.isSafeInteger(value)) lines.push(label + ': ' + value)
+      }
+      return lines.join('\n')
     }
   }
 }

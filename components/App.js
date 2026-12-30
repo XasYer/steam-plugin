@@ -4,7 +4,7 @@ import { redact } from './redact.js'
 import { plugin, logger } from '#lib'
 import Config from './Config.js'
 import { commandOptions } from './commandOptions.js'
-import { withSteamSession } from './steamAuth.js'
+import { withRequestSignal } from './services/requestContext.js'
 import { dispatchCommand } from './services/registry.js'
 
 const running = new Map()
@@ -57,7 +57,7 @@ export default class App {
     try {
       res = await e.reply(msg, options.quote, { at: options.at })
     } catch (error) {
-      // 扫码图片发送失败时，仅通知调用方终止等待，不记录包含消息内容的适配器错误。
+      // 私密消息发送失败时不记录可能包含消息内容的适配器错误。
       if (options.sensitive) throw new Error('私密消息发送失败')
       logger.error('Steam 回复消息失败', error)
       return
@@ -110,7 +110,7 @@ export default class App {
     for (const command of this.apps) {
       const { name, reg, cfg } = command
       // 框架会在分发前处理 permission，需留到检查 DLC 开关后再判断。
-      rule.push({ ...lodash.omit(cfg, ['permission', 'intercept']), reg, fnc: name })
+      rule.push({ ...lodash.omit(cfg, ['permission', 'require', 'intercept']), reg, fnc: name })
       cls.prototype[name] = e => this.dispatch(e, command)
     }
     return cls
@@ -147,18 +147,20 @@ export default class App {
       }
       if (cfg.tips) App.reply(e, Config.tips.loadingTips, { recallMsg: 5, at: true })
       const args = await commandOptions(e, cfg)
+      if (generation?.aborted) return true
       if (!args.options) {
         await App.reply(e, args.message, args.reply)
         return true
       }
       options = args.options
-      if (generation?.aborted) return true
       const run = (event, params) => {
         if (generation?.aborted) return true
         if (event !== e) throw new Error('不能更换已校验的指令事件')
         return fnc(e, params)
       }
-      result = await withSteamSession(options.authSignal, () => dispatchCommand(path, run, [e, options], locked))
+      const signals = [generation, options.authSignal].filter(Boolean)
+      const request = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+      result = await withRequestSignal(request, () => dispatchCommand(path, run, [e, options], locked))
       if (generation?.aborted || options.authSignal?.aborted) return true
     } catch (error) {
       if (generation?.aborted || options?.authSignal?.aborted || error?.code === 'DLC_STOPPED') return true

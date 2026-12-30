@@ -95,13 +95,21 @@ export function * activityPages (actors) {
   }
 }
 
-export function collectionCard (kind, name, avatar, games, steamName) {
-  const title = { inventory: '游戏库', family: '家庭库存', wishlist: '愿望单' }[kind]
+const collections = {
+  inventory: { kind: 'inventory', title: '游戏库', label: '新增游戏', icon: 'box' },
+  wishlist: { kind: 'wishlist', title: '愿望单', label: '加入愿望单', icon: 'heart' }
+}
+
+export function collectionCard (source, name, avatar, games, steamName) {
+  // 老调用方只传分类名。扩展可用对象指定标题和样式，未声明样式的分类仍可正常重试。
+  let style = source
+  if (typeof source === 'string') style = Object.hasOwn(collections, source) ? collections[source] : { kind: source }
+  const { kind, title = '游戏动态', label = '新增游戏', icon = 'box' } = style
   const max = displayLimit(Config.other.hiddenLength)
   const visible = games.slice(0, max).map(game => ({
     name: gameName(game), image: game.image, detail: game.detail, desc: game.desc
   }))
   const columns = gridColumns(visible.length)
   const count = '新增 ' + games.length + ' 款' + (games.length > max ? `  ·  已隐藏 ${games.length - max} 款` : '')
-  return { kind, name, steamName, avatar, title, count, columns, games: visible }
+  return { kind, name, steamName, avatar, title, label, icon, count, columns, games: visible }
 }
