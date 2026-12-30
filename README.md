@@ -79,6 +79,8 @@ pnpm install --filter=steam-plugin
 
 安装后由主人私聊机器人发送 `#steam后台`，获取本机地址和一次性登录码。请勿转发登录码或带码链接。[安装与远程访问](https://xasyer.github.io/steam-plugin/guide/admin/) · [使用模拟数据体验后台](https://xasyer.github.io/steam-admin/)
 
+后台的 `main` 分支提供运行文件，`#steam更新DLC steam-admin` 可以直接升级。前端源码、构建工具和开发依赖在 [steam-admin 的 dev 分支](https://github.com/XasYer/steam-admin/tree/dev#分支与开发)。
+
 ### 扫码登录
 
 扫码登录和依赖个人授权的功能已迁至可选的 [steam-auth](https://github.com/XasYer/steam-auth) 扩展。仅使用好友码绑定、公开查询和游玩状态推送时无需安装。首次从主插件内置登录切换到扩展时需要重新扫码，请先阅读[授权注意事项](https://github.com/XasYer/steam-auth#使用前注意事项)。机器人主人更新主插件并重启后，可发送以下指令安装并加载扩展。
@@ -104,11 +106,13 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 <details>
 <summary>查看完整帮助图（#steam帮助）</summary>
 
-![帮助图](./resources/help/help.jpg)
+![帮助图](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/help.jpg)
 
 </details>
 
 以下示例由插件使用模拟数据生成。玩家资料、群友动态、游玩时长和价格均为虚构，名片中的好友码和二维码仅供展示。
+
+[预览原图](https://github.com/XasYer/steam-plugin/tree/dev/docs/previews)集中保存在 `dev` 分支。按上方 `--depth=1` 的方式安装 `main` 时无需下载预览图，机器人会根据实际数据生成自己的图片。
 
 示例中的「阿橘」是 QQ 群名片，「Mikan」是同一位玩家的 Steam 昵称。玩家名片以 Steam 昵称为主，库存、群友查询和个人动态以 QQ 群名片为主，没有群名片时使用 QQ 昵称。两个名字相同或只能获取一个时只显示一次。直接查询未绑定的好友码或 SteamID 时只展示 Steam 资料。
 
@@ -125,20 +129,20 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 在线 | 游戏中 |
 | --- | --- |
-| ![阿橘的在线名片，背景为湖泊和森林](./docs/previews/profile-online.jpg) | ![阿橘正在玩星露谷物语，游戏名下方显示当前活动](./docs/previews/profile-playing.jpg) |
+| ![阿橘的在线名片，背景为湖泊和森林](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/profile-online.jpg) | ![阿橘正在玩星露谷物语，游戏名下方显示当前活动](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/profile-playing.jpg) |
 
 <details>
 <summary>查看默认背景、离线名片和动态头像效果</summary>
 
 | 默认背景 · 在线 | 默认背景 · 离线 |
 | --- | --- |
-| ![在线时，草地上的猫咪抬爪打招呼](./docs/previews/profile-default.jpg) | ![离线时，草地上的猫咪趴下小睡](./docs/previews/profile-default-offline.jpg) |
+| ![在线时，草地上的猫咪抬爪打招呼](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/profile-default.jpg) | ![离线时，草地上的猫咪趴下小睡](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/profile-default-offline.jpg) |
 
 名片默认由 Canvas 生成静态图。发送 `#steam设置状态gif开启` 后，插件会用系统中的 FFmpeg 合成动态头像、头像框或背景。没有动态素材或合成失败时，仍会发送静态图。
 
 | 离线 | 动态头像 GIF |
 | --- | --- |
-| ![离线名片显示最后在线时间](./docs/previews/profile-offline.jpg) | ![动态名片中的像素猫会眨眼](./docs/previews/profile-animated.gif) |
+| ![离线名片显示最后在线时间](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/profile-offline.jpg) | ![动态名片中的像素猫会眨眼](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/profile-animated.gif) |
 
 </details>
 
@@ -159,7 +163,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 下图的 31 款游戏排成五列。为了避免最后一行只剩一款，最后 6 款分成两行，每行 3 款居中展示。发送 `#steam设置隐藏15` 后，只展示前 15 款，自动改成三列。顶部的时长仍按全部 31 款游戏统计。
 
-![五列库存封面墙，展示全部 31 款游戏](./docs/previews/inventory-wide.jpg)
+![五列库存封面墙，展示全部 31 款游戏](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/inventory-wide.jpg)
 
 <details>
 <summary>对比三列封面墙和海报拼贴</summary>
@@ -168,7 +172,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 三列封面墙，展示前 9 款 | 海报拼贴，展示全部 31 款 |
 | --- | --- |
-| ![三列封面墙列出游戏名、AppID 和时长](./docs/previews/inventory-gallery.jpg) | ![库存海报拼贴中游玩时长较多的游戏占据更大面积](./docs/previews/inventory-posters.jpg) |
+| ![三列封面墙列出游戏名、AppID 和时长](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/inventory-gallery.jpg) | ![库存海报拼贴中游玩时长较多的游戏占据更大面积](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/inventory-posters.jpg) |
 
 </details>
 
@@ -179,7 +183,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 家庭库存 | 私密库存 |
 | --- | --- |
-| ![家庭库存排除自己拥有的 2 款游戏后展示前 6 款](./docs/previews/inventory-family.jpg) | ![私密库存展示 6 款游戏的封面、名称和 AppID](./docs/previews/inventory-private.jpg) |
+| ![家庭库存排除自己拥有的 2 款游戏后展示前 6 款](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/inventory-family.jpg) | ![私密库存展示 6 款游戏的封面、名称和 AppID](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/inventory-private.jpg) |
 
 </details>
 
@@ -192,11 +196,11 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 5 款游戏，两列 | 16 款游戏，三列 |
 | --- | --- |
-| ![近两周共玩了 15 小时 48 分钟，游戏排名与占比颜色相同](./docs/previews/recent.jpg) | ![近两周玩过 16 款游戏，前五款之外的时长合并为其他](./docs/previews/recent-many.jpg) |
+| ![近两周共玩了 15 小时 48 分钟，游戏排名与占比颜色相同](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/recent.jpg) | ![近两周玩过 16 款游戏，前五款之外的时长合并为其他](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/recent-many.jpg) |
 
 展示 25 款时，首款下方的 24 款排成 6 行，每行 4 款。近期时长和累计时长分两行展示。
 
-![近两周玩过 25 款游戏，首款下方的 24 款排成四列](./docs/previews/recent-25.jpg)
+![近两周玩过 25 款游戏，首款下方的 24 款排成四列](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/recent-25.jpg)
 
 </details>
 
@@ -207,7 +211,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 愿望单沿用库存的展示上限。发送 `#steam设置隐藏6` 后，最多展示最近加入的 6 款，特惠主图也算 1 款。价格和优惠金额只统计展示范围内有报价的游戏，免费和暂无报价的游戏会单独标注。
 
-![愿望单中的 6 款游戏及折后总价](./docs/previews/wishlist.jpg)
+![愿望单中的 6 款游戏及折后总价](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/wishlist.jpg)
 
 </details>
 
@@ -235,7 +239,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 搜索结果 | 游戏详情 |
 | --- | --- |
-| ![艾尔登法环搜索结果，包含两款游戏和三款 DLC](./docs/previews/store-search.jpg) | ![艾尔登法环的特惠、评测、截图及发行信息](./docs/previews/store-detail.jpg) |
+| ![艾尔登法环搜索结果，包含两款游戏和三款 DLC](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/store-search.jpg) | ![艾尔登法环的特惠、评测、截图及发行信息](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/store-detail.jpg) |
 
 <a name="discounts"></a>
 
@@ -277,7 +281,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | `#steam群友在玩什么` | `#steam群友状态` |
 | --- | --- |
-| ![8 位群友正在玩 4 款游戏，其余群友列在下方](./docs/previews/group-playing.jpg) | ![16 位群友按游戏中、在线、离开和离线分组](./docs/previews/group-status.jpg) |
+| ![8 位群友正在玩 4 款游戏，其余群友列在下方](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-playing.jpg) | ![16 位群友按游戏中、在线、离开和离线分组](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-status.jpg) |
 
 <details>
 <summary>查看无人游玩、单款游戏和多款游戏的布局</summary>
@@ -286,9 +290,9 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 暂无人游玩 | 3 人同玩一款游戏 |
 | --- | --- |
-| ![无人游玩时仍可查看群友状态](./docs/previews/group-idle.jpg) | ![星露谷物语横幅展示三位玩家](./docs/previews/group-banner.jpg) |
+| ![无人游玩时仍可查看群友状态](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-idle.jpg) | ![星露谷物语横幅展示三位玩家](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-banner.jpg) |
 | **11 款游戏，两款多人同玩** | **16 人各玩一款游戏** |
-| ![两张多人游戏大卡片下方是三列单人游戏](./docs/previews/group-three-columns.jpg) | ![16 款游戏自动排成三列封面墙](./docs/previews/group-compact.jpg) |
+| ![两张多人游戏大卡片下方是三列单人游戏](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-three-columns.jpg) | ![16 款游戏自动排成三列封面墙](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-compact.jpg) |
 
 </details>
 
@@ -299,13 +303,13 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 4 人，单列 | 30 人，分区排版 |
 | --- | --- |
-| ![4 位群友的状态和游戏信息单列展示](./docs/previews/group-small.jpg) | ![30 位群友的状态，游戏中和离线名单各排三列](./docs/previews/group-large.jpg) |
+| ![4 位群友的状态和游戏信息单列展示](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-small.jpg) | ![30 位群友的状态，游戏中和离线名单各排三列](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-large.jpg) |
 
 下面是同一组 48 位群友。左图把 40 位「未在游戏中」的群友排成五列，右图中正在玩的 8 人排三列，在线与离开的 4 人排两列，离线的 36 人排五列。
 
 | 群友在玩什么 | 群友状态 |
 | --- | --- |
-| ![8 人正在玩 4 款游戏，另 40 人在同一张图内排成五列](./docs/previews/group-games-48.jpg) | ![48 位群友按正在玩、在线与离开、已离线分区自适应排版](./docs/previews/group-states-48.jpg) |
+| ![8 人正在玩 4 款游戏，另 40 人在同一张图内排成五列](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-games-48.jpg) | ![48 位群友按正在玩、在线与离开、已离线分区自适应排版](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-states-48.jpg) |
 
 </details>
 
@@ -314,7 +318,7 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 `#steam群统计` 按游玩次数和时长分别列出本群的游戏与群友，另有群友上线次数和在线时长两个榜单。每榜首名单独展示，时长以小时为单位。下图使用模拟记录，每榜展示前 10 名。
 
-![群统计示例，包含游戏和群友的游玩次数、时长及群友上线次数、在线时长](./docs/previews/group-stats.jpg)
+![群统计示例，包含游戏和群友的游玩次数、时长及群友上线次数、在线时长](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/group-stats.jpg)
 
 </details>
 
@@ -326,22 +330,22 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 开始游戏，显示开始时间 | 结束游戏，显示本次时长 |
 | --- | --- |
-| ![阿橘上线并开始玩星露谷物语](./docs/previews/push-start.jpg) | ![山茶结束赛博朋克 2077 并离线](./docs/previews/push-end.jpg) |
+| ![阿橘上线并开始玩星露谷物语](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-start.jpg) | ![山茶结束赛博朋克 2077 并离线](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-end.jpg) |
 
 <details>
 <summary>查看切换游戏和多人动态</summary>
 
 直接换游戏时，卡片会同时显示前后两款游戏的名称。
 
-![白夜从空洞骑士切换到艾尔登法环](./docs/previews/push-switch.jpg)
+![白夜从空洞骑士切换到艾尔登法环](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-switch.jpg)
 
 多位群友同时有动态时，每张图最多显示 12 人。同时开始玩同一款游戏的群友共用一张封面。
 
-![6 位群友的动态，其中两人同时开始玩双人成行](./docs/previews/push-group.jpg)
+![6 位群友的动态，其中两人同时开始玩双人成行](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-group.jpg)
 
 只有上下线变化时，卡片会列出每个人此前离线或本次在线的时长。
 
-![4 位群友的上下线状态和时长](./docs/previews/push-states.jpg)
+![4 位群友的上下线状态和时长](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-states.jpg)
 
 </details>
 
@@ -352,10 +356,10 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | 场景 | 上线时显示此前离线时长 | 离线时显示本次在线时长 |
 | --- | --- | --- |
-| 草地 | ![草地上线通知，猫咪抬爪打招呼](./docs/previews/push-meadow-online.jpg) | ![草地离线通知，猫咪趴下小睡](./docs/previews/push-meadow-offline.jpg) |
-| 森林 | ![森林上线通知，猫咪抬爪打招呼](./docs/previews/push-forest-online.jpg) | ![森林离线通知，猫咪趴下小睡](./docs/previews/push-forest-offline.jpg) |
-| 雪地 | ![雪地上线通知，猫咪抬爪打招呼](./docs/previews/push-snow-online.jpg) | ![雪地离线通知，猫咪趴下小睡](./docs/previews/push-snow-offline.jpg) |
-| 海滩 | ![海滩上线通知，猫咪抬爪打招呼](./docs/previews/push-beach-online.jpg) | ![海滩离线通知，猫咪趴下小睡](./docs/previews/push-beach-offline.jpg) |
+| 草地 | ![草地上线通知，猫咪抬爪打招呼](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-meadow-online.jpg) | ![草地离线通知，猫咪趴下小睡](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-meadow-offline.jpg) |
+| 森林 | ![森林上线通知，猫咪抬爪打招呼](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-forest-online.jpg) | ![森林离线通知，猫咪趴下小睡](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-forest-offline.jpg) |
+| 雪地 | ![雪地上线通知，猫咪抬爪打招呼](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-snow-online.jpg) | ![雪地离线通知，猫咪趴下小睡](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-snow-offline.jpg) |
+| 海滩 | ![海滩上线通知，猫咪抬爪打招呼](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-beach-online.jpg) | ![海滩离线通知，猫咪趴下小睡](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-beach-offline.jpg) |
 
 </details>
 
@@ -367,18 +371,18 @@ DLC 还可以作为[界面主题](./dlc/README.md#界面主题)，单独替换�
 
 | `#steam开启库存推送` | `#steam开启愿望单推送` |
 | --- | --- |
-| ![个人库存新增的 3 款游戏](./docs/previews/push-inventory.jpg) | ![白夜把空洞骑士加入愿望单的时间](./docs/previews/push-wishlist.jpg) |
+| ![个人库存新增的 3 款游戏](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-inventory.jpg) | ![白夜把空洞骑士加入愿望单的时间](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-wishlist.jpg) |
 
 <details>
 <summary>查看家庭库存来源和游戏降价详情</summary>
 
 `#steam开启家庭库存推送` 会列出新增游戏、提供共享的家庭成员和入库时间。
 
-![家庭库存新增的 3 款游戏及各自的来源和时间](./docs/previews/push-family.jpg)
+![家庭库存新增的 3 款游戏及各自的来源和时间](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-family.jpg)
 
 按 AppID 订阅降价提醒。例如，分别发送 `#steam添加降价推送 1245620` 和 `#steam添加降价推送 367520` 订阅下图中的两款游戏。每张图最多显示 8 款游戏，列出原价、现价、折扣和优惠结束时间。
 
-![艾尔登法环和空洞骑士的模拟降价通知](./docs/previews/push-sale.jpg)
+![艾尔登法环和空洞骑士的模拟降价通知](https://raw.githubusercontent.com/XasYer/steam-plugin/dev/docs/previews/push-sale.jpg)
 
 </details>
 
