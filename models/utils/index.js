@@ -1,4 +1,3 @@
-import { imageSource } from '../../lib/image.js'
 import fs from 'fs'
 import { downloadAsset } from './assets.js'
 import { randomUUID } from 'node:crypto'
@@ -46,7 +45,7 @@ export function formatDuration (inp, unit = 'seconds') {
  * 获取图片buffer
  * @param {string} url
  * @param {number} retry 重试次数 默认3
- * @returns {Promise<Buffer|null|string>}
+ * @returns {Promise<Buffer|null>}
  */
 export async function getImgUrlBuffer (url, retry = 3) {
   if (!url) return null
@@ -54,7 +53,7 @@ export async function getImgUrlBuffer (url, retry = 3) {
   for (let i = 0; i < retry; i++) {
     try {
       const { data } = await downloadAsset(url, { timeout: 15000 })
-      return imageSource(data)
+      return data
     } catch (error) {
       logger.error(`获取图片${url}失败, 第${i + 1}次重试\n`, error.message)
     }

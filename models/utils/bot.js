@@ -1,4 +1,4 @@
-import { Bot, common, logger, segment } from '#lib'
+import { Bot, common, logger } from '#lib'
 import { Config, Version } from '#components'
 import { db } from '#models'
 import { LruCache } from './cache.js'
@@ -9,16 +9,8 @@ import { LruCache } from './cache.js'
  * @returns {any}
  */
 export function getBot (botId) {
-  switch (Version.BotName) {
-    case 'Karin':
-      return Bot.getBot(botId)
-    case 'Trss-Yunzai':
-      return Config.push.randomBot ? Bot : Bot[botId]
-    case 'Miao-Yunzai': {
-      const bot = Bot[botId]
-      return bot || Bot
-    }
-  }
+  if (Version.BotName === 'Trss-Yunzai') return Config.push.randomBot ? Bot : Bot[botId]
+  return Bot[botId] || Bot
 }
 
 // QQ 适配器常用数字 ID，其他平台的长 ID 不能转成不精确的数字。
@@ -37,11 +29,6 @@ function toYunzaiId (id) {
 export async function getUserName (botId, uid, gid) {
   try {
     const bot = getBot(botId)
-    if (Version.BotName === 'Karin') {
-      if (!gid) return uid
-      const info = await bot.GetGroupMemberInfo(gid, uid)
-      return info?.card || info?.nick || info?.nickname || false
-    }
     uid = toYunzaiId(uid)
     if (gid) {
       const group = bot.pickGroup(toYunzaiId(gid))
@@ -66,8 +53,7 @@ export async function isBotOnline (botId, groupId) {
       if (!group) return false
       bot = group.bot || bot
     }
-    if (!bot || bot.online === false || bot.stat?.online === false) return false
-    if (Version.BotName !== 'Karin' && typeof bot.pickGroup !== 'function') return false
+    if (typeof bot?.pickGroup !== 'function' || bot.online === false || bot.stat?.online === false) return false
     if (bot.ws?.readyState != null && bot.ws.readyState !== 1) return false
     if (typeof bot.isOnline === 'function') return (await bot.isOnline()) !== false
     return bot.isOnline !== false
@@ -97,30 +83,20 @@ export async function getPushUserName ({ botId, userId, groupId, steamId }, unbo
 }
 
 /**
-   * 获取用户头像
-   * @param {string} botId
-   * @param {string} uid
-   * @param {string?} gid
-   * @returns {Promise<string>}
-   */
+ * 获取用户头像
+ * @param {string} botId
+ * @param {string} uid
+ * @param {string?} gid
+ * @returns {Promise<string>}
+ */
 export async function getUserAvatar (botId, uid, gid) {
   try {
     const bot = getBot(botId)
-    if (Version.BotName === 'Karin') {
-      const avatarUrl = await bot.getAvatarUrl(uid, 100)
-      return avatarUrl || ''
-    } else {
-      uid = toYunzaiId(uid)
-      if (gid) {
-        const group = bot.pickGroup(toYunzaiId(gid))
-        const avatarUrl = (await group.pickMember(uid)).getAvatarUrl(100)
-        return avatarUrl || bot.avatar
-      } else {
-        const user = bot.pickUser(uid)
-        const avatarUrl = await user.getAvatarUrl(100)
-        return avatarUrl || bot.avatar || ''
-      }
-    }
+    uid = toYunzaiId(uid)
+    const user = gid
+      ? await bot.pickGroup(toYunzaiId(gid)).pickMember(uid)
+      : bot.pickUser(uid)
+    return await user.getAvatarUrl(100) || bot.avatar || ''
   } catch {
     return ''
   }
@@ -143,21 +119,15 @@ export async function getGroupMemberList (botId, groupId, force = false) {
 
 async function readMembers (botId, groupId) {
   try {
-    const bot = getBot(botId)
+    const group = getBot(botId).pickGroup(toYunzaiId(groupId))
     let ids
-    if (Version.BotName === 'Karin') {
-      const memberList = await bot.GetGroupMemberList(groupId)
-      ids = memberList.map(i => i.uid)
+    if (group.getMemberMap) {
+      const memberMap = await group.getMemberMap(true)
+      if (!(memberMap instanceof Map)) return []
+      ids = [...memberMap.keys()]
     } else {
-      const group = bot.pickGroup(toYunzaiId(groupId))
-      if (group.getMemberMap) {
-        const memberMap = await group.getMemberMap(true)
-        if (!(memberMap instanceof Map)) return []
-        ids = [...memberMap.keys()]
-      } else {
-        const members = await group.getMemberList()
-        ids = members.map(i => i.user_id ?? i.uid ?? i)
-      }
+      const members = await group.getMemberList()
+      ids = members.map(i => i.user_id ?? i.uid ?? i)
     }
     // 成员 ID 异常时整批作废，避免用不完整的名单清理推送。
     const valid = ids.every(id => typeof id === 'string'
@@ -172,24 +142,13 @@ async function readMembers (botId, groupId) {
 }
 
 /**
-   * 获取at的id,没有则返回用户id
-   * @param {string|string[]} at
-   * @param {string} id
-   * @returns {string}
-   */
+ * 获取被提及的用户 ID，未指定时使用发送者的 ID。
+ * @param {string|number} at
+ * @param {string|number} id
+ * @returns {string|number}
+ */
 export function getAtUid (at, id) {
-  if (Version.BotName === 'Karin') {
-    if (typeof at === 'string') {
-      return at
-    }
-    if (at.length) {
-      return at[at.length - 1]
-    } else {
-      return id
-    }
-  } else {
-    return at || id
-  }
+  return at || id
 }
 
 /**
@@ -201,7 +160,7 @@ export function getAtUid (at, id) {
 export function isGroupMuted (botId, groupId) {
   try {
     const bot = getBot(botId)
-    if (!bot || Version.BotName === 'Karin' || typeof bot.pickGroup !== 'function') return false
+    if (typeof bot?.pickGroup !== 'function') return false
     const group = bot.pickGroup(toYunzaiId(groupId))
     if (!group) return false
     const muteLeft = Number(group.mute_left)
@@ -228,12 +187,12 @@ function isSendSuccess (result) {
 }
 
 /**
-   * 主动发送群消息
-   * @param {string} botId
-   * @param {string} gid
-   * @param {any} msg
-   * @returns {Promise<any>}
-   */
+ * 主动发送群消息
+ * @param {string} botId
+ * @param {string} gid
+ * @param {any} msg
+ * @returns {Promise<any>}
+ */
 export async function sendGroupMsg (botId, gid, msg) {
   try {
     const bot = getBot(botId)
@@ -244,9 +203,7 @@ export async function sendGroupMsg (botId, gid, msg) {
       logger.debug(`群 ${gid} 处于禁言状态，跳过主动发送`)
       return false
     }
-    const result = Version.BotName === 'Karin'
-      ? await Bot.sendMsg(botId, { scene: 'group', peer: gid }, msg)
-      : await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
+    const result = await bot.pickGroup(toYunzaiId(gid)).sendMsg(msg)
     if (!isSendSuccess(result)) {
       const err = Array.isArray(result?.error) ? result.error[0] : result?.error
       logger.warn(`群消息发送失败: ${gid}`, err?.message || err?.code || '')
@@ -260,21 +217,16 @@ export async function sendGroupMsg (botId, gid, msg) {
 }
 
 /**
-   * 制作并发送转发消息（适配器不支持时自动回退普通文本回复）
-   * @param {any} e
-   * @param {any[]} msg
-   * @param {string} [title]
-   */
+ * 制作并发送转发消息（适配器不支持时自动回退普通文本回复）
+ * @param {any} e
+ * @param {any[]} msg
+ * @param {string} [title]
+ */
 export async function makeForwardMsg (e, msg, title = 'Steam 助手消息') {
   const list = Array.isArray(msg) ? msg.filter(Boolean) : [msg].filter(Boolean)
   if (!list.length) return ''
   try {
-    if (Version.BotName === 'Karin') {
-      const nodes = list.map(i => typeof i === 'string' ? segment.text(i) : i)
-      const forward = common.makeForward(nodes, e.selfId, e.bot?.account?.name || title)
-      const sent = await e.bot.sendForwardMsg(e.contact, forward)
-      if (sent !== false) return sent
-    } else if (typeof common?.makeForwardMsg === 'function') {
+    if (typeof common?.makeForwardMsg === 'function') {
       const forward = await common.makeForwardMsg(e, list, title)
       if (forward) {
         const sent = await e.reply(forward)

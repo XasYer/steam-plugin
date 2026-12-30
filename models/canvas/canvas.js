@@ -1,4 +1,3 @@
-import { imageSource } from '../../lib/image.js'
 import { remoteImage } from './images.js'
 import { join } from 'path'
 import { logger, segment } from '#lib'
@@ -82,7 +81,7 @@ export async function renderCanvas (width, height, paint) {
     await paint(canvas.getContext('2d'))
     const buffer = await canvas.encode('jpeg')
     logger.info(`[图片生成][canvas] ${(buffer.length / 1024).toFixed(2)}KB ${Date.now() - start}ms`)
-    return segment.image(imageSource(buffer))
+    return segment.image(buffer)
   } finally {
     clearTimeout(timer)
   }

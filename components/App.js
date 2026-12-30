@@ -51,29 +51,27 @@ export default class App {
     return permission === 'owner' ? owner : permission === 'admin' && (owner || admin)
   }
 
-  static reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
-    const onError = error => {
+  static async reply (e, msg, options = { recallMsg: 0, quote: false, at: true }) {
+    let res
+    try {
+      res = await e.reply(msg, options.quote, { at: options.at })
+    } catch (error) {
       // 扫码图片发送失败时，仅通知调用方终止等待，不记录包含消息内容的适配器错误。
       if (options.sensitive) throw new Error('私密消息发送失败')
       logger.error('Steam 回复消息失败', error)
+      return
     }
-    if (Version.BotName === 'Karin') {
-      return e.reply(msg, { recallMsg: options.recallMsg, at: options.at, reply: options.quote }).catch(onError)
-    } else {
-      return e.reply(msg, options.quote, { at: options.at }).then(res => {
-        if (options.sensitive && res === false) throw new Error('私密消息发送失败')
-        if (options.recallMsg && res?.message_id) {
-          const recall = setTimeout(() => {
-            if (e.group?.recallMsg) {
-              e.group.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error))
-            } else if (e.friend?.recallMsg) {
-              e.friend.recallMsg(res.message_id)?.catch?.(error => logger.warn('Steam 撤回消息失败', error))
-            }
-          }, options.recallMsg * 1000)
-          recall.unref?.()
-        }
-      }).catch(onError)
-    }
+    if (options.sensitive && res === false) throw new Error('私密消息发送失败')
+    if (!options.recallMsg || !res?.message_id) return
+    const recall = setTimeout(async () => {
+      const target = e.group?.recallMsg ? e.group : e.friend
+      try {
+        await target?.recallMsg?.(res.message_id)
+      } catch (error) {
+        logger.warn('Steam 撤回消息失败', error)
+      }
+    }, options.recallMsg * 1000)
+    recall.unref?.()
   }
 
   rule (name, reg, fnc, cfg = {}, title, desc) {

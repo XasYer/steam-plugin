@@ -1,4 +1,3 @@
-import { imageSource } from '../../lib/image.js'
 import { downloadAsset } from '../utils/assets.js'
 import { logger, segment } from '#lib'
 import { Config } from '#components'
@@ -32,10 +31,6 @@ async function download (url) {
   }
 }
 
-function image (buffer) {
-  return segment.image(imageSource(buffer))
-}
-
 export async function render (data) {
   if (!canvasPKG) return Config.tips.makeImageFailedTips
   const [cover, background, video, avatar, frame] = await Promise.all([
@@ -53,7 +48,7 @@ export async function render (data) {
   if (data.toGif && (video || animated(avatar) || animated(frame))) {
     try {
       const gif = await compose(positions, { layer: await layer.encode('png'), video, avatar, frame })
-      return image(gif)
+      return segment.image(gif)
     } catch (err) {
       logger.warn(`[Steam 状态] GIF 生成失败，回退静态图 (${err.code || err.message})`)
     }
@@ -69,5 +64,5 @@ export async function render (data) {
   const f = positions.frame
   if (head) ctx.drawImage(head, a.x, a.y, a.size, a.size)
   if (border) ctx.drawImage(border, f.x, f.y, f.size, f.size)
-  return image(await still.encode('jpeg', 92))
+  return segment.image(await still.encode('jpeg', 92))
 }

@@ -17,18 +17,12 @@ const pluginPackage = JSON.parse(fs.readFileSync(join(pluginPath, 'package.json'
 const pluginVersion = pluginPackage.version
 
 /**
- * @type {'Karin'|'Miao-Yunzai'|'Trss-Yunzai'}
+ * @type {'Miao-Yunzai'|'Trss-Yunzai'}
  */
 const BotName = (() => {
-  if (/^karin/i.test(pluginName)) {
-    return 'Karin'
-  } else if (Array.isArray(global.Bot?.uin)) {
-    return 'Trss-Yunzai'
-  } else if (BotPackage.dependencies.sequelize) {
-    return 'Miao-Yunzai'
-  } else {
-    throw new Error('还有人玩Yunzai-Bot??')
-  }
+  if (Array.isArray(global.Bot?.uin)) return 'Trss-Yunzai'
+  if (BotPackage.dependencies?.sequelize) return 'Miao-Yunzai'
+  throw new Error('Steam 插件仅支持 Miao-Yunzai 和 TRSS-Yunzai')
 })()
 
 const BotVersion = BotPackage.version
