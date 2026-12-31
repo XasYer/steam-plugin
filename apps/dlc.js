@@ -44,7 +44,8 @@ async function manageGit (e) {
     try {
       const item = await updateDlc(id)
       const version = item.version ? ' v' + item.version : ''
-      lines.push(id + (item.changed ? ' 更新完成' + version + '，' + item.status : ' 已是最新版本'))
+      if (item.ahead) lines.push(id + ' 本地领先远端 ' + item.ahead + ' 个提交，无需更新')
+      else lines.push(id + (item.changed ? ' 更新完成' + version + '，' + item.status : ' 已是最新版本'))
     } catch (error) {
       lines.push(id + ' 未更新，' + error.message)
     }

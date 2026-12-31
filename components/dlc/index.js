@@ -286,8 +286,8 @@ export function installDlcPackages (id) {
 
 export function updateDlc (id) {
   return serial(async () => {
-    const changed = await updateCheckout(root, id, reloadInstalled(id))
-    return { changed, ...dlcStatus(id) }
+    const result = await updateCheckout(root, id, reloadInstalled(id))
+    return { ...result, ...dlcStatus(id) }
   })
 }
 

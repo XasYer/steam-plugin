@@ -194,8 +194,13 @@ export async function updateCheckout (root, id, reload) {
   const before = await head()
   await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', 'origin', branch], '拉取失败，请检查网络和远程同名分支')
   const after = await git(dir, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], '无法读取远程提交')
-  if (before === after) return false
-  await git(dir, ['merge-base', '--is-ancestor', before, after], '本地有独立提交或分支已分叉，无法快进更新')
+  if (before === after) return { changed: false }
+  // 远端已经包含在本地历史中时无需更新。双方都有独立提交才是分叉。
+  const counts = await git(dir, ['rev-list', '--left-right', '--count', before + '...' + after], '无法比较本地与远端提交')
+  if (!/^\d+\s+\d+$/.test(counts)) throw new Error('无法比较本地与远端提交')
+  const [ahead, behind] = counts.split(/\s+/).map(Number)
+  if (ahead && !behind) return { changed: false, ahead }
+  if (ahead || !behind) throw new Error('本地与远端分支已分叉，无法快进更新')
   await cleanTree(dir)
   if (await head() !== before || await git(dir, ['symbolic-ref', 'HEAD'], '分支已变化') !== branch) {
     throw new Error('拉取期间本地分支发生变化，请重试')
@@ -229,7 +234,7 @@ export async function updateCheckout (root, id, reload) {
     await fs.writeFile(marker(dir), JSON.stringify({ before: base, after, branch, modules }))
     await reload(rollback)
     if (first) await backup?.finish()
-    return true
+    return { changed: true }
   } catch (error) {
     await rollback()
     throw new Error('已回退到 ' + before.slice(0, 8) + '，' + error.message)
