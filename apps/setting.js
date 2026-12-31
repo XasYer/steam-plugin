@@ -1,5 +1,5 @@
 import { App, Config, Render } from '#components'
-import { setting, utils } from '#models'
+import { setting } from '#models'
 
 const appInfo = {
   id: 'setting',
@@ -88,35 +88,40 @@ function changeList (file, field, list, value, add) {
   return next
 }
 
+// 名单过长时只回复数量，查询和增删回执使用相同的显示规则。
+function listReply (name, items, summary) {
+  if (items.length >= 15) return summary ?? `${name}共 ${items.length} 项`
+  return `${name}:\n${items.join('\n') || '空'}`
+}
+
 function pushList (e, list, action, text) {
   const field = listFields[list.toLowerCase()]
   const data = Config.push[field]
   const name = list + '名单'
-  if (!action) {
-    if (data.length >= 15) return utils.bot.replySmart(e, [name + '列表', ...data.map(String)], { forceForward: true })
-    return name + '列表:\n' + (data.join('\n') || '空')
-  }
+  if (!action) return listReply(name + '列表', data)
   const id = text || String((/bot/i.test(list) ? e.self_id : e.group_id) ?? '')
   if (!id) return '请输入群号或在指定群中使用~'
   const add = action === '添加'
   const next = changeList('push', field, data, id, add)
   if (!next) return add ? `${id}已经在${name}中了~` : `${id}不在${name}中~`
   const verb = add ? '添加到' : '移出'
-  return `已将${id}${verb}${name}了~现在的${name}是:\n${next.join('\n') || '空'}`
+  const result = `已将${id}${verb}${name}`
+  return listReply(`${result}了~现在的${name}是`, next, `${result}，当前共 ${next.length} 项`)
 }
 
 function apiKeys (e, action, key) {
   const data = Config.steam.apiKey
   const inGroup = e.group_id || e.isGroup
-  if (!action) return inGroup ? '请私聊查看apikey列表~' : 'apiKey列表:\n' + (data.join('\n') || '空')
+  if (!action) return inGroup ? '请私聊查看apikey列表~' : listReply('apiKey列表', data)
   if (!key) return '请输入apiKey~'
   const add = action === '添加'
   const next = changeList('steam', 'apiKey', data, key, add)
   if (!next) return add ? '该 apiKey 已经在列表中了~' : '该 apiKey 不在列表中~'
   // 群内只报告数量，不回显密钥。
-  if (inGroup) return (add ? '已添加 apiKey，当前共 ' : '已移出 apiKey，当前剩余 ') + next.length + ' 个'
+  const summary = (add ? '已添加 apiKey，当前共 ' : '已移出 apiKey，当前剩余 ') + next.length + ' 个'
+  if (inGroup) return summary
   const verb = add ? '添加到' : '移出'
-  return `已将${key}${verb}apikey列表了~现在的apikey列表是:\n${next.join('\n') || '空'}`
+  return listReply(`已将${key}${verb}apikey列表了~现在的apikey列表是`, next, summary)
 }
 
 const rule = {

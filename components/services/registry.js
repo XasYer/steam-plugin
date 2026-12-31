@@ -108,9 +108,8 @@ function method (name, fn, receiver, scope, policy) {
     if (!current?.run || !current.scope.active()) throw new Error('服务不可用 ' + name)
     return call(current, current.run, args)
   }
-  // 现有接口测试指令会读取原函数签名，尤其要保留对授权参数的检查。
+  // 包装后保留原方法的名称和参数个数。
   Object.defineProperties(invoke, { name: { value: fn.name }, length: { value: fn.length } })
-  if (name.startsWith('api.')) Object.defineProperty(invoke, 'toString', { value: () => fn.toString() })
   entry.value = invoke
   return invoke
 }
