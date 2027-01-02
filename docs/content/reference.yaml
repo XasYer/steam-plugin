@@ -1,0 +1,394 @@
+version: 1.13.3
+groups:
+  steam:
+    title: API 设置
+    fields:
+      apiKey:
+        title: Steam Web API Key
+        key: apiKey
+        type: array
+        value: []
+        desc: Steamworks Web API key
+      proxy:
+        title: 网络代理
+        key: proxy
+        type: string
+        value: ""
+        desc: 用于加速访问，代理和反代均支持逗号分隔多个节点
+      commonProxy:
+        title: 通用反代
+        key: 通用反代
+        type: string
+        value: ""
+        desc: 使用 {{url}} 代表实际请求地址，如 https://example.com/{{url}}
+      apiProxy:
+        title: API 反代
+        key: api反代
+        type: string
+        value: ""
+        desc: 替换https://api.steampowered.com为自定义地址
+      storeProxy:
+        title: 商店反代
+        key: store反代
+        type: string
+        value: ""
+        desc: 替换https://store.steampowered.com为自定义地址
+      communityProxy:
+        title: 社区反代
+        key: 社区反代
+        type: string
+        value: ""
+        desc: 替换https://steamcommunity.com/为自定义地址
+      timeout:
+        title: 请求超时时间
+        key: 超时
+        type: number
+        value: 5
+        desc: 请求超时时间,单位秒
+        min: 0
+        max: 60
+  other:
+    title: 通用设置
+    fields:
+      renderType:
+        title: 图片渲染方式
+        key: 图片
+        type: number
+        value: 1
+        desc: 1 为 Puppeteer，2 为 Canvas。支持双引擎的图片在浏览器截图失败时会自动改用 Canvas
+        min: 1
+        max: 2
+        options:
+          - value: 1
+            label: Puppeteer
+          - value: 2
+            label: Canvas
+      renderScale:
+        title: 渲染精度
+        key: 渲染
+        type: number
+        value: 130
+        desc: 可选值50~200，设置高精度会提高图片的精细度，但因图片较大可能会影响渲染与发送速度
+        min: 50
+        max: 200
+      hiddenLength:
+        title: 最大展示数量
+        key: 隐藏
+        type: number
+        value: 99
+        desc: 库存等列表只绘制指定数量的项目，超出部分自动隐藏
+        min: 1
+      steamAvatar:
+        title: 展示 Steam 头像
+        key: 展示头像
+        type: boolean
+        value: true
+        desc: 显示 Steam 头像，可能包含成人内容
+      dlcHelpLimit:
+        title: DLC 帮助展示上限
+        key: DLC帮助上限
+        type: number
+        value: 20
+        desc: 按合并后的可见行数统计。超出或设为 0 时只留入口和数量
+        min: 0
+      dlcSettingLimit:
+        title: DLC 设置展示上限
+        key: DLC设置上限
+        type: number
+        value: 20
+        desc: 含已停用扩展和总开关。超出或设为 0 时只留入口和数量
+        min: 0
+      rollGameCount:
+        title: 游戏推荐数量
+        key: 推荐数量
+        type: number
+        value: 3
+        desc: 从库存随机抽取的游戏数量
+        min: 1
+      statsCount:
+        title: 统计数据数量
+        key: 统计数量
+        type: number
+        value: 10
+        desc: 每张群统计榜单最多展示的条目数
+        min: 1
+      inventoryMode:
+        title: 库存图片模板
+        key: 库存模式
+        type: number
+        value: 1
+        desc: 1 为封面墙，按展示数量自动选列。2 为按游玩时长排版的纯封面拼贴。每行最多 6 列
+        min: 1
+        max: 2
+        options:
+          - value: 1
+            label: 封面墙
+          - value: 2
+            label: 纯封面拼贴
+      log:
+        title: 日志输出
+        key: 日志
+        type: boolean
+        value: true
+        desc: 是否输出日志
+      priority:
+        title: 插件优先级
+        key: 优先级
+        type: number
+        value: 5
+        desc: 数值越小优先级越高, 可以为负数, 重启后生效
+      requireHashTag:
+        title: 必须携带#
+        key: 指令匹配
+        type: boolean
+        value: false
+        desc: 是否必须携带#指令才能触发对应功能, 重启后生效
+      watchFile:
+        title: 监听文件变化
+        key: 监听文件
+        type: boolean
+        value: true
+        desc: 如果不监听文件变化则每次改动和设置都需要重启后才会生效
+      countryCode:
+        title: 地区代码
+        key: 地区代码
+        type: string
+        value: CN
+        desc: 设置默认地区代码,有些游戏有锁区,影响搜索,排行榜,价格格式等,常用:CN中国 US美国
+  gif:
+    title: 状态名片 GIF
+    fields:
+      infoGif:
+        title: 状态名片动图
+        key: 状态gif
+        type: boolean
+        value: false
+        desc: 开启后使用 Canvas 和系统 FFmpeg 合成 GIF，关闭或合成失败时发送静态名片
+      frameRate:
+        title: GIF 帧率
+        key: gif帧率
+        type: number
+        value: 20
+        desc: 每秒显示的帧数，范围为 1 到 50
+        min: 1
+        max: 50
+      videoLimit:
+        title: GIF 时长
+        key: gif长度
+        type: number
+        value: 3
+        desc: 状态名片动图的时长，单位为秒
+        min: 1
+  push:
+    title: 推送设置
+    fields:
+      enable:
+        title: 游玩推送总开关
+        key: 推送
+        type: boolean
+        value: true
+        desc: 是否开启推送功能
+      playStart:
+        title: 游戏开始推送
+        key: 开始
+        type: boolean
+        value: true
+        desc: 是否推送开始游戏
+      playEnd:
+        title: 游戏结束推送
+        key: 结束
+        type: boolean
+        value: true
+        desc: 是否推送结束游戏
+      stateChange:
+        title: 状态改变推送总开关
+        key: 状态推送
+        type: boolean
+        value: true
+        desc: 是否推送游戏状态改变
+      stateOnline:
+        title: 上线推送
+        key: 上线
+        type: boolean
+        value: true
+        desc: 是否推送上线
+      stateOffline:
+        title: 下线推送
+        key: 下线
+        type: boolean
+        value: true
+        desc: 是否推送下线
+      pushDebounce:
+        title: 推送防抖
+        key: 推送防抖
+        type: boolean
+        value: true
+        desc: 连续确认退出游戏、下线后再统计和推送。短暂掉线后恢复原状态不重复推送
+      pushConfirmCount:
+        title: 防抖确认次数
+        key: 防抖确认次数
+        type: number
+        value: 2
+        desc: 含首次检测，默认 2 次。轮询间隔较长时，约 60 秒后批量复查待确认用户
+        min: 1
+      pushFluctuation:
+        title: 异常抖动检测
+        key: 抖动检测
+        type: boolean
+        value: true
+        desc: 30 分钟内同一游戏与离线切换 3 次后，该账号双向至少确认 3 次，稳定 15 分钟后恢复
+      pushCooldown:
+        title: 推送冷却（分钟）
+        key: 推送冷却
+        type: number
+        value: 0
+        desc: 0 关闭，开启建议设为 15 分钟。游玩和上下线分别合并，切换不同游戏立即推送，不影响统计
+        min: 0
+      defaultPush:
+        title: 默认开启推送
+        key: 默认推送
+        type: boolean
+        value: true
+        desc: 是否默认开启推送, 绑定steamId后自动开启游玩推送和状态
+      pushAfterLeave:
+        title: 退群推送
+        key: 退群推送
+        type: boolean
+        value: false
+        desc: 是否继续推送已退群用户的动态
+      cleanAfterLeave:
+        title: 退群清理
+        key: 退群清理
+        type: boolean
+        value: true
+        desc: 仅在退群推送关闭时生效。获取群昵称失败即视为退群，自动清理该用户在本群的推送记录
+      time:
+        title: 推送间隔
+        key: 推送间隔
+        type: string
+        value: 5
+        desc: 游玩和状态推送间隔 可以是cron 也可以是数字 单位分钟
+        min: 1
+      priceChange:
+        title: 游戏降价推送
+        key: 降价推送
+        type: number
+        value: 0
+        desc: 0 关闭，1 仅登录用户可添加，2 所有人可添加
+        options:
+          - value: 0
+            label: 关闭
+          - value: 1
+            label: 登录后可添加
+          - value: 2
+            label: 所有人可添加
+      priceChangeType:
+        title: 游戏降价推送模式
+        key: 降价推送模式
+        type: number
+        value: 1
+        desc: "降价推送模式 1: 仅降价期间第一次查询推送 2: 每次检查都推送"
+        options:
+          - value: 1
+            label: 仅降价期间第一次查询推送
+          - value: 2
+            label: 每次检查都推送
+      priceChangeTime:
+        title: 游戏降价推送间隔
+        key: 降价推送间隔
+        type: string
+        value: 0 5 12 * * ?
+        desc: 降价推送间隔，可填 Cron 表达式或分钟数
+      userInventoryChange:
+        title: 库存变化推送
+        key: 库存推送
+        type: number
+        value: 0
+        desc: 0 关闭，1 仅登录用户可开启，2 所有人可开启。不支持批量查询
+        options:
+          - value: 0
+            label: 关闭
+          - value: 1
+            label: 登录后可开启
+          - value: 2
+            label: 所有人可开启
+      userInventoryTime:
+        title: 库存推送间隔
+        key: 库存间隔
+        type: string
+        value: 0 0 12 * * ?
+        desc: 库存推送时间间隔 可以是cron 也可以是数字 单位分钟
+      userWishlistChange:
+        title: 愿望单变化推送
+        key: 愿望单推送
+        type: number
+        value: 0
+        desc: 0 关闭，1 仅登录用户可开启，2 所有人可开启。不支持批量查询
+        options:
+          - value: 0
+            label: 关闭
+          - value: 1
+            label: 登录后可开启
+          - value: 2
+            label: 所有人可开启
+      userWishlistTime:
+        title: 愿望单推送间隔
+        key: 愿望单间隔
+        type: string
+        value: 0 0 12 * * ?
+        desc: 愿望单推送时间间隔 可以是cron 也可以是数字 单位分钟
+      randomBot:
+        title: 随机推送Bot
+        key: 随机Bot
+        type: boolean
+        value: false
+        desc: 有多个Bot在同一群群时随机选择一个在线的Bot推送状态 (仅限TRSS)
+      statusFilterGroup:
+        title: 统计过滤黑白名单
+        key: 统计过滤群
+        type: boolean
+        value: true
+        desc: 群统计是否过滤掉黑名单群和白名单群 关闭则每次都会获取所有群的状态
+      blackBotList:
+        title: 推送黑名单机器人
+        key: 推送bot黑名单
+        type: array
+        value:
+          - 3889000138
+        desc: 黑名单中的Bot账号不会开启推送
+      whiteBotList:
+        title: 推送白名单机器人
+        key: 推送bot白名单
+        type: array
+        value: []
+        desc: 只推送白名单Bot账号的状态
+      blackGroupList:
+        title: 推送黑名单群
+        key: 推送黑名单
+        type: array
+        value:
+          - 741577559
+        desc: 不推送黑名单群的状态
+      whiteGroupList:
+        title: 推送白名单群
+        key: 推送白名单
+        type: array
+        value: []
+        desc: 只推送白名单群的状态
+tips:
+  repeatTips: 太快辣! 要受不了了🥵
+  loadingTips: 在查了...在查了...
+  noSteamIdTips: 还没有绑定steamId哦, 先绑定steamId吧
+  repeatBindTips: 这个steamId已经被绑定了, 要不要换一个?
+  noAppidTips: 需要带上游戏的appid哦~
+  inventoryEmptyTips: "获得成就: 没有给G胖一分钱"
+  recentPlayEmptyTips: 最近电子阳痿了
+  wishListEmptyTips: 愿望当场就实现了, 羡慕
+  privateUseTips: 请在群聊中使用此功能~
+  groupUseTips: 请在私聊中使用此功能~
+  pushDisableTips: 主人没有开启{{type}}推送功能哦
+  pushPermissionTips: 只能开启或关闭自己的{{type}}推送哦
+  pushChangeTips: 已{{target}}{{type}}推送{{steamId}}到{{groupId}}~
+  blackGroupTips: 本群在推送黑名单中, 请联系主人解除~
+  noWhiteGroupTips: 本群没有在推送白名单中, 请联系主人添加~
+  makeImageFailedTips: 制作图片出错辣！再试一次吧
